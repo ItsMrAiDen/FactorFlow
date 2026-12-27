@@ -1,8 +1,5 @@
 import {
-  DEPARTMENTS,
   PAYMENT_METHODS,
-  PAYMENT_METHOD_LABELS,
-  STATUS_LABELS,
   type Company,
   type CompanyComputed,
   type CompanyRole,
@@ -13,8 +10,16 @@ import {
   type PaymentMethod,
   type StatsScope,
 } from '../types';
-import { roundCurrency } from './format';
-import { getFactorBalances } from './compute';
+import { formatYear, roundCurrency } from './format';
+import { computeFactors, getFactorBalances } from './compute';
+import {
+  getDepartmentMeta,
+  getLang,
+  getPaymentMethodLabel,
+  getStatusLabel,
+  tr,
+  type AppLang,
+} from './i18n';
 
 export const JALALI_MONTH_NAMES = [
   'فروردین',
@@ -31,7 +36,22 @@ export const JALALI_MONTH_NAMES = [
   'اسفند',
 ] as const;
 
-interface JalaliYearMonth {
+export const GREGORIAN_MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+interface YearMonth {
   year: number;
   month: number; // 1..12
 }
@@ -49,7 +69,7 @@ function parseISODate(isoDate: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function jalaliFromDate(date: Date): JalaliYearMonth | null {
+function jalaliFromDate(date: Date): YearMonth | null {
   const parts = jalaliMonthFormatter.formatToParts(date);
   let year = 0;
   let month = 0;
@@ -61,52 +81,63 @@ function jalaliFromDate(date: Date): JalaliYearMonth | null {
   return { year, month };
 }
 
-/** Jalali (Persian calendar) year and month for an ISO date (YYYY-MM-DD). */
-export function toJalaliMonth(isoDate: string): JalaliYearMonth | null {
+export function toCalendarMonth(isoDate: string, lang: AppLang = getLang()): YearMonth | null {
   const date = parseISODate(isoDate);
-  return date ? jalaliFromDate(date) : null;
+  if (!date) return null;
+  if (lang === 'en') {
+    return { year: date.getFullYear(), month: date.getMonth() + 1 };
+  }
+  return jalaliFromDate(date);
 }
 
 function monthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
-/** Jalali month key (e.g. "1405-09") for an ISO date, or null for invalid dates. */
-export function jalaliMonthKey(isoDate: string): string | null {
-  const jm = toJalaliMonth(isoDate);
-  return jm ? monthKey(jm.year, jm.month) : null;
+export function calendarMonthKey(isoDate: string, lang: AppLang = getLang()): string | null {
+  const ym = toCalendarMonth(isoDate, lang);
+  return ym ? monthKey(ym.year, ym.month) : null;
 }
 
-function stepMonth({ year, month }: JalaliYearMonth, delta: number): JalaliYearMonth {
+function stepMonth({ year, month }: YearMonth, delta: number): YearMonth {
   const total = year * 12 + (month - 1) + delta;
   const nextYear = Math.floor(total / 12);
   const nextMonth = ((total % 12) + 12) % 12 + 1;
   return { year: nextYear, month: nextMonth };
 }
 
-/** Last `count` Jalali months ending with the current month, oldest first. */
-export function recentJalaliMonths(count: number, from: Date = new Date()): JalaliYearMonth[] {
-  const current = jalaliFromDate(from) ?? { year: 1400, month: 1 };
-  const months: JalaliYearMonth[] = [];
+export function recentCalendarMonths(
+  count: number,
+  lang: AppLang = getLang(),
+  from: Date = new Date()
+): YearMonth[] {
+  const current =
+    lang === 'en'
+      ? { year: from.getFullYear(), month: from.getMonth() + 1 }
+      : jalaliFromDate(from) ?? { year: 1400, month: 1 };
+  const months: YearMonth[] = [];
   for (let i = count - 1; i >= 0; i -= 1) {
     months.push(stepMonth(current, -i));
   }
   return months;
 }
 
-const faYearFormatter = new Intl.NumberFormat('fa-IR', { useGrouping: false });
-
-export function jalaliMonthLabel(year: number, month: number): string {
-  return `${JALALI_MONTH_NAMES[month - 1]} ${faYearFormatter.format(year)}`;
+export function calendarMonthLabel(
+  year: number,
+  month: number,
+  lang: AppLang = getLang()
+): string {
+  if (lang === 'en') {
+    return `${GREGORIAN_MONTH_SHORT[month - 1]} ${year}`;
+  }
+  return `${JALALI_MONTH_NAMES[month - 1]} ${formatYear(year)}`;
 }
 
 export interface MonthlyPoint {
   key: string;
   year: number;
   month: number;
-  /** Month name in Persian, e.g. "آذر". */
   name: string;
-  /** Month name + Jalali year, e.g. "آذر ۱۴۰۵". */
   label: string;
   totalBilled: number;
   totalPaid: number;
@@ -118,13 +149,13 @@ export interface MonthlyPoint {
   cosmeticsPaid: number;
 }
 
-/** Buckets factors into the last `monthsCount` Jalali months. */
 export function buildMonthlySeries(
   factors: FactorComputed[],
   scope: StatsScope,
-  monthsCount: number
+  monthsCount: number,
+  lang: AppLang = getLang()
 ): MonthlyPoint[] {
-  const months = recentJalaliMonths(monthsCount);
+  const months = recentCalendarMonths(monthsCount, lang);
   const byKey = new Map<string, MonthlyPoint>();
   const series: MonthlyPoint[] = months.map(({ year, month }) => {
     const key = monthKey(year, month);
@@ -132,8 +163,8 @@ export function buildMonthlySeries(
       key,
       year,
       month,
-      name: JALALI_MONTH_NAMES[month - 1],
-      label: jalaliMonthLabel(year, month),
+      name: lang === 'en' ? GREGORIAN_MONTH_SHORT[month - 1] : JALALI_MONTH_NAMES[month - 1],
+      label: calendarMonthLabel(year, month, lang),
       totalBilled: 0,
       totalPaid: 0,
       totalRemaining: 0,
@@ -149,9 +180,9 @@ export function buildMonthlySeries(
 
   for (const f of factors) {
     if (scope !== 'all' && f.department !== scope) continue;
-    const jm = toJalaliMonth(f.date);
-    if (!jm) continue;
-    const point = byKey.get(monthKey(jm.year, jm.month));
+    const ym = toCalendarMonth(f.date, lang);
+    if (!ym) continue;
+    const point = byKey.get(monthKey(ym.year, ym.month));
     if (!point) continue;
 
     point.totalBilled += f.totalAmount;
@@ -188,19 +219,14 @@ export interface CompanyStatRow {
   totalBilled: number;
   totalPaid: number;
   totalRemaining: number;
-  /** Remaining amount on factors where the store owes the supplier. */
   weOweRemaining: number;
-  /** Remaining amount on factors where the supplier owes the store. */
   theyOweRemaining: number;
   factorCount: number;
   settledCount: number;
   lastFactorDate: string;
-  /** Percentage of the scope's total billed amount (0..100). */
   sharePct: number;
   paidPct: number;
-  /** Percentage of total "we owe" debt (0..100). */
   debtSharePct: number;
-  /** Percentage of total "they owe" amount (0..100). */
   receivableSharePct: number;
 }
 
@@ -250,10 +276,13 @@ export interface FactorStatRow {
   sharePct: number;
 }
 
-/** All factor rows whose Jalali month matches `key`, newest first. */
-export function factorRowsInMonth(rows: FactorStatRow[], key: string): FactorStatRow[] {
+export function factorRowsInMonth(
+  rows: FactorStatRow[],
+  key: string,
+  lang: AppLang = getLang()
+): FactorStatRow[] {
   return rows
-    .filter((row) => jalaliMonthKey(row.date) === key)
+    .filter((row) => calendarMonthKey(row.date, lang) === key)
     .sort((a, b) => b.date.localeCompare(a.date) || b.totalAmount - a.totalAmount);
 }
 
@@ -292,19 +321,17 @@ export interface AnalyticsStats {
 
 const STATUS_ORDER: FactorStatus[] = ['settled', 'partial', 'unpaid'];
 
-/**
- * Aggregates factors for the stats dashboard across both departments ('all')
- * or a single department.
- */
 export function computeAnalytics(
   companies: Company[],
   computedFactors: FactorComputed[],
   scope: StatsScope,
-  monthsCount = 6
+  monthsCount = 6,
+  lang: AppLang = getLang()
 ): AnalyticsStats {
   const scopedCompanies = companies.filter((c) => scope === 'all' || c.department === scope);
   const scopedFactors = computedFactors.filter((f) => scope === 'all' || f.department === scope);
   const companyById = new Map(companies.map((c) => [c.id, c]));
+  const locale = lang === 'en' ? 'en' : 'fa';
 
   let totalBilled = 0;
   let totalPaid = 0;
@@ -402,17 +429,15 @@ export function computeAnalytics(
   }
 
   const topSuppliers = [...companyRows].sort(
-    (a, b) => b.totalBilled - a.totalBilled || a.name.localeCompare(b.name, 'fa')
+    (a, b) => b.totalBilled - a.totalBilled || a.name.localeCompare(b.name, locale)
   );
   const debtors = companyRows
     .filter((r) => r.weOweRemaining > 0.005)
-    .sort(
-      (a, b) => b.weOweRemaining - a.weOweRemaining || a.name.localeCompare(b.name, 'fa')
-    );
+    .sort((a, b) => b.weOweRemaining - a.weOweRemaining || a.name.localeCompare(b.name, locale));
   const creditors = companyRows
     .filter((r) => r.theyOweRemaining > 0.005)
     .sort(
-      (a, b) => b.theyOweRemaining - a.theyOweRemaining || a.name.localeCompare(b.name, 'fa')
+      (a, b) => b.theyOweRemaining - a.theyOweRemaining || a.name.localeCompare(b.name, locale)
     );
 
   for (const r of debtors) {
@@ -422,7 +447,7 @@ export function computeAnalytics(
     r.receivableSharePct = theyOweRemaining > 0 ? (r.theyOweRemaining / theyOweRemaining) * 100 : 0;
   }
 
-  const monthlySeries = buildMonthlySeries(scopedFactors, scope, monthsCount);
+  const monthlySeries = buildMonthlySeries(scopedFactors, scope, monthsCount, lang);
   const avgMonthly =
     monthlySeries.length > 0
       ? roundCurrency(
@@ -454,7 +479,7 @@ export function computeAnalytics(
         serialNumber: f.serialNumber,
         factorNumber: f.factorNumber,
         companyId: f.companyId,
-        companyName: c?.name ?? 'شرکت حذف‌شده',
+        companyName: c?.name ?? tr('شرکت حذف‌شده', 'Deleted Company', lang),
         department: c?.department ?? f.department,
         date: f.date,
         totalAmount: f.totalAmount,
@@ -471,7 +496,7 @@ export function computeAnalytics(
     const entry = statusAcc.get(status) ?? { count: 0, amount: 0 };
     return {
       status,
-      label: STATUS_LABELS[status],
+      label: getStatusLabel(status, lang),
       count: entry.count,
       amount: roundCurrency(entry.amount),
       sharePct: totalBilled > 0 ? (entry.amount / totalBilled) * 100 : 0,
@@ -485,7 +510,7 @@ export function computeAnalytics(
       const entry = methodAcc.get(method) ?? { amount: 0, count: 0 };
       return {
         method,
-        label: PAYMENT_METHOD_LABELS[method],
+        label: getPaymentMethodLabel(method, lang),
         amount: roundCurrency(entry.amount),
         count: entry.count,
         sharePct: paymentTotal > 0 ? (entry.amount / paymentTotal) * 100 : 0,
@@ -502,10 +527,11 @@ export function computeAnalytics(
     const billed = roundCurrency(list.reduce((sum, f) => sum + f.totalAmount, 0));
     const paid = roundCurrency(list.reduce((sum, f) => sum + f.paidAmount, 0));
     const remaining = roundCurrency(list.reduce((sum, f) => sum + f.remainingAmount, 0));
+    const meta = getDepartmentMeta(department, lang);
     return {
       department,
-      name: DEPARTMENTS[department].name,
-      shortName: DEPARTMENTS[department].shortName,
+      name: meta.name,
+      shortName: meta.shortName,
       totalBilled: billed,
       totalPaid: paid,
       totalRemaining: remaining,
@@ -580,11 +606,11 @@ export interface CompanyAnalytics {
   unpaidCount: number;
 }
 
-/** Aggregates all factors belonging to a single company/person. */
 export function computeCompanyAnalytics(
   company: CompanyComputed,
   factors: FactorComputed[],
-  monthsCount = 6
+  monthsCount = 6,
+  lang: AppLang = getLang()
 ): CompanyAnalytics {
   let totalBilled = 0;
   let totalPaid = 0;
@@ -637,7 +663,7 @@ export function computeCompanyAnalytics(
   const firstFactorDate = sortedDates[0] ?? '';
   const lastFactorDate = sortedDates[sortedDates.length - 1] ?? '';
 
-  const monthlySeries = buildMonthlySeries(factors, company.department, monthsCount);
+  const monthlySeries = buildMonthlySeries(factors, company.department, monthsCount, lang);
   const avgMonthly =
     monthlySeries.length > 0
       ? roundCurrency(
@@ -675,7 +701,7 @@ export function computeCompanyAnalytics(
     const entry = statusAcc.get(status) ?? { count: 0, amount: 0 };
     return {
       status,
-      label: STATUS_LABELS[status],
+      label: getStatusLabel(status, lang),
       count: entry.count,
       amount: roundCurrency(entry.amount),
       sharePct: totalBilled > 0 ? (entry.amount / totalBilled) * 100 : 0,
@@ -689,7 +715,7 @@ export function computeCompanyAnalytics(
       const entry = methodAcc.get(method) ?? { amount: 0, count: 0 };
       return {
         method,
-        label: PAYMENT_METHOD_LABELS[method],
+        label: getPaymentMethodLabel(method, lang),
         amount: roundCurrency(entry.amount),
         count: entry.count,
         sharePct: paymentTotal > 0 ? (entry.amount / paymentTotal) * 100 : 0,
@@ -725,3 +751,6 @@ export function computeCompanyAnalytics(
     unpaidCount: statusAcc.get('unpaid')?.count ?? 0,
   };
 }
+
+// Re-export computeFactors so consumers using only analytics keep working
+export { computeFactors };

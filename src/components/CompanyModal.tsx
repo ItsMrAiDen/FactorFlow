@@ -2,13 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Building2 } from 'lucide-react';
 import {
   COMPANY_ROLES,
-  COMPANY_ROLE_LABELS,
-  DEPARTMENTS,
   type Company,
   type CompanyRole,
   type DepartmentId,
 } from '../types';
 import { ModalShell } from './ModalShell';
+import { getCompanyRoleLabel, getDepartmentMeta, useLang } from '../lib/i18n';
 
 interface CompanyModalProps {
   open: boolean;
@@ -30,6 +29,7 @@ export function CompanyModal({
   onClose,
   onSave,
 }: CompanyModalProps) {
+  const { lang, tr } = useLang();
   const [name, setName] = useState('');
   const [role, setRole] = useState<CompanyRole>('Distributor');
   const [phone, setPhone] = useState('');
@@ -59,7 +59,7 @@ export function CompanyModal({
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('نام شرکت یا شخص الزامی است.');
+      setError(tr('نام شرکت یا شخص الزامی است.', 'Company or person name is required.'));
       return;
     }
     setSaving(true);
@@ -73,7 +73,7 @@ export function CompanyModal({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ذخیره ناموفق بود.');
+      setError(err instanceof Error ? err.message : tr('ذخیره ناموفق بود.', 'Failed to save.'));
     } finally {
       setSaving(false);
     }
@@ -83,8 +83,12 @@ export function CompanyModal({
     <ModalShell
       open={open}
       titleId="company-modal-title"
-      title={editingCompany ? 'ویرایش شرکت / شخص' : 'افزودن شرکت / شخص'}
-      subtitle={`بخش: ${DEPARTMENTS[department].name}`}
+      title={
+        editingCompany
+          ? tr('ویرایش شرکت / شخص', 'Edit Company / Contact')
+          : tr('افزودن شرکت / شخص', 'Add Company / Contact')
+      }
+      subtitle={`${tr('بخش', 'Department')}: ${getDepartmentMeta(department, lang).name}`}
       maxWidthClass="max-w-md"
       busy={saving}
       onClose={onClose}
@@ -101,7 +105,7 @@ export function CompanyModal({
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
         <div>
           <label htmlFor="co-name" className="mb-1.5 block text-xs font-semibold text-slate-700">
-            نام <span className="text-red-600">*</span>
+            {tr('نام', 'Name')} <span className="text-red-600">*</span>
           </label>
           <input
             id="co-name"
@@ -110,7 +114,11 @@ export function CompanyModal({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={isMed ? 'مثلاً: پخش داروی آپکس' : 'مثلاً: واردات آرایشی لومیر'}
+            placeholder={
+              isMed
+                ? tr('مثلاً: پخش داروی آپکس', 'e.g. Apex Pharma Distribution')
+                : tr('مثلاً: واردات آرایشی لومیر', 'e.g. Lumiere Cosmetics Imports')
+            }
             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
           />
         </div>
@@ -118,7 +126,7 @@ export function CompanyModal({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="co-role" className="mb-1.5 block text-xs font-semibold text-slate-700">
-              نقش / برچسب
+              {tr('نقش / برچسب', 'Role / Tag')}
             </label>
             <select
               id="co-role"
@@ -128,7 +136,7 @@ export function CompanyModal({
             >
               {COMPANY_ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {COMPANY_ROLE_LABELS[r]}
+                  {getCompanyRoleLabel(r, lang)}
                 </option>
               ))}
             </select>
@@ -136,7 +144,7 @@ export function CompanyModal({
 
           <div>
             <label htmlFor="co-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">
-              تلفن / راه ارتباطی
+              {tr('تلفن / راه ارتباطی', 'Phone / Contact')}
             </label>
             <input
               id="co-phone"
@@ -145,21 +153,24 @@ export function CompanyModal({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="021-12345678"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-start text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
             />
           </div>
         </div>
 
         <div>
           <label htmlFor="co-notes" className="mb-1.5 block text-xs font-semibold text-slate-700">
-            یادداشت
+            {tr('یادداشت', 'Notes')}
           </label>
           <textarea
             id="co-notes"
             rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="شرایط پرداخت، نام ویزیتور، روز تحویل..."
+            placeholder={tr(
+              'شرایط پرداخت، نام ویزیتور، روز تحویل...',
+              'Payment terms, sales rep name, delivery days...'
+            )}
             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
           />
         </div>
@@ -177,7 +188,7 @@ export function CompanyModal({
             disabled={saving}
             className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            انصراف
+            {tr('انصراف', 'Cancel')}
           </button>
           <button
             type="submit"
@@ -186,7 +197,11 @@ export function CompanyModal({
               isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
             }`}
           >
-            {saving ? 'در حال ذخیره...' : editingCompany ? 'ذخیره تغییرات' : 'افزودن شرکت'}
+            {saving
+              ? tr('در حال ذخیره...', 'Saving...')
+              : editingCompany
+                ? tr('ذخیره تغییرات', 'Save Changes')
+                : tr('افزودن شرکت', 'Add Company')}
           </button>
         </div>
       </form>

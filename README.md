@@ -14,7 +14,7 @@ FactorFlow runs in two seamless modes:
 - **Zero-Setup Local Mode:** Works immediately out of the box using browser `IndexedDB` — starting completely empty so anyone can launch it locally (or double-click `Start-FactorFlow.bat` / `.command`) and store their own private data offline.
 - **Full-Stack Cloud Sync Mode (PostgreSQL + REST API):** When deployed on Vercel with Neon PostgreSQL attached (`POSTGRES_URL` / `DATABASE_URL`), anyone can create an Email + Password account and sync their invoices across phone and desktop — working seamlessly **both online and offline** via an `IndexedDB` cache and background sync outbox.
 
-> **Localization:** FactorFlow features a **Persian (RTL)** interface with native **Jalali + Gregorian** dual calendar support, **Toman / Rial** dual-currency formatting, and bundled `Vazirmatn` typography for crisp offline rendering.
+> **Bilingual (English / Persian):** FactorFlow features an instant top-bar **Persian (RTL) / English (LTR)** switcher (`dir="rtl"` / `dir="ltr"`) across all screens, dates (Jalali + Gregorian), charts, CSV exports, and API error messages, with **Toman / Rial** dual-currency formatting and bundled `Vazirmatn` typography for crisp offline rendering.
 
 ---
 
@@ -57,8 +57,9 @@ FactorFlow runs in two seamless modes:
 │   └── receipts.ts         # Lazy per-user receipt blob fetch endpoint
 ├── public/                 # PWA manifest, SVG favicon, and app icons
 ├── src/
-│   ├── components/         # Accessible RTL views, AuthScreen, pure-CSS charts, ModalShell
+│   ├── components/         # Accessible RTL/LTR views, AuthScreen, pure-CSS charts, ModalShell
 │   ├── lib/
+│   │   ├── i18n.ts         # Persistent bilingual FA/EN store & localized domain maps
 │   │   ├── idbStore.ts     # Native IndexedDB repository (local store + cloud cache & outbox)
 │   │   ├── cloudAuth.ts    # Session client with offline cached user fallback
 │   │   ├── cloudStore.ts   # Optimistic offline-first sync client scoped per uid

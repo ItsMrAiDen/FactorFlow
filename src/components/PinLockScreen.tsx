@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { CornerDownLeft, Delete, Lock, LogOut, Receipt, ShieldCheck } from 'lucide-react';
 import { hasStoredPin, isUsingEnvPin, isValidPin, savePin, verifyPin } from '../lib/auth';
 import { formatNumber } from '../lib/format';
+import { useLang } from '../lib/i18n';
+import { LangToggleButton } from './LangToggleButton';
 
 interface PinLockScreenProps {
   onUnlock: () => void;
@@ -15,6 +17,7 @@ const MAX_LEN = 6;
 const MIN_LEN = 4;
 
 export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScreenProps) {
+  const { tr } = useLang();
   const needsSetup = !hasStoredPin();
   const [step, setStep] = useState<Step>(needsSetup ? 'setup_create' : 'unlock');
   const [pin, setPin] = useState('');
@@ -28,7 +31,12 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
     async (value: string) => {
       if (busy) return;
       if (value.length < MIN_LEN || value.length > MAX_LEN) {
-        setError(`رمز را ${formatNumber(MIN_LEN)} تا ${formatNumber(MAX_LEN)} رقمی وارد کنید.`);
+        setError(
+          tr(
+            `رمز را ${formatNumber(MIN_LEN)} تا ${formatNumber(MAX_LEN)} رقمی وارد کنید.`,
+            `Enter a ${MIN_LEN} to ${MAX_LEN} digit PIN.`
+          )
+        );
         return;
       }
 
@@ -40,12 +48,12 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
           if (ok) {
             onUnlock();
           } else {
-            setError('رمز نادرست است. لطفاً دوباره تلاش کنید.');
+            setError(tr('رمز نادرست است. لطفاً دوباره تلاش کنید.', 'Incorrect PIN. Please try again.'));
             setPin('');
           }
         } else if (step === 'setup_create') {
           if (!isValidPin(value)) {
-            setError('رمز باید ۴ تا ۶ رقمی باشد.');
+            setError(tr('رمز باید ۴ تا ۶ رقمی باشد.', 'PIN must be 4 to 6 digits.'));
           } else {
             setDraftPin(value);
             setPin('');
@@ -53,7 +61,9 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
           }
         } else if (step === 'setup_confirm') {
           if (value !== draftPin) {
-            setError('رمزها یکسان نیستند. لطفاً دوباره تلاش کنید.');
+            setError(
+              tr('رمزها یکسان نیستند. لطفاً دوباره تلاش کنید.', 'PINs do not match. Please try again.')
+            );
             setDraftPin('');
             setPin('');
             setStep('setup_create');
@@ -63,12 +73,12 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
           }
         }
       } catch {
-        setError('بررسی رمز ممکن نشد. لطفاً دوباره تلاش کنید.');
+        setError(tr('بررسی رمز ممکن نشد. لطفاً دوباره تلاش کنید.', 'Could not verify PIN. Please try again.'));
       } finally {
         setBusy(false);
       }
     },
-    [busy, draftPin, onUnlock, step]
+    [busy, draftPin, onUnlock, step, tr]
   );
 
   const appendDigit = useCallback(
@@ -106,24 +116,39 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
 
   const title =
     step === 'unlock'
-      ? 'ورود رمز کارکنان'
+      ? tr('ورود رمز کارکنان', 'Staff PIN Entry')
       : step === 'setup_create'
-        ? 'تنظیم رمز فروشگاه'
-        : 'تأیید رمز فروشگاه';
+        ? tr('تنظیم رمز فروشگاه', 'Set Store PIN')
+        : tr('تأیید رمز فروشگاه', 'Confirm Store PIN');
 
   const subtitle =
     step === 'unlock'
       ? envPinActive
-        ? 'محافظت‌شده با رمز تعریف‌شده در تنظیمات محیط اجرا.'
-        : 'رمز ۴ تا ۶ رقمی خود را برای ورود به FactorFlow وارد کنید.'
+        ? tr(
+            'محافظت‌شده با رمز تعریف‌شده در تنظیمات محیط اجرا.',
+            'Protected by the environment-configured PIN.'
+          )
+        : tr(
+            'رمز ۴ تا ۶ رقمی خود را برای ورود به FactorFlow وارد کنید.',
+            'Enter your 4 to 6 digit PIN to unlock FactorFlow.'
+          )
       : step === 'setup_create'
-        ? 'راه‌اندازی اولیه (مرحله ۱ از ۲): یک رمز ۴ تا ۶ رقمی برای محافظت از فاکتورها انتخاب کنید.'
-        : 'راه‌اندازی اولیه (مرحله ۲ از ۲): همان رمز را دوباره وارد کنید تا ذخیره شود.';
+        ? tr(
+            'راه‌اندازی اولیه (مرحله ۱ از ۲): یک رمز ۴ تا ۶ رقمی برای محافظت از فاکتورها انتخاب کنید.',
+            'First-time setup (Step 1 of 2): Choose a 4 to 6 digit PIN to protect your store.'
+          )
+        : tr(
+            'راه‌اندازی اولیه (مرحله ۲ از ۲): همان رمز را دوباره وارد کنید تا ذخیره شود.',
+            'First-time setup (Step 2 of 2): Re-enter the same PIN to save it.'
+          );
 
   const keypadDigits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100/70 px-4 py-8">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-100/70 px-4 py-8">
+      <div className="mb-3 flex w-full max-w-sm justify-end">
+        <LangToggleButton />
+      </div>
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
         {/* Brand + Icon */}
         <div className="flex flex-col items-center text-center">
@@ -144,7 +169,10 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
         <div
           className="mt-6 flex items-center justify-center gap-3"
           role="img"
-          aria-label={`${formatNumber(pin.length)} رقم از ${formatNumber(MAX_LEN)} رقم وارد شده است`}
+          aria-label={tr(
+            `${formatNumber(pin.length)} رقم از ${formatNumber(MAX_LEN)} رقم وارد شده است`,
+            `${pin.length} of ${MAX_LEN} digits entered`
+          )}
         >
           {Array.from({ length: MAX_LEN }).map((_, i) => {
             const filled = i < pin.length;
@@ -165,7 +193,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
         </div>
 
         <p className="mt-2.5 text-center text-xs text-slate-500">
-          ۴ تا ۶ رقم · لمس صفحه یا استفاده از صفحه‌کلید
+          {tr('۴ تا ۶ رقم · لمس صفحه یا استفاده از صفحه‌کلید', '4–6 digits · Tap keypad or type')}
         </p>
 
         {/* Error Message */}
@@ -185,7 +213,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
               type="button"
               onClick={() => appendDigit(digit)}
               disabled={busy || pin.length >= MAX_LEN}
-              aria-label={`رقم ${formatNumber(Number(digit))}`}
+              aria-label={tr(`رقم ${formatNumber(Number(digit))}`, `Digit ${digit}`)}
               className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xl font-bold text-slate-800 hover:border-slate-300 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-50"
             >
               {formatNumber(Number(digit))}
@@ -195,7 +223,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
             type="button"
             onClick={backspace}
             disabled={busy || pin.length === 0}
-            aria-label="پاک کردن آخرین رقم"
+            aria-label={tr('پاک کردن آخرین رقم', 'Backspace')}
             className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-40"
           >
             <Delete className="h-5 w-5" />
@@ -204,7 +232,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
             type="button"
             onClick={() => appendDigit('0')}
             disabled={busy || pin.length >= MAX_LEN}
-            aria-label="رقم ۰"
+            aria-label={tr('رقم ۰', 'Digit 0')}
             className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xl font-bold text-slate-800 hover:border-slate-300 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-50"
           >
             {formatNumber(0)}
@@ -213,7 +241,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
             type="button"
             onClick={() => void submitPin(pin)}
             disabled={busy || pin.length < MIN_LEN}
-            aria-label={step === 'unlock' ? 'ورود' : 'ادامه'}
+            aria-label={step === 'unlock' ? tr('ورود', 'Unlock') : tr('ادامه', 'Continue')}
             className="flex h-13 items-center justify-center rounded-xl bg-teal-700 text-white hover:bg-teal-800 active:bg-teal-900 disabled:bg-slate-200 disabled:text-slate-500"
           >
             <CornerDownLeft className="h-5 w-5" />
@@ -227,12 +255,12 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
           className="mt-4 w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-500"
         >
           {busy
-            ? 'در حال بررسی...'
+            ? tr('در حال بررسی...', 'Checking...')
             : step === 'unlock'
-              ? 'باز کردن FactorFlow'
+              ? tr('باز کردن FactorFlow', 'Unlock FactorFlow')
               : step === 'setup_create'
-                ? 'مرحله بعد: تأیید رمز'
-                : 'ذخیره رمز و ورود'}
+                ? tr('مرحله بعد: تأیید رمز', 'Next: Confirm PIN')
+                : tr('ذخیره رمز و ورود', 'Save PIN & Enter')}
         </button>
 
         {step === 'setup_confirm' && (
@@ -246,7 +274,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
             }}
             className="mt-2 w-full rounded-lg py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
-            بازگشت و تغییر رمز
+            {tr('بازگشت و تغییر رمز', 'Back and change PIN')}
           </button>
         )}
 
@@ -261,7 +289,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
               className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>خروج از حساب کاربری</span>
+              <span>{tr('خروج از حساب کاربری', 'Sign Out')}</span>
             </button>
           </div>
         )}

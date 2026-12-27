@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 /**
  * Minimal Jalali (Persian) <-> Gregorian conversion, based on the well-known
  * jalaali-js algorithm by Behrang Noruzi Niya (MIT). Works for years 1178-3177.
@@ -22,7 +24,7 @@ function jalCal(jy: number): { leap: number; gy: number; march: number } {
   let leapJ = -14;
   let jp = BREAKS[0];
   if (jy < jp || jy >= BREAKS[bl - 1]) {
-    throw new Error('سال شمسی خارج از محدوده است.');
+    throw new Error(tr('سال شمسی خارج از محدوده است.', 'Jalali year is out of range.'));
   }
   let jump = 0;
   for (let i = 1; i < bl; i += 1) {

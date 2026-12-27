@@ -1,8 +1,4 @@
 import {
-  BALANCE_STATE_LABELS,
-  COMPANY_ROLE_LABELS,
-  DEPARTMENTS,
-  STATUS_LABELS,
   type Company,
   type DepartmentId,
   type ExportBundle,
@@ -21,6 +17,14 @@ import {
   formatDateJalali,
   todayISO,
 } from './format';
+import {
+  getBalanceStateLabel,
+  getCompanyRoleLabel,
+  getDepartmentMeta,
+  getLang,
+  getStatusLabel,
+  tr,
+} from './i18n';
 import { computeFactors, getFactorBalanceState } from './compute';
 import { normalizeFactorSerials } from './serials';
 
@@ -123,10 +127,15 @@ export async function exportJsonBackup(snapshot: StoreSnapshot, includeReceipts:
 export function parseImportBundle(rawJson: string): ExportBundle {
   const parsed = JSON.parse(rawJson) as Partial<ExportBundle>;
   if (!parsed || typeof parsed !== 'object') {
-    throw new Error('فایل JSON نامعتبر است.');
+    throw new Error(tr('فایل JSON نامعتبر است.', 'Invalid JSON file.'));
   }
   if (!Array.isArray(parsed.companies) || !Array.isArray(parsed.factors) || !Array.isArray(parsed.payments)) {
-    throw new Error('فایل پشتیبان آرایه‌های شرکت‌ها، فاکتورها یا پرداخت‌ها را ندارد.');
+    throw new Error(
+      tr(
+        'فایل پشتیبان آرایه‌های شرکت‌ها، فاکتورها یا پرداخت‌ها را ندارد.',
+        'Backup file is missing companies, factors, or payments data.'
+      )
+    );
   }
   return {
     app: 'FactorFlow',
@@ -140,6 +149,8 @@ export function parseImportBundle(rawJson: string): ExportBundle {
 }
 
 export function exportCsv(snapshot: StoreSnapshot, scope: DepartmentId | 'all'): void {
+  const lang = getLang();
+  const isEn = lang === 'en';
   const companyMap = new Map<string, Company>();
   for (const c of snapshot.companies) {
     companyMap.set(c.id, c);
@@ -148,30 +159,55 @@ export function exportCsv(snapshot: StoreSnapshot, scope: DepartmentId | 'all'):
     .filter((f) => (scope === 'all' ? true : f.department === scope))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const headers = [
-    'بخش',
-    'شرکت',
-    'نقش',
-    'تلفن',
-    'تاریخ فاکتور (شمسی)',
-    'تاریخ فاکتور (میلادی)',
-    'شماره ترتیبی',
-    'شماره فاکتور',
-    'اقلام / محصولات',
-    'جهت',
-    'مبلغ کل (تومان)',
-    'مبلغ کل (ریال)',
-    'پرداخت‌شده تاکنون (تومان)',
-    'پرداخت‌شده تاکنون (ریال)',
-    'باقیمانده (تومان)',
-    'باقیمانده (ریال)',
-    'اضافه‌پرداخت (تومان)',
-    'اضافه‌پرداخت (ریال)',
-    'وضعیت',
-    'تعداد پرداخت‌ها',
-    'دارای عکس رسید',
-    'یادداشت',
-  ];
+  const headers = isEn
+    ? [
+        'Department',
+        'Company',
+        'Role',
+        'Phone',
+        'Factor Date (Jalali)',
+        'Factor Date (ISO)',
+        'Serial #',
+        'Factor #',
+        'Items / Products',
+        'Direction',
+        'Total (Toman)',
+        'Total (Rial)',
+        'Paid So Far (Toman)',
+        'Paid So Far (Rial)',
+        'Remaining (Toman)',
+        'Remaining (Rial)',
+        'Overpaid (Toman)',
+        'Overpaid (Rial)',
+        'Status',
+        'Payments Count',
+        'Has Receipt Photo',
+        'Notes',
+      ]
+    : [
+        'بخش',
+        'شرکت',
+        'نقش',
+        'تلفن',
+        'تاریخ فاکتور (شمسی)',
+        'تاریخ فاکتور (میلادی)',
+        'شماره ترتیبی',
+        'شماره فاکتور',
+        'اقلام / محصولات',
+        'جهت',
+        'مبلغ کل (تومان)',
+        'مبلغ کل (ریال)',
+        'پرداخت‌شده تاکنون (تومان)',
+        'پرداخت‌شده تاکنون (ریال)',
+        'باقیمانده (تومان)',
+        'باقیمانده (ریال)',
+        'اضافه‌پرداخت (تومان)',
+        'اضافه‌پرداخت (ریال)',
+        'وضعیت',
+        'تعداد پرداخت‌ها',
+        'دارای عکس رسید',
+        'یادداشت',
+      ];
 
   const rows = computedFactors.map((f) => {
     const company = companyMap.get(f.companyId);
@@ -180,16 +216,16 @@ export function exportCsv(snapshot: StoreSnapshot, scope: DepartmentId | 'all'):
     const remainingToman = Math.round(f.remainingAmount);
     const overpaidToman = Math.round(f.overpaidAmount);
     return [
-      DEPARTMENTS[f.department].name,
-      company?.name ?? 'نامشخص',
-      company ? COMPANY_ROLE_LABELS[company.role] : '',
+      getDepartmentMeta(f.department, lang).name,
+      company?.name ?? (isEn ? 'Unknown' : 'نامشخص'),
+      company ? getCompanyRoleLabel(company.role, lang) : '',
       company?.phone ?? '',
       formatDateJalali(f.date),
       f.date,
       f.serialNumber,
       f.factorNumber,
       f.items,
-      BALANCE_STATE_LABELS[getFactorBalanceState(f)],
+      getBalanceStateLabel(getFactorBalanceState(f), lang),
       totalToman,
       totalToman * TOMAN_TO_RIAL,
       paidToman,
@@ -198,16 +234,16 @@ export function exportCsv(snapshot: StoreSnapshot, scope: DepartmentId | 'all'):
       remainingToman * TOMAN_TO_RIAL,
       overpaidToman,
       overpaidToman * TOMAN_TO_RIAL,
-      STATUS_LABELS[f.status],
+      getStatusLabel(f.status, lang),
       f.payments.length,
-      f.hasReceipt ? 'بله' : 'خیر',
+      f.hasReceipt ? (isEn ? 'Yes' : 'بله') : (isEn ? 'No' : 'خیر'),
       f.notes,
     ]
       .map(csvEscape)
       .join(',');
   });
 
-  // UTF-8 BOM helps Excel display Persian text correctly.
+  // UTF-8 BOM helps Excel display Unicode text cleanly.
   const csv = `\uFEFF${[headers.map(csvEscape).join(','), ...rows].join('\r\n')}`;
   const label = scope === 'all' ? 'full-store' : scope;
   downloadTextFile(`factorflow-${label}-${todayISO()}.csv`, csv, 'text/csv;charset=utf-8');

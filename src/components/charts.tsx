@@ -1,7 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import { ChartColumn } from 'lucide-react';
 import {
-  BALANCE_STATE_LABELS,
   type FactorBalanceState,
   type FactorComputed,
   type FactorStatus,
@@ -10,6 +9,7 @@ import {
 import { getFactorBalanceState } from '../lib/compute';
 import type { MonthlyPoint } from '../lib/analytics';
 import { formatMoney, formatNumber } from '../lib/format';
+import { getBalanceStateLabel, getDepartmentMeta, useLang } from '../lib/i18n';
 
 export const BALANCE_PILL_COLORS: Record<FactorBalanceState, string> = {
   we_owe: 'bg-slate-100 text-slate-700',
@@ -31,6 +31,7 @@ export function BalanceStatePill({
   factor: Pick<FactorComputed, 'direction' | 'overpaidAmount' | 'remainingAmount' | 'status'>;
   className?: string;
 }) {
+  const { lang } = useLang();
   const state = getFactorBalanceState(factor);
   return (
     <span
@@ -38,7 +39,7 @@ export function BalanceStatePill({
         BALANCE_PILL_COLORS[state]
       } ${className}`}
     >
-      {BALANCE_STATE_LABELS[state]}
+      {getBalanceStateLabel(state, lang)}
     </span>
   );
 }
@@ -142,6 +143,7 @@ interface PeriodToggleProps {
 }
 
 export function PeriodToggle({ value, onChange }: PeriodToggleProps) {
+  const { tr } = useLang();
   return (
     <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold">
       {([6, 12] as const).map((m) => (
@@ -154,7 +156,7 @@ export function PeriodToggle({ value, onChange }: PeriodToggleProps) {
             value === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
           }`}
         >
-          {formatNumber(m)} ماه
+          {formatNumber(m)} {tr('ماه', 'mo')}
         </button>
       ))}
     </div>
@@ -247,6 +249,7 @@ export function MonthlyBarChart({
   split = false,
   chartHeight = 156,
 }: MonthlyBarChartProps) {
+  const { lang, tr } = useLang();
   const max = Math.max(...series.map((point) => point.totalBilled), 0);
   const hasData = max > 0;
 
@@ -255,10 +258,13 @@ export function MonthlyBarChart({
       <div className="flex h-56 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center">
         <ChartColumn className="h-8 w-8 text-slate-300" />
         <p className="mt-2 text-sm font-semibold text-slate-600">
-          در این بازه فاکتوری ثبت نشده است
+          {tr('در این بازه فاکتوری ثبت نشده است', 'No factors recorded in this period')}
         </p>
         <p className="mt-1 text-xs text-slate-500">
-          با ثبت فاکتورهای جدید، روند خرید ماهانه اینجا نمایش داده می‌شود.
+          {tr(
+            'با ثبت فاکتورهای جدید، روند خرید ماهانه اینجا نمایش داده می‌شود.',
+            'Monthly purchasing trends will appear here once new factors are added.'
+          )}
         </p>
       </div>
     );
@@ -270,11 +276,11 @@ export function MonthlyBarChart({
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
-            دارو
+            {getDepartmentMeta('medicine', lang).shortName}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-            آرایشی و بهداشتی
+            {getDepartmentMeta('cosmetics', lang).shortName}
           </span>
         </div>
       )}
@@ -294,6 +300,7 @@ export function MonthlyBarChart({
                 )
               : 0;
           const cosmeticsPx = Math.max(0, totalPx - medicinePx);
+          const factorWord = tr('فاکتور', point.factorCount === 1 ? 'factor' : 'factors');
 
           return (
             <button
@@ -301,8 +308,8 @@ export function MonthlyBarChart({
               type="button"
               onClick={() => onSelect(point.key)}
               aria-pressed={selected}
-              aria-label={`${point.label}: ${formatMoney(point.totalBilled)} در ${formatNumber(point.factorCount)} فاکتور`}
-              title={`${point.label}: ${formatMoney(point.totalBilled)} · ${formatNumber(point.factorCount)} فاکتور`}
+              aria-label={`${point.label}: ${formatMoney(point.totalBilled)} ${tr('در', 'across')} ${formatNumber(point.factorCount)} ${factorWord}`}
+              title={`${point.label}: ${formatMoney(point.totalBilled)} · ${formatNumber(point.factorCount)} ${factorWord}`}
               className={`group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl px-0.5 pb-1.5 pt-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
                 selected ? 'bg-slate-100/80' : 'hover:bg-slate-50'
               }`}

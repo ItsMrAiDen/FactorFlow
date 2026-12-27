@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Building2,
   ChartColumn,
   Database,
@@ -11,12 +12,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
-  DEPARTMENTS,
   type BackupSummary,
   type DepartmentId,
   type DepartmentSummary,
 } from '../types';
 import { formatBytes, formatNumber, formatPercent, roundCurrency } from '../lib/format';
+import { getDepartmentMeta, useLang } from '../lib/i18n';
 import { Money } from './Money';
 
 interface DepartmentSelectorProps {
@@ -40,8 +41,11 @@ export function DepartmentSelector({
   onCreateBackup,
   onDownloadBackup,
 }: DepartmentSelectorProps) {
+  const { lang, isFa, tr } = useLang();
   const [backupBusy, setBackupBusy] = useState<'create' | 'download' | null>(null);
   const [backupMsg, setBackupMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const ForwardArrow = isFa ? ArrowLeft : ArrowRight;
 
   const handleManualBackup = async () => {
     setBackupBusy('create');
@@ -50,12 +54,15 @@ export function DepartmentSelector({
       const result = await onCreateBackup();
       setBackupMsg({
         kind: 'ok',
-        text: `پشتیبان دستی ثبت شد: ${formatNumber(result.factorCount)} فاکتور، ${formatNumber(result.paymentCount)} پرداخت و ${formatNumber(result.receiptCount)} رسید (${formatBytes(result.sizeBytes)}). این نسخه داخل همین مرورگر نگهداری می‌شود و از تنظیمات نیز قابل بازیابی است.`,
+        text: tr(
+          `پشتیبان دستی ثبت شد: ${formatNumber(result.factorCount)} فاکتور، ${formatNumber(result.paymentCount)} پرداخت و ${formatNumber(result.receiptCount)} رسید (${formatBytes(result.sizeBytes)}). این نسخه داخل همین مرورگر نگهداری می‌شود و از تنظیمات نیز قابل بازیابی است.`,
+          `Manual backup saved: ${formatNumber(result.factorCount)} factors, ${formatNumber(result.paymentCount)} payments, and ${formatNumber(result.receiptCount)} receipts (${formatBytes(result.sizeBytes)}). Stored in this browser and restorable from Settings.`
+        ),
       });
     } catch (err) {
       setBackupMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'ثبت پشتیبان ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('ثبت پشتیبان ناموفق بود.', 'Backup failed.'),
       });
     } finally {
       setBackupBusy(null);
@@ -69,12 +76,15 @@ export function DepartmentSelector({
       await onDownloadBackup();
       setBackupMsg({
         kind: 'ok',
-        text: 'فایل پشتیبان (JSON) شامل عکس رسیدها دانلود شد. برای انتقال به لپ‌تاپ یا گوشی دیگر، همین فایل را در بخش «تنظیمات ← پشتیبان‌ها» وارد کنید.',
+        text: tr(
+          'فایل پشتیبان (JSON) شامل عکس رسیدها دانلود شد. برای انتقال به لپ‌تاپ یا گوشی دیگر، همین فایل را در بخش «تنظیمات ← پشتیبان‌ها» وارد کنید.',
+          'Backup JSON (including receipt photos) downloaded. Import this file under Settings → Backups to transfer to another device.'
+        ),
       });
     } catch (err) {
       setBackupMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'دانلود فایل پشتیبان ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('دانلود فایل پشتیبان ناموفق بود.', 'Download failed.'),
       });
     } finally {
       setBackupBusy(null);
@@ -132,10 +142,13 @@ export function DepartmentSelector({
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            انتخاب بخش داروخانه
+            {tr('انتخاب بخش داروخانه', 'Select Department')}
           </h1>
           <p className="mt-1 text-sm leading-6 text-slate-600">
-            هر بخش تأمین‌کنندگان، فاکتورها و تسویه‌حساب‌های مستقل خود را دارد.
+            {tr(
+              'هر بخش تأمین‌کنندگان، فاکتورها و تسویه‌حساب‌های مستقل خود را دارد.',
+              'Each department tracks its own suppliers, invoices, and payment settlements.'
+            )}
           </p>
         </div>
         <button
@@ -144,15 +157,15 @@ export function DepartmentSelector({
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:border-slate-400 hover:bg-slate-50"
         >
           <ChartColumn className="h-4 w-4 text-indigo-600" />
-          <span>داشبورد آمار و تحلیل</span>
-          <ArrowLeft className="h-4 w-4 text-slate-400" />
+          <span>{tr('داشبورد آمار و تحلیل', 'Analytics Dashboard')}</span>
+          <ForwardArrow className="h-4 w-4 text-slate-400" />
         </button>
       </div>
 
       {/* Two Department Cards */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {cards.map((card) => {
-          const meta = DEPARTMENTS[card.id];
+          const meta = getDepartmentMeta(card.id, lang);
           const Icon = card.icon;
           const paidPct =
             card.summary.totalBilled > 0
@@ -179,7 +192,8 @@ export function DepartmentSelector({
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${card.accentBadge}`}
                     >
                       <Building2 className="h-3.5 w-3.5" />
-                      {formatNumber(card.summary.companyCount)} شرکت
+                      {formatNumber(card.summary.companyCount)}{' '}
+                      {tr('شرکت', card.summary.companyCount === 1 ? 'company' : 'companies')}
                     </span>
                   </div>
                 </div>
@@ -195,13 +209,17 @@ export function DepartmentSelector({
                 {/* Metrics Panel */}
                 <div className={`mt-5 space-y-2.5 rounded-xl border p-3.5 ${card.accentSurface}`}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-600">مجموع فاکتورها</span>
+                    <span className="text-xs font-medium text-slate-600">
+                      {tr('مجموع فاکتورها', 'Total Billed')}
+                    </span>
                     <div className="text-end text-sm font-bold text-slate-900 tabular-nums">
                       <Money amount={card.summary.totalBilled} />
                     </div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2 border-t border-slate-200/70 pt-2">
-                    <span className="text-xs font-medium text-slate-600">پرداخت‌شده</span>
+                    <span className="text-xs font-medium text-slate-600">
+                      {tr('پرداخت‌شده', 'Total Paid')}
+                    </span>
                     <div className="text-end text-sm font-bold text-emerald-700 tabular-nums">
                       <Money
                         amount={card.summary.totalPaid}
@@ -210,7 +228,9 @@ export function DepartmentSelector({
                     </div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2 border-t border-slate-200/70 pt-2">
-                    <span className="text-xs font-medium text-slate-600">باقیمانده</span>
+                    <span className="text-xs font-medium text-slate-600">
+                      {tr('باقیمانده', 'Remaining')}
+                    </span>
                     <div
                       className={`text-end text-sm font-bold tabular-nums ${
                         card.summary.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
@@ -231,9 +251,15 @@ export function DepartmentSelector({
                 {/* Pure CSS Progress Bar */}
                 <div className="mt-4">
                   <div className="mb-1.5 flex items-center justify-between text-xs text-slate-600">
-                    <span>{formatNumber(card.summary.factorCount)} فاکتور ثبت‌شده</span>
+                    <span>
+                      {formatNumber(card.summary.factorCount)}{' '}
+                      {tr(
+                        'فاکتور ثبت‌شده',
+                        card.summary.factorCount === 1 ? 'factor recorded' : 'factors recorded'
+                      )}
+                    </span>
                     <span className="font-semibold tabular-nums">
-                      {formatPercent(paidPct)} تسویه‌شده
+                      {formatPercent(paidPct)} {tr('تسویه‌شده', 'settled')}
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -248,8 +274,10 @@ export function DepartmentSelector({
               <div
                 className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${card.accentBtn}`}
               >
-                <span>ورود به بخش {meta.shortName}</span>
-                <ArrowLeft className="h-4 w-4" />
+                <span>
+                  {tr(`ورود به بخش ${meta.shortName}`, `Open ${meta.shortName}`)}
+                </span>
+                <ForwardArrow className="h-4 w-4" />
               </div>
             </button>
           );
@@ -258,15 +286,20 @@ export function DepartmentSelector({
 
       {/* Combined Store Totals + Backup Strip */}
       <section
-        aria-label="مجموع کل فروشگاه و پشتیبان‌گیری"
+        aria-label={tr('مجموع کل فروشگاه و پشتیبان‌گیری', 'Combined store totals and backup')}
         className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-900">مجموع کل فروشگاه</h2>
+              <h2 className="text-sm font-bold text-slate-900">
+                {tr('مجموع کل فروشگاه', 'Combined Store Totals')}
+              </h2>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                {formatNumber(combinedCompanies)} شرکت · {formatNumber(combinedFactors)} فاکتور
+                {formatNumber(combinedCompanies)}{' '}
+                {tr('شرکت', combinedCompanies === 1 ? 'company' : 'companies')} ·{' '}
+                {formatNumber(combinedFactors)}{' '}
+                {tr('فاکتور', combinedFactors === 1 ? 'factor' : 'factors')}
               </span>
             </div>
             <div className="mt-2 flex items-center gap-3">
@@ -277,26 +310,32 @@ export function DepartmentSelector({
                 />
               </div>
               <span className="text-xs font-semibold text-slate-600 tabular-nums">
-                {formatPercent(combinedPaidPct)} کل فروشگاه پرداخت شده
+                {formatPercent(combinedPaidPct)} {tr('کل فروشگاه پرداخت شده', 'of store total paid')}
               </span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-6">
             <div>
-              <div className="text-xs font-medium text-slate-500">مجموع فاکتورها</div>
+              <div className="text-xs font-medium text-slate-500">
+                {tr('مجموع فاکتورها', 'Total Billed')}
+              </div>
               <div className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
                 <Money amount={combinedBilled} />
               </div>
             </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">مجموع پرداختی</div>
+              <div className="text-xs font-medium text-slate-500">
+                {tr('مجموع پرداختی', 'Total Paid')}
+              </div>
               <div className="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">
                 <Money amount={combinedPaid} rialClassName="text-emerald-700/75" />
               </div>
             </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">باقیمانده کل</div>
+              <div className="text-xs font-medium text-slate-500">
+                {tr('باقیمانده کل', 'Total Remaining')}
+              </div>
               <div
                 className={`mt-0.5 text-base font-bold tabular-nums ${
                   combinedRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
@@ -318,8 +357,11 @@ export function DepartmentSelector({
           <div className="flex items-start gap-2.5 text-xs leading-5 text-slate-600">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             <span>
-              <strong className="text-slate-800">پشتیبان‌گیری سریع:</strong> یک نسخه کامل درون
-              مرورگر ذخیره کنید یا فایل JSON را برای انتقال به دستگاه دیگر دانلود کنید.
+              <strong className="text-slate-800">{tr('پشتیبان‌گیری سریع:', 'Quick Backup:')}</strong>{' '}
+              {tr(
+                'یک نسخه کامل درون مرورگر ذخیره کنید یا فایل JSON را برای انتقال به دستگاه دیگر دانلود کنید.',
+                'Save a snapshot inside this browser or download a JSON file to move data to another device.'
+              )}
             </span>
           </div>
 
@@ -336,7 +378,11 @@ export function DepartmentSelector({
               ) : (
                 <ShieldCheck className="h-3.5 w-3.5" />
               )}
-              <span>{backupBusy === 'create' ? 'در حال ثبت...' : 'ثبت پشتیبان دستی'}</span>
+              <span>
+                {backupBusy === 'create'
+                  ? tr('در حال ثبت...', 'Saving...')
+                  : tr('ثبت پشتیبان دستی', 'Create Snapshot')}
+              </span>
             </button>
             <button
               type="button"
@@ -351,7 +397,9 @@ export function DepartmentSelector({
                 <Download className="h-3.5 w-3.5" />
               )}
               <span>
-                {backupBusy === 'download' ? 'در حال آماده‌سازی...' : 'دانلود فایل پشتیبان (JSON)'}
+                {backupBusy === 'download'
+                  ? tr('در حال آماده‌سازی...', 'Preparing...')
+                  : tr('دانلود فایل پشتیبان (JSON)', 'Download Backup (JSON)')}
               </span>
             </button>
           </div>
@@ -376,8 +424,10 @@ export function DepartmentSelector({
             <div className="flex items-center gap-2 text-xs leading-5 text-slate-600">
               <Database className="h-4 w-4 shrink-0 text-teal-700" />
               <span>
-                فروشگاه در حال حاضر خالی است. می‌توانید با کلیک روی یک بخش تأمین‌کننده بسازید یا
-                ابتدا داده‌های نمونه را امتحان کنید.
+                {tr(
+                  'فروشگاه در حال حاضر خالی است. می‌توانید با کلیک روی یک بخش تأمین‌کننده بسازید یا ابتدا داده‌های نمونه را امتحان کنید.',
+                  'Your store is currently empty. Select a department above to add a supplier, or load sample drugstore data to explore.'
+                )}
               </span>
             </div>
             <button
@@ -385,7 +435,7 @@ export function DepartmentSelector({
               onClick={onLoadSampleData}
               className="shrink-0 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
             >
-              بارگذاری داده‌های نمونه داروخانه
+              {tr('بارگذاری داده‌های نمونه داروخانه', 'Load Sample Drugstore Data')}
             </button>
           </div>
         )}

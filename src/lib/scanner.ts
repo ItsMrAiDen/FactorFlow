@@ -7,6 +7,7 @@ import {
 } from '../types';
 import { formatDateJalali, normalizeDigits, todayISO } from './format';
 import { cleanCompanyName } from './aiImport';
+import { getLang, tr } from './i18n';
 
 const GEMINI_KEY_STORAGE = 'factorflow_gemini_api_key_v1';
 
@@ -71,7 +72,7 @@ function loadImageElement(file: File): Promise<HTMLImageElement> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('خواندن فایل تصویر ممکن نشد.'));
+      reject(new Error(tr('خواندن فایل تصویر ممکن نشد.', 'Could not read image file.')));
     };
     img.src = url;
   });
@@ -88,7 +89,7 @@ function renderCanvas(img: HTMLImageElement, maxWidth: number, quality: number):
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('بستر Canvas 2D در دسترس نیست.');
+  if (!ctx) throw new Error(tr('بستر Canvas 2D در دسترس نیست.', 'Canvas 2D context is not available.'));
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(img, 0, 0, width, height);
@@ -134,19 +135,28 @@ export async function compressForStorage(file: File, targetBytes = 120 * 1024): 
   return best;
 }
 
-/** Turns common Gemini/network errors into a short Persian message for the UI. */
+/** Turns common Gemini/network errors into a short localized message for the UI. */
 export function describeGeminiError(err: unknown): string {
   const raw = err instanceof Error ? err.message : '';
   if (/API key|API_KEY|permission|unauthenticated|401|403/i.test(raw)) {
-    return 'کلید API جمنای نامعتبر است یا دسترسی ندارد. لطفاً کلید را در تنظیمات بررسی کنید.';
+    return tr(
+      'کلید API جمنای نامعتبر است یا دسترسی ندارد. لطفاً کلید را در تنظیمات بررسی کنید.',
+      'Gemini API key is invalid or unauthorized. Please check your key in Settings.'
+    );
   }
   if (/429|quota|RESOURCE_EXHAUSTED|rate limit/i.test(raw)) {
-    return 'سهمیه یا محدودیت درخواست Gemini پر شده است. کمی بعد دوباره امتحان کنید.';
+    return tr(
+      'سهمیه یا محدودیت درخواست Gemini پر شده است. کمی بعد دوباره امتحان کنید.',
+      'Gemini API quota or rate limit exceeded. Please try again shortly.'
+    );
   }
   if (/network|fetch|Failed to fetch|offline|timeout|ECONN/i.test(raw)) {
-    return 'اتصال اینترنت برقرار نیست یا پاسخ Gemini دیر شد. دوباره امتحان کنید.';
+    return tr(
+      'اتصال اینترنت برقرار نیست یا پاسخ Gemini دیر شد. دوباره امتحان کنید.',
+      'No internet connection or Gemini request timed out. Please try again.'
+    );
   }
-  return raw || 'تحلیل با هوش مصنوعی ناموفق بود.';
+  return raw || tr('تحلیل با هوش مصنوعی ناموفق بود.', 'AI analysis failed.');
 }
 
 function parseGeminiJson(text: string): Record<string, unknown> {
@@ -197,8 +207,15 @@ export async function extractFactorWithGemini(
 ): Promise<ScannedFactorResult> {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
-    throw new Error('کلید API جمنای تنظیم نشده است. لطفاً کلید خود را در تنظیمات وارد کنید.');
+    throw new Error(
+      tr(
+        'کلید API جمنای تنظیم نشده است. لطفاً کلید خود را در تنظیمات وارد کنید.',
+        'Gemini API key is not configured. Please enter your key in Settings.'
+      )
+    );
   }
+
+  const outputLanguage = getLang() === 'en' ? 'English' : 'Persian (Farsi)';
 
   // Lazy-load @google/genai only when the user actually runs a scan
   const { GoogleGenAI, Type } = await import('@google/genai');
@@ -217,9 +234,9 @@ export async function extractFactorWithGemini(
     '- factorNumber: invoice/factor/receipt number as printed (empty string if missing).',
     '- date: invoice date in YYYY-MM-DD format (convert if another format is printed; empty string if unreadable).',
     '- totalAmount: grand total final payable amount in Iranian Toman as a plain number (no currency symbol or commas). If the invoice total is printed in Rials, divide it by 10 to convert to Tomans. Use null if unreadable.',
-    '- itemSummary: concise comma-separated summary of the main products listed (include quantities if clear, max ~180 characters). Write this summary in Persian (Farsi). Ignore totals, discounts, addresses and other clutter.',
+    `- itemSummary: concise comma-separated summary of the main products listed (include quantities if clear, max ~180 characters). Write this summary in ${outputLanguage}. Ignore totals, discounts, addresses and other clutter.`,
     '- companyName: supplier/distributor/vendor name printed on the invoice (the seller, not the buyer; empty string if missing).',
-    '- notes: optional brief details such as discount, tax, batch note, or check due date if printed (empty string if none). Write in Persian (Farsi) if present.',
+    `- notes: optional brief details such as discount, tax, batch note, or check due date if printed (empty string if none). Write in ${outputLanguage} if present.`,
     '- direction: "we_owe" for a normal purchase invoice where the pharmacy owes the supplier; "they_owe" only if the document clearly says the supplier owes the pharmacy.',
   ].join('\n');
 
@@ -263,7 +280,12 @@ export async function extractFactorWithGemini(
 
   const text = (response.text ?? '').trim();
   if (!text) {
-    throw new Error('Gemini پاسخ خالی برگرداند. لطفاً عکس واضح‌تری امتحان کنید.');
+    throw new Error(
+      tr(
+        'Gemini پاسخ خالی برگرداند. لطفاً عکس واضح‌تری امتحان کنید.',
+        'Gemini returned an empty response. Please try a clearer photo.'
+      )
+    );
   }
 
   const parsed = parseGeminiJson(text);
@@ -292,12 +314,20 @@ export async function extractFactorFromTextWithGemini(
 ): Promise<AiFactorExtraction> {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
-    throw new Error('کلید API جمنای تنظیم نشده است. لطفاً کلید خود را در تنظیمات وارد کنید.');
+    throw new Error(
+      tr(
+        'کلید API جمنای تنظیم نشده است. لطفاً کلید خود را در تنظیمات وارد کنید.',
+        'Gemini API key is not configured. Please enter your key in Settings.'
+      )
+    );
   }
   const invoiceText = rawText.trim().slice(0, 15000);
   if (!invoiceText) {
-    throw new Error('متنی برای تحلیل وارد نشده است.');
+    throw new Error(tr('متنی برای تحلیل وارد نشده است.', 'No text provided to analyze.'));
   }
+
+  const outputLanguage = getLang() === 'en' ? 'English' : 'Persian';
+  const itemSep = getLang() === 'en' ? ', ' : '، ';
 
   // Lazy-load @google/genai only when the user actually runs the analysis
   const { GoogleGenAI, Type } = await import('@google/genai');
@@ -317,8 +347,8 @@ export async function extractFactorFromTextWithGemini(
     '- factorNumber: printed invoice / factor / receipt number (empty string if missing).',
     '- date: the invoice date in YYYY-MM-DD (Gregorian). If the text has a Jalali date convert it to Gregorian. If several dates exist, pick the invoice date, not a due date. Empty string if not found. Today is ' + today + ' (' + todayJalali + ' Jalali).',
     '- totalAmount: final total payable amount of the invoice in Iranian Tomans as a plain number. If the amount is in Rials, divide by 10. Pick the final invoice total (not a line item, subtotal, discount or previous balance). null if not found.',
-    '- items: concise Persian summary of the purchased products only (with quantities if stated), separated by "، ", max ~300 characters. Do not include totals, discounts, shipping, greetings or other clutter.',
-    '- notes: only important invoice details such as discount, tax, due date or payment terms (short Persian text, empty string if none).',
+    `- items: concise ${outputLanguage} summary of the purchased products only (with quantities if stated), separated by "${itemSep}", max ~300 characters. Do not include totals, discounts, shipping, greetings or other clutter.`,
+    `- notes: only important invoice details such as discount, tax, due date or payment terms (short ${outputLanguage} text, empty string if none).`,
     '- direction: "we_owe" for a normal purchase invoice where the pharmacy owes the supplier; "they_owe" only if the text clearly says the supplier owes the pharmacy or that we are receiving money.',
     '',
     '--- START OF PASTED TEXT ---',
@@ -358,7 +388,12 @@ export async function extractFactorFromTextWithGemini(
 
   const text = (response.text ?? '').trim();
   if (!text) {
-    throw new Error('Gemini پاسخ خالی برگرداند. لطفاً دوباره امتحان کنید.');
+    throw new Error(
+      tr(
+        'Gemini پاسخ خالی برگرداند. لطفاً دوباره امتحان کنید.',
+        'Gemini returned an empty response. Please try again.'
+      )
+    );
   }
 
   const parsed = parseGeminiJson(text);

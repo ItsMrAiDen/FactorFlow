@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 const PIN_HASH_KEY = 'factorflow_pin_hash_v1';
 const PIN_SALT_KEY = 'factorflow_pin_salt_v1';
 const SESSION_UNLOCK_KEY = 'factorflow_session_unlocked_v1';
@@ -102,7 +104,7 @@ async function hashString(input: string): Promise<string> {
 
 export async function savePin(pin: string): Promise<void> {
   if (!isValidPin(pin)) {
-    throw new Error('رمز باید ۴ تا ۶ رقمی باشد.');
+    throw new Error(tr('رمز باید ۴ تا ۶ رقمی باشد.', 'PIN must be 4 to 6 digits.'));
   }
   const salt = getOrCreateSalt();
   const digest = await hashString(`${salt}:${pin}`);

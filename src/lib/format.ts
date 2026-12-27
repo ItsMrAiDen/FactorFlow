@@ -1,34 +1,48 @@
+import { getLang } from './i18n';
+
 const faNumberFormatter = new Intl.NumberFormat('fa-IR');
+const enNumberFormatter = new Intl.NumberFormat('en-US');
 
-const tomanFormatter = new Intl.NumberFormat('fa-IR', {
-  maximumFractionDigits: 0,
-});
+const faYearFormatter = new Intl.NumberFormat('fa-IR', { useGrouping: false });
+const enYearFormatter = new Intl.NumberFormat('en-US', { useGrouping: false });
 
-const rialFormatter = new Intl.NumberFormat('fa-IR', {
-  maximumFractionDigits: 0,
-});
+const faWholeFormatter = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 });
+const enWholeFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 /** 1 Iranian Toman = 10 Iranian Rials. Amounts are stored in Toman. */
 export const TOMAN_TO_RIAL = 10;
 
 export function formatToman(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  return `${tomanFormatter.format(Math.round(safe))} تومان`;
+  const rounded = Math.round(safe);
+  if (getLang() === 'en') {
+    return `${enWholeFormatter.format(rounded)} Toman`;
+  }
+  return `${faWholeFormatter.format(rounded)} تومان`;
 }
 
 export function formatRial(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  return `${rialFormatter.format(Math.round(safe * TOMAN_TO_RIAL))} ریال`;
+  const rials = Math.round(safe * TOMAN_TO_RIAL);
+  if (getLang() === 'en') {
+    return `${enWholeFormatter.format(rials)} Rial`;
+  }
+  return `${faWholeFormatter.format(rials)} ریال`;
 }
 
-/** Both currencies inline, e.g. "۱٬۲۰۰٬۰۰۰ تومان (۱۲٬۰۰۰٬۰۰۰ ریال)". */
+/** Both currencies inline. */
 export function formatMoney(amount: number): string {
   return `${formatToman(amount)} (${formatRial(amount)})`;
 }
 
 export function formatNumber(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
-  return faNumberFormatter.format(safe);
+  return getLang() === 'en' ? enNumberFormatter.format(safe) : faNumberFormatter.format(safe);
+}
+
+export function formatYear(year: number): string {
+  const safe = Number.isFinite(year) ? year : 0;
+  return getLang() === 'en' ? enYearFormatter.format(safe) : faYearFormatter.format(safe);
 }
 
 /** Converts Persian (۰-۹) and Arabic-Indic (٠-٩) digits to plain ASCII digits. */
@@ -40,13 +54,17 @@ export function normalizeDigits(input: string): string {
 
 export function formatPercent(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
-  return `${faNumberFormatter.format(safe)}٪`;
+  return getLang() === 'en'
+    ? `${enNumberFormatter.format(safe)}%`
+    : `${faNumberFormatter.format(safe)}٪`;
 }
 
-/** Whole-number percent for stats/analytics, e.g. "۲۵٪". */
 export function formatPercentWhole(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
-  return `${faNumberFormatter.format(Math.round(safe))}٪`;
+  const rounded = Math.round(safe);
+  return getLang() === 'en'
+    ? `${enNumberFormatter.format(rounded)}%`
+    : `${faNumberFormatter.format(rounded)}٪`;
 }
 
 /** Amounts are stored as whole Tomans. */
@@ -85,27 +103,37 @@ export function formatDateGregorian(isoDate: string): string {
   if (!isoDate) return '—';
   const date = parseISODate(isoDate);
   if (!date) return isoDate;
-  return date.toLocaleDateString('fa-IR-u-ca-gregory', {
+  return date.toLocaleDateString(getLang() === 'en' ? 'en-US' : 'fa-IR-u-ca-gregory', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
   });
 }
 
-/** Both calendars inline, e.g. "۲۴ آبان ۱۴۰۵ · ۱۵ نوامبر ۲۰۲۶". */
 export function formatDateShort(isoDate: string): string {
   if (!isoDate) return '—';
+  if (getLang() === 'en') {
+    return formatDateGregorian(isoDate);
+  }
   const jalali = formatDateJalali(isoDate);
   const gregorian = formatDateGregorian(isoDate);
   if (jalali === isoDate && gregorian === isoDate) return isoDate;
   return `${jalali} · ${gregorian}`;
 }
 
-/** Date-time (ISO timestamp) in both calendars plus local time, e.g. "۴ دی ۱۴۰۵، ساعت ۱۴:۳۲ · ۲۵ دسامبر ۲۰۲۶". */
 export function formatDateTimeShort(isoTimestamp: string): string {
   if (!isoTimestamp) return '—';
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) return isoTimestamp;
+  if (getLang() === 'en') {
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
   const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
     date.getDate()
   ).padStart(2, '0')}`;
@@ -122,6 +150,12 @@ export function generateId(prefix = 'id'): string {
 }
 
 export function formatBytes(bytes: number): string {
+  if (getLang() === 'en') {
+    if (!bytes || bytes <= 0) return '0 KB';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
   if (!bytes || bytes <= 0) return '۰ کیلوبایت';
   if (bytes < 1024) return `${faNumberFormatter.format(bytes)} بایت`;
   if (bytes < 1024 * 1024) {

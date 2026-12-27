@@ -163,3 +163,13 @@ export function parseJsonBody<T>(req: VercelRequest): T {
   }
   return {} as T;
 }
+
+export function isEnglishRequest(req: VercelRequest): boolean {
+  const raw = req.headers['x-app-lang'];
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  return typeof val === 'string' && val.toLowerCase().startsWith('en');
+}
+
+export function pickMsg(req: VercelRequest, faText: string, enText: string): string {
+  return isEnglishRequest(req) ? enText : faText;
+}

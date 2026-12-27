@@ -1,3 +1,5 @@
+import { getLang, tr } from './i18n';
+
 export interface CloudUser {
   uid: string;
   email: string;
@@ -103,6 +105,7 @@ export async function fetchSessionUser(): Promise<{ user: CloudUser | null; offl
     const res = await fetch('/api/auth', {
       method: 'GET',
       credentials: 'same-origin',
+      headers: { 'X-App-Lang': getLang() },
     });
     if (res.status === 401) {
       setCachedCloudUser(null);
@@ -126,15 +129,23 @@ async function postAuth<T>(payload: Record<string, unknown>): Promise<T> {
     res = await fetch('/api/auth', {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-App-Lang': getLang(),
+      },
       body: JSON.stringify(payload),
     });
   } catch {
-    throw new Error('اتصال اینترنت برقرار نیست. برای انجام این کار به اینترنت نیاز است.');
+    throw new Error(
+      tr(
+        'اتصال اینترنت برقرار نیست. برای انجام این کار به اینترنت نیاز است.',
+        'No internet connection. An active connection is required for this action.'
+      )
+    );
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) {
-    throw new Error(data.error || 'درخواست با خطا مواجه شد.');
+    throw new Error(data.error || tr('درخواست با خطا مواجه شد.', 'Request failed.'));
   }
   return data;
 }
@@ -196,7 +207,10 @@ export async function signOutAccount(): Promise<void> {
     await fetch('/api/auth', {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-App-Lang': getLang(),
+      },
       body: JSON.stringify({ action: 'logout' }),
     });
   } catch {
@@ -206,5 +220,5 @@ export async function signOutAccount(): Promise<void> {
 
 export function describeAuthError(err: unknown): string {
   if (err instanceof Error && err.message) return err.message;
-  return 'خطا در احراز هویت. لطفاً دوباره تلاش کنید.';
+  return tr('خطا در احراز هویت. لطفاً دوباره تلاش کنید.', 'Authentication error. Please try again.');
 }

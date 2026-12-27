@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
 import { ModalShell } from './ModalShell';
+import { useLang } from '../lib/i18n';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -17,13 +18,16 @@ export function ConfirmModal({
   open,
   title,
   message,
-  confirmLabel = 'تأیید',
-  cancelLabel = 'انصراف',
+  confirmLabel,
+  cancelLabel,
   danger = true,
   busy = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const { tr } = useLang();
+  const resolvedConfirm = confirmLabel ?? tr('تأیید', 'Confirm');
+  const resolvedCancel = cancelLabel ?? tr('انصراف', 'Cancel');
   return (
     <ModalShell
       open={open}
@@ -52,7 +56,7 @@ export function ConfirmModal({
             disabled={busy}
             className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
-            {cancelLabel}
+            {resolvedCancel}
           </button>
           <button
             type="button"
@@ -62,7 +66,7 @@ export function ConfirmModal({
               danger ? 'bg-red-600 hover:bg-red-700' : 'bg-teal-700 hover:bg-teal-800'
             }`}
           >
-            {busy ? 'در حال انجام...' : confirmLabel}
+            {busy ? tr('در حال انجام...', 'Processing...') : resolvedConfirm}
           </button>
         </div>
       </div>

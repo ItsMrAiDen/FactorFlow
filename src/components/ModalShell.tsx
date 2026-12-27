@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useLang } from '../lib/i18n';
 
 interface ModalShellProps {
   open: boolean;
@@ -28,6 +29,7 @@ export function ModalShell({
   onClose,
   children,
 }: ModalShellProps) {
+  const { tr } = useLang();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +69,7 @@ export function ModalShell({
             onClick={onClose}
             disabled={busy}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 disabled:opacity-50"
-            aria-label="بستن"
+            aria-label={tr('بستن', 'Close')}
           >
             <X className="h-4 w-4" />
           </button>

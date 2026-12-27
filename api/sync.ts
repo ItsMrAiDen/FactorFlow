@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { PoolClient } from '@neondatabase/serverless';
 import { ensureSchema, getDatabaseUrl, getPool, withTransaction } from './_lib/db.js';
-import { parseJsonBody, readSessionFromRequest } from './_lib/auth.js';
+import { parseJsonBody, pickMsg, readSessionFromRequest } from './_lib/auth.js';
 
 interface CompanyRow {
   id: string;
@@ -345,13 +345,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
 
   if (!getDatabaseUrl()) {
-    res.status(503).json({ error: 'پایگاه داده ابری پیکربندی نشده است.' });
+    res.status(503).json({
+      error: pickMsg(req, 'پایگاه داده ابری پیکربندی نشده است.', 'Cloud database is not configured.'),
+    });
     return;
   }
 
   const session = readSessionFromRequest(req);
   if (!session) {
-    res.status(401).json({ error: 'ابتدا باید وارد حساب کاربری خود شوید.' });
+    res.status(401).json({
+      error: pickMsg(req, 'ابتدا باید وارد حساب کاربری خود شوید.', 'Please sign in first.'),
+    });
     return;
   }
 
@@ -463,6 +467,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
     console.error('Sync error:', err);
-    res.status(500).json({ error: 'همگام‌سازی با سرور ناموفق بود.' });
+    res.status(500).json({
+      error: pickMsg(req, 'همگام‌سازی با سرور ناموفق بود.', 'Server synchronization failed.'),
+    });
   }
 }

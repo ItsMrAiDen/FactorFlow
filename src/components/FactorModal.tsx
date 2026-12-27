@@ -12,7 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  DIRECTION_OPTION_LABELS,
   type DepartmentId,
   type Factor,
   type FactorDirection,
@@ -27,7 +26,7 @@ import {
   todayISO,
 } from '../lib/format';
 import {
-  PARSED_FIELD_LABELS,
+  getParsedFieldLabel,
   parseFactorText,
   type ParsedFactorText,
 } from '../lib/factorTextParser';
@@ -40,6 +39,7 @@ import {
   getSavedGeminiKey,
   type CompressedImage,
 } from '../lib/scanner';
+import { getDirectionOptionLabel, useLang } from '../lib/i18n';
 
 interface FactorModalProps {
   open: boolean;
@@ -49,7 +49,7 @@ interface FactorModalProps {
   /** Sequential number this factor has (when editing) or will receive (when adding). */
   serialNumber: number;
   autoOpenScan?: boolean;
-  /** Focus the pasted-text box when the dialog opens (used by "ورود متن فاکتور"). */
+  /** Focus the pasted-text box when the dialog opens. */
   autoOpenText?: boolean;
   onClose: () => void;
   onOpenSettings: () => void;
@@ -81,6 +81,7 @@ export function FactorModal({
   onOpenSettings,
   onSave,
 }: FactorModalProps) {
+  const { lang, isFa, tr } = useLang();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const manualTextRef = useRef<HTMLTextAreaElement | null>(null);
@@ -178,12 +179,6 @@ export function FactorModal({
     });
   };
 
-  /**
-   * Reads the pasted/typed invoice text and fills every form field it can
-   * detect. When a Gemini key is configured, AI reads cluttered text and
-   * ignores irrelevant parts; otherwise the simple local parser is used.
-   * The user can review and edit the values before saving.
-   */
   const handleParseManualText = async () => {
     const text = manualText.trim();
     if (!text) return;
@@ -194,6 +189,7 @@ export function FactorModal({
     const highlight = new Set<HighlightableField>();
     const applied: string[] = [];
     let company = '';
+    const sep = tr('، ', ', ');
 
     try {
       const key = getSavedGeminiKey();
@@ -203,31 +199,31 @@ export function FactorModal({
           if (ext.factorNumber) {
             setFactorNumber(ext.factorNumber);
             highlight.add('factorNumber');
-            applied.push(PARSED_FIELD_LABELS.factorNumber);
+            applied.push(getParsedFieldLabel('factorNumber', lang));
           }
           if (ext.date) {
             setDate(ext.date);
             highlight.add('date');
-            applied.push(PARSED_FIELD_LABELS.date);
+            applied.push(getParsedFieldLabel('date', lang));
           }
           if (ext.totalAmount !== null) {
             setTotalAmount(String(roundCurrency(ext.totalAmount)));
             highlight.add('totalAmount');
-            applied.push(PARSED_FIELD_LABELS.totalAmount);
+            applied.push(getParsedFieldLabel('totalAmount', lang));
           }
           if (ext.items) {
             setItems(ext.items);
             highlight.add('items');
-            applied.push(PARSED_FIELD_LABELS.items);
+            applied.push(getParsedFieldLabel('items', lang));
           }
           if (ext.notes) {
             setNotes(ext.notes);
             highlight.add('notes');
-            applied.push(PARSED_FIELD_LABELS.notes);
+            applied.push(getParsedFieldLabel('notes', lang));
           }
           if (ext.direction) {
             setDirection(ext.direction);
-            applied.push(PARSED_FIELD_LABELS.direction);
+            applied.push(getParsedFieldLabel('direction', lang));
           }
           company = ext.companyName;
 
@@ -236,16 +232,26 @@ export function FactorModal({
           setFormError('');
           setManualStatus(
             applied.length > 0 || company
-              ? `تحلیل با هوش مصنوعی انجام شد.${applied.length > 0 ? ` فیلدهای پر شده: ${applied.join('، ')}.` : ''}${
-                  company ? ` تأمین‌کننده تشخیص‌داده‌شده: ${company}.` : ''
-                } لطفاً مقادیر را بررسی و در صورت نیاز ویرایش کنید.`
-              : 'هوش مصنوعی اطلاعات واضحی در این متن پیدا نکرد. می‌توانید فیلدها را دستی پر کنید.'
+              ? tr(
+                  `تحلیل با هوش مصنوعی انجام شد.${applied.length > 0 ? ` فیلدهای پر شده: ${applied.join(sep)}.` : ''}${
+                    company ? ` تأمین‌کننده تشخیص‌داده‌شده: ${company}.` : ''
+                  } لطفاً مقادیر را بررسی و در صورت نیاز ویرایش کنید.`,
+                  `AI extraction complete.${applied.length > 0 ? ` Filled: ${applied.join(sep)}.` : ''}${
+                    company ? ` Detected supplier: ${company}.` : ''
+                  } Please review before saving.`
+                )
+              : tr(
+                  'هوش مصنوعی اطلاعات واضحی در این متن پیدا نکرد. می‌توانید فیلدها را دستی پر کنید.',
+                  'No clear invoice fields found in this text. You can enter fields manually.'
+                )
           );
           return;
         } catch (err) {
-          // Fall through to the simple local parser below.
           setManualError(
-            `تحلیل با هوش مصنوعی ناموفق بود: ${describeGeminiError(err)} تحلیل ساده انجام شد؛ لطفاً مقادیر را با دقت بررسی کنید.`
+            tr(
+              `تحلیل با هوش مصنوعی ناموفق بود: ${describeGeminiError(err)} تحلیل ساده انجام شد؛ لطفاً مقادیر را با دقت بررسی کنید.`,
+              `AI analysis failed: ${describeGeminiError(err)} Basic local parsing was used instead; please double-check the fields.`
+            )
           );
         }
       }
@@ -255,31 +261,31 @@ export function FactorModal({
       if (parsed.factorNumber) {
         setFactorNumber(parsed.factorNumber);
         highlight.add('factorNumber');
-        applied.push(PARSED_FIELD_LABELS.factorNumber);
+        applied.push(getParsedFieldLabel('factorNumber', lang));
       }
       if (parsed.date) {
         setDate(parsed.date);
         highlight.add('date');
-        applied.push(PARSED_FIELD_LABELS.date);
+        applied.push(getParsedFieldLabel('date', lang));
       }
       if (parsed.totalAmount !== undefined) {
         setTotalAmount(String(roundCurrency(parsed.totalAmount)));
         highlight.add('totalAmount');
-        applied.push(PARSED_FIELD_LABELS.totalAmount);
+        applied.push(getParsedFieldLabel('totalAmount', lang));
       }
       if (parsed.items) {
         setItems(parsed.items);
         highlight.add('items');
-        applied.push(PARSED_FIELD_LABELS.items);
+        applied.push(getParsedFieldLabel('items', lang));
       }
       if (parsed.notes) {
         setNotes(parsed.notes);
         highlight.add('notes');
-        applied.push(PARSED_FIELD_LABELS.notes);
+        applied.push(getParsedFieldLabel('notes', lang));
       }
       if (parsed.direction) {
         setDirection(parsed.direction);
-        applied.push(PARSED_FIELD_LABELS.direction);
+        applied.push(getParsedFieldLabel('direction', lang));
       }
       company = parsed.companyName ?? '';
 
@@ -290,16 +296,32 @@ export function FactorModal({
       if (applied.length === 0 && !company) {
         if (!key) {
           setManualError(
-            'هیچ فیلدی از این متن تشخیص داده نشد. متن را با برچسب‌هایی مثل «شماره فاکتور:»، «تاریخ:»، «مبلغ کل:» و «اقلام:» وارد کنید، فیلدها را دستی پر کنید یا برای تحلیل متن‌های شلوغ، کلید Gemini را در تنظیمات وارد کنید.'
+            tr(
+              'هیچ فیلدی از این متن تشخیص داده نشد. متن را با برچسب‌هایی مثل «شماره فاکتور:»، «تاریخ:»، «مبلغ کل:» و «اقلام:» وارد کنید، فیلدها را دستی پر کنید یا برای تحلیل متن‌های شلوغ، کلید Gemini را در تنظیمات وارد کنید.',
+              'Could not extract fields from this text. Format with labels (Invoice #:, Date:, Total:, Items:) or add your Gemini API key in Settings for smart extraction.'
+            )
           );
         }
         return;
       }
 
       const parts: string[] = [];
-      if (applied.length > 0) parts.push(`فیلدهای پر شده: ${applied.join('، ')}.`);
-      if (company) parts.push(`تأمین‌کننده تشخیص‌داده‌شده: ${company}.`);
-      setManualStatus(`${parts.join(' ')} لطفاً مقادیر را بررسی و در صورت نیاز ویرایش کنید.`);
+      if (applied.length > 0) {
+        parts.push(
+          tr(`فیلدهای پر شده: ${applied.join(sep)}.`, `Filled fields: ${applied.join(sep)}.`)
+        );
+      }
+      if (company) {
+        parts.push(
+          tr(`تأمین‌کننده تشخیص‌داده‌شده: ${company}.`, `Detected supplier: ${company}.`)
+        );
+      }
+      setManualStatus(
+        `${parts.join(' ')} ${tr(
+          'لطفاً مقادیر را بررسی و در صورت نیاز ویرایش کنید.',
+          'Please verify and edit values if needed.'
+        )}`
+      );
     } finally {
       setManualBusy(false);
     }
@@ -311,7 +333,7 @@ export function FactorModal({
     if (!file) return;
 
     setScanError('');
-    setScanStatus('در حال فشرده‌سازی عکس...');
+    setScanStatus(tr('در حال فشرده‌سازی عکس...', 'Compressing image...'));
     setScanning(true);
 
     try {
@@ -326,13 +348,16 @@ export function FactorModal({
       const currentKey = getSavedGeminiKey();
       if (!currentKey) {
         setScanStatus(
-          `عکس پیوست شد (${formatBytes(forStore.sizeBytes)}). برای فعال شدن اسکن خودکار، کلید API جمنای را در تنظیمات وارد کنید.`
+          tr(
+            `عکس پیوست شد (${formatBytes(forStore.sizeBytes)}). برای فعال شدن اسکن خودکار، کلید API جمنای را در تنظیمات وارد کنید.`,
+            `Photo attached (${formatBytes(forStore.sizeBytes)}). Add your Gemini API key in Settings to enable auto-scanning.`
+          )
         );
         setScanning(false);
         return;
       }
 
-      setScanStatus('در حال خواندن فاکتور با Gemini...');
+      setScanStatus(tr('در حال خواندن فاکتور با Gemini...', 'Reading invoice with Gemini AI...'));
       const extracted = await extractFactorWithGemini(forScan, department, currentKey);
       const highlighted = new Set<HighlightableField>();
 
@@ -361,12 +386,23 @@ export function FactorModal({
       setDetectedCompany(extracted.companyName);
       setScanStatus(
         highlighted.size > 0
-          ? `${formatNumber(highlighted.size)} فیلد به‌صورت خودکار پر شد. لطفاً ورودی‌های هایلایت‌شده را پیش از ذخیره بررسی کنید.`
-          : 'اسکن تمام شد، اما هیچ فیلدی به‌طور واضح تشخیص داده نشد. می‌توانید آن‌ها را دستی وارد کنید.'
+          ? tr(
+              `${formatNumber(highlighted.size)} فیلد به‌صورت خودکار پر شد. لطفاً ورودی‌های هایلایت‌شده را پیش از ذخیره بررسی کنید.`,
+              `Auto-filled ${highlighted.size} fields. Please review highlighted inputs before saving.`
+            )
+          : tr(
+              'اسکن تمام شد، اما هیچ فیلدی به‌طور واضح تشخیص داده نشد. می‌توانید آن‌ها را دستی وارد کنید.',
+              'Scan completed, but no clear fields were detected. You can fill them manually.'
+            )
       );
     } catch (err) {
       setScanError(
-        err instanceof Error ? err.message : 'پردازش عکس ناموفق بود. می‌توانید جزئیات را دستی وارد کنید.'
+        err instanceof Error
+          ? err.message
+          : tr(
+              'پردازش عکس ناموفق بود. می‌توانید جزئیات را دستی وارد کنید.',
+              'Image processing failed. You can fill details manually.'
+            )
       );
       setScanStatus('');
     } finally {
@@ -378,15 +414,22 @@ export function FactorModal({
     e.preventDefault();
     const numTotal = roundCurrency(Number(totalAmount));
     if (!Number.isFinite(numTotal) || numTotal < 0) {
-      setFormError('مبلغ کل معتبری به تومان وارد کنید.');
+      setFormError(
+        tr('مبلغ کل معتبری به تومان وارد کنید.', 'Enter a valid total amount in Toman.')
+      );
       return;
     }
     if (!date) {
-      setFormError('لطفاً تاریخ فاکتور را انتخاب کنید.');
+      setFormError(tr('لطفاً تاریخ فاکتور را انتخاب کنید.', 'Select a factor date.'));
       return;
     }
     if (!factorNumber.trim() && !items.trim()) {
-      setFormError('شماره فاکتور یا خلاصه‌ای از اقلام خریداری‌شده را وارد کنید.');
+      setFormError(
+        tr(
+          'شماره فاکتور یا خلاصه‌ای از اقلام خریداری‌شده را وارد کنید.',
+          'Enter a factor number or a summary of purchased items.'
+        )
+      );
       return;
     }
 
@@ -396,7 +439,7 @@ export function FactorModal({
       let receiptPayload: ReceiptImage | null = null;
       if (compressedAttachment && attachPhoto) {
         receiptPayload = {
-          id: editingFactor?.id ?? '', // Filled in parent when creating new factor
+          id: editingFactor?.id ?? '',
           department,
           dataUrl: compressedAttachment.dataUrl,
           sizeBytes: compressedAttachment.sizeBytes,
@@ -419,7 +462,7 @@ export function FactorModal({
       );
       onClose();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'ذخیره فاکتور ناموفق بود.');
+      setFormError(err instanceof Error ? err.message : tr('ذخیره فاکتور ناموفق بود.', 'Failed to save factor.'));
     } finally {
       setSaving(false);
     }
@@ -446,12 +489,16 @@ export function FactorModal({
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-5 py-4">
           <div>
             <h2 id="factor-modal-title" className="text-base font-bold text-slate-900">
-              {editingFactor ? 'ویرایش فاکتور' : 'افزودن فاکتور جدید'}
+              {editingFactor
+                ? tr('ویرایش فاکتور', 'Edit Factor')
+                : tr('افزودن فاکتور جدید', 'Add New Factor')}
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
               {companyName}
               <span className="mx-1.5 text-slate-300">·</span>
-              <span>شماره ترتیبی فاکتور: {formatNumber(serialNumber)}</span>
+              <span>
+                {tr('شماره ترتیبی فاکتور:', 'Serial #:')} {formatNumber(serialNumber)}
+              </span>
             </p>
           </div>
           <button
@@ -459,7 +506,7 @@ export function FactorModal({
             onClick={onClose}
             disabled={saving || scanning || manualBusy}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 disabled:opacity-50"
-            aria-label="بستن"
+            aria-label={tr('بستن', 'Close')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -472,7 +519,10 @@ export function FactorModal({
               <div className="flex items-center gap-2">
                 <Sparkles className={`h-4 w-4 ${apiKey ? 'text-amber-600' : 'text-slate-400'}`} />
                 <span className="text-xs font-bold text-slate-800">
-                  اسکنر هوشمند عکس {apiKey ? '(آماده با Gemini)' : '(حالت دستی عکس)'}
+                  {tr('اسکنر هوشمند عکس', 'Smart Photo Scanner')}{' '}
+                  {apiKey
+                    ? tr('(آماده با Gemini)', '(Gemini Ready)')
+                    : tr('(حالت دستی عکس)', '(Manual Photo Mode)')}
                 </span>
               </div>
 
@@ -499,7 +549,7 @@ export function FactorModal({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                 >
                   <Camera className="h-3.5 w-3.5" />
-                  <span>گرفتن عکس</span>
+                  <span>{tr('گرفتن عکس', 'Take Photo')}</span>
                 </button>
                 <button
                   type="button"
@@ -508,20 +558,26 @@ export function FactorModal({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  <span>بارگذاری تصویر</span>
+                  <span>{tr('بارگذاری تصویر', 'Upload Image')}</span>
                 </button>
               </div>
             </div>
 
             {!apiKey && (
               <p className="mt-2 text-xs text-slate-600">
-                هنوز کلید API جمنای تنظیم نشده است. می‌توانید عکس رسید را به‌صورت دستی پیوست کنید یا{' '}
+                {tr(
+                  'هنوز کلید API جمنای تنظیم نشده است. می‌توانید عکس رسید را به‌صورت دستی پیوست کنید یا',
+                  'No Gemini API key configured yet. You can still attach photos manually or'
+                )}{' '}
                 <button
                   type="button"
                   onClick={onOpenSettings}
                   className="font-semibold text-teal-700 underline hover:text-teal-800"
                 >
-                  تنظیمات را برای فعال‌سازی اسکن خودکار باز کنید
+                  {tr(
+                    'تنظیمات را برای فعال‌سازی اسکن خودکار باز کنید',
+                    'open Settings to enable AI scanning'
+                  )}
                 </button>
                 .
               </p>
@@ -558,16 +614,19 @@ export function FactorModal({
                     className="h-4 w-4 rounded border-slate-300 text-teal-700"
                   />
                   <span>
-                    ذخیره نسخه فشرده‌شده رسید ({formatBytes(compressedAttachment.sizeBytes)})
+                    {tr(
+                      `ذخیره نسخه فشرده‌شده رسید (${formatBytes(compressedAttachment.sizeBytes)})`,
+                      `Save compressed receipt copy (${formatBytes(compressedAttachment.sizeBytes)})`
+                    )}
                   </span>
                 </label>
                 <button
                   type="button"
                   onClick={() => setCompressedAttachment(null)}
                   className="text-xs font-medium text-red-600 hover:text-red-700"
-                  title="دور انداختن عکس"
+                  title={tr('دور انداختن عکس', 'Discard photo')}
                 >
-                  حذف
+                  {tr('حذف', 'Remove')}
                 </button>
               </div>
             )}
@@ -577,7 +636,7 @@ export function FactorModal({
               <div className="mt-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 text-slate-700">
                   <ImageIcon className="h-3.5 w-3.5 text-teal-700" />
-                  عکس رسید پیوست شده است
+                  {tr('عکس رسید پیوست شده است', 'Receipt photo attached')}
                   {editingFactor.receiptSizeBytes
                     ? ` (${formatBytes(editingFactor.receiptSizeBytes)})`
                     : ''}
@@ -588,46 +647,53 @@ export function FactorModal({
                   className="inline-flex items-center gap-1 font-medium text-red-600 hover:text-red-700"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  حذف
+                  {tr('حذف', 'Remove')}
                 </button>
               </div>
             )}
             {removeExistingReceipt && !compressedAttachment && (
               <p className="mt-2 text-xs text-red-700">
-                عکس رسید موجود هنگام ذخیره حذف می‌شود.{' '}
+                {tr(
+                  'عکس رسید موجود هنگام ذخیره حذف می‌شود.',
+                  'Existing receipt photo will be deleted when saved.'
+                )}{' '}
                 <button
                   type="button"
                   onClick={() => setRemoveExistingReceipt(false)}
                   className="font-semibold underline"
                 >
-                  بازگردانی
+                  {tr('بازگردانی', 'Undo')}
                 </button>
               </p>
             )}
           </div>
 
-          {/* Manual text entry: paste factor text (instead of a photo) and fill the fields */}
+          {/* Manual text entry */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <div className="flex items-center gap-2">
               <FileText className={`h-4 w-4 ${isMed ? 'text-teal-700' : 'text-rose-600'}`} />
               <span className="text-xs font-bold text-slate-800">
-                ورود فاکتور از متن (بدون عکس) {apiKey ? '— تحلیل با هوش مصنوعی' : '— تحلیل ساده'}
+                {tr('ورود فاکتور از متن (بدون عکس)', 'Extract from Invoice Text')}{' '}
+                {apiKey
+                  ? tr('— تحلیل با هوش مصنوعی', '— AI Powered')
+                  : tr('— تحلیل ساده', '— Basic Parser')}
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-5 text-slate-500">
-              متن فاکتور را از پیامک، واتساپ، برنامه اسکنر یا هر جای دیگر کپی کنید و اینجا بچسبانید؛
-              حتی اگر متن شلوغ و پر از مطالب نامربوط باشد. سپس دکمه زیر را بزنید تا فیلدهای قابل تشخیص
-              (شماره فاکتور، تاریخ، مبلغ، اقلام و یادداشت) به‌طور خودکار پر شوند.
+              {tr(
+                'متن فاکتور را از پیامک، واتساپ، برنامه اسکنر یا هر جای دیگر کپی کنید و اینجا بچسبانید؛ حتی اگر متن شلوغ و پر از مطالب نامربوط باشد. سپس دکمه زیر را بزنید تا فیلدهای قابل تشخیص (شماره فاکتور، تاریخ، مبلغ، اقلام و یادداشت) به‌طور خودکار پر شوند.',
+                'Paste raw invoice text from SMS, WhatsApp, or OCR tools—even if messy. Click below to auto-fill factor number, date, total amount, items, and notes.'
+              )}
               {!apiKey && (
                 <>
                   {' '}
-                  برای تحلیل هوشمند متن‌های شلوغ،{' '}
+                  {tr('برای تحلیل هوشمند متن‌های شلوغ،', 'For smart AI extraction on cluttered text,')}{' '}
                   <button
                     type="button"
                     onClick={onOpenSettings}
                     className="font-semibold text-teal-700 underline hover:text-teal-800"
                   >
-                    کلید Gemini را در تنظیمات وارد کنید
+                    {tr('کلید Gemini را در تنظیمات وارد کنید', 'add your Gemini key in Settings')}
                   </button>
                   .
                 </>
@@ -646,9 +712,10 @@ export function FactorModal({
                 setManualError('');
                 setManualStatus('');
               }}
-              placeholder={
-                'مثلاً:\nسلام، فاکتور خرید امروز:\nفروشنده: پخش داروی آپکس\nتاریخ: ۱۴۰۵/۱۰/۰۶\n۳۰ بسته ایبوپروفن ۴۰۰ + ۲۰ بسته سرم نمکی\nجمع کل: ۲٬۵۰۰٬۰۰۰ تومان\nلطفاً زودتر واریز کنید. با تشکر'
-              }
+              placeholder={tr(
+                'مثلاً:\nسلام، فاکتور خرید امروز:\nفروشنده: پخش داروی آپکس\nتاریخ: ۱۴۰۵/۱۰/۰۶\n۳۰ بسته ایبوپروفن ۴۰۰ + ۲۰ بسته سرم نمکی\nجمع کل: ۲٬۵۰۰٬۰۰۰ تومان\nلطفاً زودتر واریز کنید. با تشکر',
+                'e.g.\nInvoice #INV-2041\nSupplier: Apex Pharma\nDate: 2026-12-27\nItems: Ibuprofen 400mg (30 packs), Saline 500ml (20 bags)\nTotal: 2,500,000 Toman'
+              )}
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
@@ -667,10 +734,10 @@ export function FactorModal({
                 )}
                 <span>
                   {manualBusy
-                    ? 'در حال تحلیل متن...'
+                    ? tr('در حال تحلیل متن...', 'Analyzing text...')
                     : apiKey
-                      ? 'تحلیل متن با هوش مصنوعی و پر کردن فیلدها'
-                      : 'استخراج و پر کردن فیلدها'}
+                      ? tr('تحلیل متن با هوش مصنوعی و پر کردن فیلدها', 'Extract with AI & Auto-fill')
+                      : tr('استخراج و پر کردن فیلدها', 'Parse & Auto-fill')}
                 </span>
               </button>
               {manualText && (
@@ -684,7 +751,7 @@ export function FactorModal({
                   disabled={scanning || manualBusy}
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                 >
-                  پاک کردن متن
+                  {tr('پاک کردن متن', 'Clear Text')}
                 </button>
               )}
             </div>
@@ -703,8 +770,10 @@ export function FactorModal({
 
           {companyMismatch && detectedCompany && (
             <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-slate-700">
-              تأمین‌کننده تشخیص‌داده‌شده: <strong className="text-slate-900">{detectedCompany}</strong>{' '}
-              — شرکت فعلی: <strong className="text-slate-900">{companyName}</strong>
+              {tr('تأمین‌کننده تشخیص‌داده‌شده:', 'Detected supplier:')}{' '}
+              <strong className="text-slate-900">{detectedCompany}</strong> —{' '}
+              {tr('شرکت فعلی:', 'Current company:')}{' '}
+              <strong className="text-slate-900">{companyName}</strong>
             </p>
           )}
 
@@ -712,7 +781,7 @@ export function FactorModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="fa-date" className="mb-1 block text-xs font-semibold text-slate-700">
-                تاریخ <span className="text-red-500">*</span>
+                {tr('تاریخ', 'Date')} <span className="text-red-500">*</span>
               </label>
               <input
                 id="fa-date"
@@ -727,7 +796,7 @@ export function FactorModal({
                   aiFields.has('date') ? 'ai-filled' : 'border-slate-300'
                 }`}
               />
-              {date && (
+              {isFa && date && (
                 <p className="mt-1 text-[11px] text-slate-500">
                   شمسی: {formatDateJalali(date)}
                 </p>
@@ -736,7 +805,7 @@ export function FactorModal({
 
             <div>
               <label htmlFor="fa-num" className="mb-1 block text-xs font-semibold text-slate-700">
-                شماره فاکتور
+                {tr('شماره فاکتور', 'Factor / Invoice Number')}
               </label>
               <input
                 id="fa-num"
@@ -746,7 +815,7 @@ export function FactorModal({
                   setFactorNumber(e.target.value);
                   clearHighlight('factorNumber');
                 }}
-                placeholder="مثلاً: INV-2041"
+                placeholder={tr('مثلاً: INV-2041', 'e.g. INV-2041')}
                 className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none ${
                   aiFields.has('factorNumber') ? 'ai-filled' : 'border-slate-300'
                 }`}
@@ -757,7 +826,7 @@ export function FactorModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="fa-total" className="mb-1 block text-xs font-semibold text-slate-700">
-                مبلغ کل (تومان) <span className="text-red-500">*</span>
+                {tr('مبلغ کل (تومان)', 'Total Amount (Toman)')} <span className="text-red-500">*</span>
               </label>
               <input
                 id="fa-total"
@@ -777,14 +846,14 @@ export function FactorModal({
               />
               {Number(totalAmount) > 0 && (
                 <p className="mt-1 text-[11px] text-slate-500">
-                  معادل ریالی: {formatRial(Number(totalAmount))}
+                  {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(Number(totalAmount))}
                 </p>
               )}
             </div>
 
             <div>
               <label htmlFor="fa-dir" className="mb-1 block text-xs font-semibold text-slate-700">
-                جهت فاکتور
+                {tr('جهت فاکتور', 'Direction')}
               </label>
               <select
                 id="fa-dir"
@@ -792,15 +861,15 @@ export function FactorModal({
                 onChange={(e) => setDirection(e.target.value as FactorDirection)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
               >
-                <option value="we_owe">{DIRECTION_OPTION_LABELS.we_owe}</option>
-                <option value="they_owe">{DIRECTION_OPTION_LABELS.they_owe}</option>
+                <option value="we_owe">{getDirectionOptionLabel('we_owe', lang)}</option>
+                <option value="they_owe">{getDirectionOptionLabel('they_owe', lang)}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label htmlFor="fa-items" className="mb-1 block text-xs font-semibold text-slate-700">
-              محصولات / اقلام خریداری‌شده
+              {tr('محصولات / اقلام خریداری‌شده', 'Products / Purchased Items')}
             </label>
             <textarea
               id="fa-items"
@@ -812,8 +881,14 @@ export function FactorModal({
               }}
               placeholder={
                 isMed
-                  ? 'مثلاً: آموکسی‌سیلین ۵۰۰ میلی‌گرم (۴۰ جعبه)، ایبوپروفن ۴۰۰ میلی‌گرم (۳۰ بسته)...'
-                  : 'مثلاً: ضدآفتاب SPF 50 (۲۴ عدد)، شوینده صورت (۳۶ عدد)، بالم لب...'
+                  ? tr(
+                      'مثلاً: آموکسی‌سیلین ۵۰۰ میلی‌گرم (۴۰ جعبه)، ایبوپروفن ۴۰۰ میلی‌گرم (۳۰ بسته)...',
+                      'e.g. Amoxicillin 500mg (40 boxes), Ibuprofen 400mg (30 packs)...'
+                    )
+                  : tr(
+                      'مثلاً: ضدآفتاب SPF 50 (۲۴ عدد)، شوینده صورت (۳۶ عدد)، بالم لب...',
+                      'e.g. Sunscreen SPF 50 (24 pcs), Facial cleanser (36 pcs), Lip balm...'
+                    )
               }
               className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none ${
                 aiFields.has('items') ? 'ai-filled' : 'border-slate-300'
@@ -823,7 +898,7 @@ export function FactorModal({
 
           <div>
             <label htmlFor="fa-notes" className="mb-1 block text-xs font-semibold text-slate-700">
-              یادداشت (اختیاری)
+              {tr('یادداشت (اختیاری)', 'Notes (optional)')}
             </label>
             <input
               id="fa-notes"
@@ -833,7 +908,10 @@ export function FactorModal({
                 setNotes(e.target.value);
                 clearHighlight('notes');
               }}
-              placeholder="تخفیف، مالیات، تاریخ انقضا، سررسید چک..."
+              placeholder={tr(
+                'تخفیف، مالیات، تاریخ انقضا، سررسید چک...',
+                'Discounts, tax, expiry date, check due date...'
+              )}
               className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none ${
                 aiFields.has('notes') ? 'ai-filled' : 'border-slate-300'
               }`}
@@ -849,7 +927,7 @@ export function FactorModal({
               disabled={saving || scanning || manualBusy}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              انصراف
+              {tr('انصراف', 'Cancel')}
             </button>
             <button
               type="submit"
@@ -858,7 +936,11 @@ export function FactorModal({
                 isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
               }`}
             >
-              {saving ? 'در حال ذخیره...' : editingFactor ? 'ذخیره تغییرات' : 'ذخیره فاکتور'}
+              {saving
+                ? tr('در حال ذخیره...', 'Saving...')
+                : editingFactor
+                  ? tr('ذخیره تغییرات', 'Save Changes')
+                  : tr('ذخیره فاکتور', 'Save Factor')}
             </button>
           </div>
         </form>

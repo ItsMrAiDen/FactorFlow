@@ -16,7 +16,6 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  BACKUP_REASON_LABELS,
   GEMINI_MODEL,
   type BackupReason,
   type BackupSummary,
@@ -37,6 +36,7 @@ import { getRawLocalGeminiKey, isGeminiKeyFromEnv, saveGeminiKey } from '../lib/
 import { exportCsv, exportJsonBackup, parseImportBundle } from '../lib/storage';
 import { MAX_AUTO_BACKUPS, MAX_PROTECTED_BACKUPS, downloadBackup, listBackups } from '../lib/backups';
 import { formatBytes, formatDateTimeShort, formatNumber } from '../lib/format';
+import { getBackupReasonLabel, useLang } from '../lib/i18n';
 import { ModalShell } from './ModalShell';
 
 const BACKUP_REASON_STYLES: Record<BackupReason, string> = {
@@ -91,6 +91,7 @@ export function SettingsModal({
   onCreateBackup,
   onRestoreBackup,
 }: SettingsModalProps) {
+  const { lang, tr } = useLang();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>('security');
 
@@ -185,12 +186,15 @@ export function SettingsModal({
       await refreshBackups();
       setBackupMsg({
         kind: 'ok',
-        text: `پشتیبان دستی ثبت شد: ${formatNumber(result.factorCount)} فاکتور، ${formatNumber(result.paymentCount)} پرداخت و ${formatNumber(result.receiptCount)} رسید (${formatBytes(result.sizeBytes)}).`,
+        text: tr(
+          `پشتیبان دستی ثبت شد: ${formatNumber(result.factorCount)} فاکتور، ${formatNumber(result.paymentCount)} پرداخت و ${formatNumber(result.receiptCount)} رسید (${formatBytes(result.sizeBytes)}).`,
+          `Manual snapshot created: ${formatNumber(result.factorCount)} factors, ${formatNumber(result.paymentCount)} payments, and ${formatNumber(result.receiptCount)} receipts (${formatBytes(result.sizeBytes)}).`
+        ),
       });
     } catch (err) {
       setBackupMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'ثبت پشتیبان ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('ثبت پشتیبان ناموفق بود.', 'Snapshot creation failed.'),
       });
     } finally {
       setCreatingBackup(false);
@@ -202,11 +206,14 @@ export function SettingsModal({
     setBackupMsg(null);
     try {
       await downloadBackup(backup.id);
-      setBackupMsg({ kind: 'ok', text: 'فایل JSON پشتیبان دانلود شد.' });
+      setBackupMsg({
+        kind: 'ok',
+        text: tr('فایل JSON پشتیبان دانلود شد.', 'Backup JSON downloaded.'),
+      });
     } catch (err) {
       setBackupMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'دانلود پشتیبان ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('دانلود پشتیبان ناموفق بود.', 'Backup download failed.'),
       });
     } finally {
       setBackupBusyId(null);
@@ -222,12 +229,15 @@ export function SettingsModal({
       setRestoreCandidateId(null);
       setBackupMsg({
         kind: 'ok',
-        text: 'داده‌ها از پشتیبان انتخاب‌شده بازیابی شد. وضعیت قبلی هم به‌عنوان پشتیبان «پیش از بازیابی» ذخیره شد.',
+        text: tr(
+          'داده‌ها از پشتیبان انتخاب‌شده بازیابی شد. وضعیت قبلی هم به‌عنوان پشتیبان «پیش از بازیابی» ذخیره شد.',
+          'Restored from the selected backup. Previous state was saved automatically as a pre-restore snapshot.'
+        ),
       });
     } catch (err) {
       setBackupMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'بازیابی پشتیبان ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('بازیابی پشتیبان ناموفق بود.', 'Restore failed.'),
       });
     } finally {
       setBackupBusyId(null);
@@ -240,15 +250,24 @@ export function SettingsModal({
     e.preventDefault();
     setAccountPwdMsg(null);
     if (!curAccountPwd) {
-      setAccountPwdMsg({ kind: 'err', text: 'رمز عبور فعلی را وارد کنید.' });
+      setAccountPwdMsg({
+        kind: 'err',
+        text: tr('رمز عبور فعلی را وارد کنید.', 'Enter your current password.'),
+      });
       return;
     }
     if (newAccountPwd.length < 6) {
-      setAccountPwdMsg({ kind: 'err', text: 'رمز عبور جدید باید حداقل ۶ کاراکتر باشد.' });
+      setAccountPwdMsg({
+        kind: 'err',
+        text: tr('رمز عبور جدید باید حداقل ۶ کاراکتر باشد.', 'New password must be at least 6 characters.'),
+      });
       return;
     }
     if (newAccountPwd !== confAccountPwd) {
-      setAccountPwdMsg({ kind: 'err', text: 'رمز جدید و تکرار آن یکسان نیستند.' });
+      setAccountPwdMsg({
+        kind: 'err',
+        text: tr('رمز جدید و تکرار آن یکسان نیستند.', 'New passwords do not match.'),
+      });
       return;
     }
     setAccountBusy(true);
@@ -257,7 +276,10 @@ export function SettingsModal({
       setCurAccountPwd('');
       setNewAccountPwd('');
       setConfAccountPwd('');
-      setAccountPwdMsg({ kind: 'ok', text: 'رمز عبور حساب با موفقیت تغییر یافت.' });
+      setAccountPwdMsg({
+        kind: 'ok',
+        text: tr('رمز عبور حساب با موفقیت تغییر یافت.', 'Account password updated successfully.'),
+      });
     } catch (err) {
       setAccountPwdMsg({ kind: 'err', text: describeAuthError(err) });
     } finally {
@@ -269,21 +291,36 @@ export function SettingsModal({
     e.preventDefault();
     setPinMsg(null);
     if (envPin) {
-      setPinMsg({ kind: 'err', text: 'رمز توسط VITE_APP_PIN در فایل .env قفل شده است.' });
+      setPinMsg({
+        kind: 'err',
+        text: tr(
+          'رمز توسط VITE_APP_PIN در فایل .env قفل شده است.',
+          'PIN is locked via VITE_APP_PIN in environment variables.'
+        ),
+      });
       return;
     }
     if (!isValidPin(newPin)) {
-      setPinMsg({ kind: 'err', text: 'پین جدید باید ۴ تا ۶ رقمی باشد.' });
+      setPinMsg({
+        kind: 'err',
+        text: tr('پین جدید باید ۴ تا ۶ رقمی باشد.', 'New PIN must be 4 to 6 digits.'),
+      });
       return;
     }
     if (newPin !== confirmPin) {
-      setPinMsg({ kind: 'err', text: 'پین جدید و تأیید آن یکسان نیستند.' });
+      setPinMsg({
+        kind: 'err',
+        text: tr('پین جدید و تأیید آن یکسان نیستند.', 'PIN and confirmation do not match.'),
+      });
       return;
     }
     if (pinExists) {
       const ok = await verifyPin(currentPin);
       if (!ok) {
-        setPinMsg({ kind: 'err', text: 'پین فعلی نادرست است.' });
+        setPinMsg({
+          kind: 'err',
+          text: tr('پین فعلی نادرست است.', 'Current PIN is incorrect.'),
+        });
         return;
       }
     }
@@ -293,7 +330,10 @@ export function SettingsModal({
     setCurrentPin('');
     setNewPin('');
     setConfirmPin('');
-    setPinMsg({ kind: 'ok', text: 'قفل پین روی این دستگاه ذخیره شد.' });
+    setPinMsg({
+      kind: 'ok',
+      text: tr('قفل پین روی این دستگاه ذخیره شد.', 'Device PIN lock saved.'),
+    });
   };
 
   const handleRemovePin = () => {
@@ -303,7 +343,10 @@ export function SettingsModal({
     setNewPin('');
     setConfirmPin('');
     onPinUpdated();
-    setPinMsg({ kind: 'ok', text: 'قفل پین از این دستگاه برداشته شد.' });
+    setPinMsg({
+      kind: 'ok',
+      text: tr('قفل پین از این دستگاه برداشته شد.', 'Device PIN lock removed.'),
+    });
   };
 
   const handleSaveGeminiKey = (e: FormEvent) => {
@@ -311,8 +354,8 @@ export function SettingsModal({
     saveGeminiKey(geminiKey);
     setGeminiMsg(
       geminiKey.trim()
-        ? 'کلید API جمنای روی این دستگاه ذخیره شد.'
-        : 'کلید ذخیره‌شده از این دستگاه پاک شد.'
+        ? tr('کلید API جمنای روی این دستگاه ذخیره شد.', 'Gemini API key saved on this device.')
+        : tr('کلید ذخیره‌شده از این دستگاه پاک شد.', 'Stored Gemini key cleared from this device.')
     );
   };
 
@@ -321,11 +364,11 @@ export function SettingsModal({
     setDataMsg(null);
     try {
       await exportJsonBackup(snapshot, includeReceiptsInExport);
-      setDataMsg({ kind: 'ok', text: 'پشتیبان JSON دانلود شد.' });
+      setDataMsg({ kind: 'ok', text: tr('پشتیبان JSON دانلود شد.', 'JSON backup downloaded.') });
     } catch (err) {
       setDataMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'خروجی گرفتن ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('خروجی گرفتن ناموفق بود.', 'Export failed.'),
       });
     } finally {
       setBusy(false);
@@ -344,12 +387,15 @@ export function SettingsModal({
       await onImportBundle(text, replaceOnImport);
       setDataMsg({
         kind: 'ok',
-        text: `${formatNumber(bundle.companies.length)} شرکت، ${formatNumber(bundle.factors.length)} فاکتور و ${formatNumber(bundle.payments.length)} پرداخت وارد شد.`,
+        text: tr(
+          `${formatNumber(bundle.companies.length)} شرکت، ${formatNumber(bundle.factors.length)} فاکتور و ${formatNumber(bundle.payments.length)} پرداخت وارد شد.`,
+          `Imported ${formatNumber(bundle.companies.length)} companies, ${formatNumber(bundle.factors.length)} factors, and ${formatNumber(bundle.payments.length)} payments.`
+        ),
       });
     } catch (err) {
       setDataMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'ورود اطلاعات ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('ورود اطلاعات ناموفق بود.', 'Import failed.'),
       });
     } finally {
       setBusy(false);
@@ -358,7 +404,7 @@ export function SettingsModal({
 
   const handleExportCsv = (scope: DepartmentId | 'all') => {
     exportCsv(snapshot, scope);
-    setDataMsg({ kind: 'ok', text: 'فایل CSV دانلود شد.' });
+    setDataMsg({ kind: 'ok', text: tr('فایل CSV دانلود شد.', 'CSV file downloaded.') });
   };
 
   const handleToggleSample = async () => {
@@ -367,15 +413,21 @@ export function SettingsModal({
     try {
       if (hasSampleData) {
         await onClearSampleData();
-        setDataMsg({ kind: 'ok', text: 'داده‌های نمونه حذف شد.' });
+        setDataMsg({ kind: 'ok', text: tr('داده‌های نمونه حذف شد.', 'Sample data removed.') });
       } else {
         await onLoadSampleData();
-        setDataMsg({ kind: 'ok', text: 'داده‌های نمونه داروخانه برای هر دو بخش بارگذاری شد.' });
+        setDataMsg({
+          kind: 'ok',
+          text: tr(
+            'داده‌های نمونه داروخانه برای هر دو بخش بارگذاری شد.',
+            'Sample drugstore data loaded for both departments.'
+          ),
+        });
       }
     } catch (err) {
       setDataMsg({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'عملیات ناموفق بود.',
+        text: err instanceof Error ? err.message : tr('عملیات ناموفق بود.', 'Action failed.'),
       });
     } finally {
       setBusy(false);
@@ -383,18 +435,21 @@ export function SettingsModal({
   };
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: typeof KeyRound }> = [
-    { id: 'security', label: 'حساب و امنیت', icon: KeyRound },
-    { id: 'ai', label: 'هوش مصنوعی', icon: Sparkles },
-    { id: 'backups', label: 'پشتیبان و خروجی', icon: Database },
-    { id: 'sample', label: 'داده‌های نمونه', icon: ShieldCheck },
+    { id: 'security', label: tr('حساب و امنیت', 'Account & Security'), icon: KeyRound },
+    { id: 'ai', label: tr('هوش مصنوعی', 'AI Scanner'), icon: Sparkles },
+    { id: 'backups', label: tr('پشتیبان و خروجی', 'Backups & Export'), icon: Database },
+    { id: 'sample', label: tr('داده‌های نمونه', 'Sample Data'), icon: ShieldCheck },
   ];
 
   return (
     <ModalShell
       open={open}
       titleId="settings-modal-title"
-      title="تنظیمات و پشتیبان‌گیری"
-      subtitle="مدیریت حساب کاربری، قفل پین، کلید Gemini، پشتیبان‌ها و خروجی اکسل."
+      title={tr('تنظیمات و پشتیبان‌گیری', 'Settings & Backups')}
+      subtitle={tr(
+        'مدیریت حساب کاربری، قفل پین، کلید Gemini، پشتیبان‌ها و خروجی اکسل.',
+        'Manage your account, device PIN lock, Gemini AI key, backups, and CSV exports.'
+      )}
       maxWidthClass="max-w-2xl"
       busy={busy || backupWorking || accountBusy}
       onClose={onClose}
@@ -408,7 +463,7 @@ export function SettingsModal({
       <div className="border-b border-slate-200 bg-white px-4 pt-3 sm:px-5">
         <div
           role="tablist"
-          aria-label="بخش‌های تنظیمات"
+          aria-label={tr('بخش‌های تنظیمات', 'Settings sections')}
           className="grid grid-cols-2 gap-1.5 pb-3 sm:flex sm:flex-wrap sm:gap-2"
         >
           {tabs.map((tab) => {
@@ -449,15 +504,21 @@ export function SettingsModal({
                     </span>
                     <div className="min-w-0 text-xs leading-6">
                       <div className="font-bold text-slate-900">
-                        {cloudUser.displayName || 'حساب همگام‌سازی ابری'}
+                        {cloudUser.displayName || tr('حساب همگام‌سازی ابری', 'Cloud Sync Account')}
                       </div>
                       <div className="truncate text-slate-600" dir="ltr">
                         {cloudUser.email}
                       </div>
                       <p className="mt-0.5 text-teal-800">
                         {pendingSyncCount > 0
-                          ? `${formatNumber(pendingSyncCount)} تغییر آفلاین در انتظار همگام‌سازی است.`
-                          : 'همگام‌سازی خصوصی بین گوشی و لپ‌تاپ فعال است (آفلاین و آنلاین).'}
+                          ? tr(
+                              `${formatNumber(pendingSyncCount)} تغییر آفلاین در انتظار همگام‌سازی است.`,
+                              `${formatNumber(pendingSyncCount)} offline changes queued for sync.`
+                            )
+                          : tr(
+                              'همگام‌سازی خصوصی بین گوشی و لپ‌تاپ فعال است (آفلاین و آنلاین).',
+                              'Private multi-device sync is active (works online and offline).'
+                            )}
                       </p>
                     </div>
                   </div>
@@ -470,7 +531,9 @@ export function SettingsModal({
                         className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50"
                       >
                         <RotateCcw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                        <span>{syncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی الان'}</span>
+                        <span>
+                          {syncing ? tr('در حال همگام‌سازی...', 'Syncing...') : tr('همگام‌سازی الان', 'Sync Now')}
+                        </span>
                       </button>
                     )}
                     <button
@@ -480,7 +543,7 @@ export function SettingsModal({
                       className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      <span>خروج از حساب</span>
+                      <span>{tr('خروج از حساب', 'Sign Out')}</span>
                     </button>
                   </div>
                 </div>
@@ -490,14 +553,16 @@ export function SettingsModal({
                   onSubmit={(e) => void handleAccountPasswordChange(e)}
                   className="mt-4 space-y-3 border-t border-teal-200/80 pt-3.5"
                 >
-                  <div className="text-xs font-bold text-slate-800">تغییر رمز عبور حساب</div>
+                  <div className="text-xs font-bold text-slate-800">
+                    {tr('تغییر رمز عبور حساب', 'Change Account Password')}
+                  </div>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <div>
                       <label
                         htmlFor="set-acc-cur"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
-                        رمز فعلی
+                        {tr('رمز فعلی', 'Current Password')}
                       </label>
                       <input
                         id="set-acc-cur"
@@ -514,7 +579,7 @@ export function SettingsModal({
                         htmlFor="set-acc-new"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
-                        رمز جدید (حداقل ۶ کاراکتر)
+                        {tr('رمز جدید (حداقل ۶ کاراکتر)', 'New Password (min 6 chars)')}
                       </label>
                       <input
                         id="set-acc-new"
@@ -531,7 +596,7 @@ export function SettingsModal({
                         htmlFor="set-acc-conf"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
-                        تکرار رمز جدید
+                        {tr('تکرار رمز جدید', 'Confirm New Password')}
                       </label>
                       <input
                         id="set-acc-conf"
@@ -561,7 +626,9 @@ export function SettingsModal({
                       disabled={accountBusy}
                       className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                     >
-                      {accountBusy ? 'در حال ذخیره...' : 'تغییر رمز عبور'}
+                      {accountBusy
+                        ? tr('در حال ذخیره...', 'Saving...')
+                        : tr('تغییر رمز عبور', 'Update Password')}
                     </button>
                   </div>
                 </form>
@@ -571,9 +638,14 @@ export function SettingsModal({
                 <div className="flex items-start gap-3">
                   <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
                   <div className="text-xs leading-6 text-slate-600">
-                    <div className="font-bold text-slate-900">حالت محلی فعال است (IndexedDB)</div>
+                    <div className="font-bold text-slate-900">
+                      {tr('حالت محلی فعال است (IndexedDB)', 'Local Mode Active (IndexedDB)')}
+                    </div>
                     <p className="mt-0.5">
-                      داده‌ها بدون نیاز به اینترنت فقط در مرورگر همین دستگاه ذخیره می‌شوند.
+                      {tr(
+                        'داده‌ها بدون نیاز به اینترنت فقط در مرورگر همین دستگاه ذخیره می‌شوند.',
+                        'Data is stored privately offline in this browser only.'
+                      )}
                     </p>
                   </div>
                 </div>
@@ -584,7 +656,7 @@ export function SettingsModal({
                     className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
                   >
                     <Cloud className="h-3.5 w-3.5" />
-                    <span>ورود یا ساخت حساب ابری</span>
+                    <span>{tr('ورود یا ساخت حساب ابری', 'Sign In or Create Cloud Account')}</span>
                   </button>
                 )}
               </div>
@@ -596,7 +668,9 @@ export function SettingsModal({
                 <div className="flex items-center gap-2">
                   <Lock className="h-4 w-4 text-slate-700" />
                   <h3 className="text-sm font-bold text-slate-900">
-                    {cloudUser ? 'قفل پین سریع این دستگاه (اختیاری)' : 'تغییر رمز پین'}
+                    {cloudUser
+                      ? tr('قفل پین سریع این دستگاه (اختیاری)', 'Device PIN Lock (Optional)')
+                      : tr('تغییر رمز پین', 'Change Device PIN')}
                   </h3>
                 </div>
                 {cloudUser && pinExists && !envPin && (
@@ -605,21 +679,24 @@ export function SettingsModal({
                     onClick={handleRemovePin}
                     className="text-xs font-semibold text-red-700 hover:underline"
                   >
-                    حذف قفل پین
+                    {tr('حذف قفل پین', 'Remove PIN Lock')}
                   </button>
                 )}
               </div>
               {cloudUser && !pinExists && !envPin && (
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  می‌توانید برای قفل کردن سریع صفحه روی این دستگاه یک پین ۴ تا ۶ رقمی بگذارید تا
-                  همکاران بدون خروج از حساب نتوانند فاکتورها را ببینند.
+                  {tr(
+                    'می‌توانید برای قفل کردن سریع صفحه روی این دستگاه یک پین ۴ تا ۶ رقمی بگذارید تا همکاران بدون خروج از حساب نتوانند فاکتورها را ببینند.',
+                    'Set an optional 4–6 digit PIN to quickly lock this screen without signing out of your cloud account.'
+                  )}
                 </p>
               )}
               {envPin ? (
                 <p className="mt-2 text-xs leading-6 text-slate-600">
-                  رمز پین از طریق{' '}
-                  <code className="rounded bg-slate-100 px-1.5 py-0.5">VITE_APP_PIN</code> در تنظیمات
-                  محیط اجرا قفل شده است.
+                  {tr(
+                    'رمز پین از طریق VITE_APP_PIN در تنظیمات محیط اجرا قفل شده است.',
+                    'PIN is locked via VITE_APP_PIN in environment settings.'
+                  )}
                 </p>
               ) : (
                 <form onSubmit={(e) => void handlePinChange(e)} className="mt-3 space-y-3">
@@ -634,7 +711,7 @@ export function SettingsModal({
                           htmlFor="set-cur-pin"
                           className="mb-1 block text-xs font-medium text-slate-600"
                         >
-                          پین فعلی
+                          {tr('پین فعلی', 'Current PIN')}
                         </label>
                         <input
                           id="set-cur-pin"
@@ -653,7 +730,9 @@ export function SettingsModal({
                         htmlFor="set-new-pin"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
-                        {pinExists ? 'پین جدید (۴ تا ۶ رقم)' : 'پین ۴ تا ۶ رقمی'}
+                        {pinExists
+                          ? tr('پین جدید (۴ تا ۶ رقم)', 'New PIN (4–6 digits)')
+                          : tr('پین ۴ تا ۶ رقمی', '4–6 Digit PIN')}
                       </label>
                       <input
                         id="set-new-pin"
@@ -671,7 +750,7 @@ export function SettingsModal({
                         htmlFor="set-conf-pin"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
-                        تأیید پین
+                        {tr('تأیید پین', 'Confirm PIN')}
                       </label>
                       <input
                         id="set-conf-pin"
@@ -697,7 +776,9 @@ export function SettingsModal({
                       type="submit"
                       className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                     >
-                      {pinExists ? 'به‌روزرسانی پین' : 'فعال‌سازی قفل پین'}
+                      {pinExists
+                        ? tr('به‌روزرسانی پین', 'Update PIN')
+                        : tr('فعال‌سازی قفل پین', 'Enable PIN Lock')}
                     </button>
                   </div>
                 </form>
@@ -711,13 +792,16 @@ export function SettingsModal({
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-amber-600" />
               <h3 className="text-sm font-bold text-slate-900">
-                تحلیل هوشمند عکس و متن فاکتور (Gemini API)
+                {tr('تحلیل هوشمند عکس و متن فاکتور (Gemini API)', 'Smart AI Photo & Text Scanner (Gemini API)')}
               </h3>
             </div>
             <p className="mt-1.5 text-xs leading-6 text-slate-600">
-              از مدل <code className="rounded bg-slate-100 px-1.5 py-0.5">{GEMINI_MODEL}</code> برای
-              خواندن عکس فاکتور و تحلیل متن‌های شلوغ (تشخیص بخش، شرکت/شخص، تاریخ، مبلغ و محصولات)
-              استفاده می‌کند. کلید فقط در مرورگر همین دستگاه ذخیره می‌شود. دریافت کلید رایگان از{' '}
+              {tr('از مدل', 'Uses')}{' '}
+              <code className="rounded bg-slate-100 px-1.5 py-0.5">{GEMINI_MODEL}</code>{' '}
+              {tr(
+                'برای خواندن عکس فاکتور و تحلیل متن‌های شلوغ (تشخیص بخش، شرکت/شخص، تاریخ، مبلغ و محصولات) استفاده می‌کند. کلید فقط در مرورگر همین دستگاه ذخیره می‌شود. دریافت کلید رایگان از',
+                'to extract department, supplier, date, amount, and items from invoice photos or pasted text. Stored on this device only. Get a free key from'
+              )}{' '}
               <a
                 href="https://aistudio.google.com/app/apikey"
                 target="_blank"
@@ -730,20 +814,24 @@ export function SettingsModal({
             </p>
             {envGemini && (
               <p className="mt-2 rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800">
-                یک کلید محیطی (<code className="font-mono">VITE_GEMINI_API_KEY</code>) فعال است.
-                وارد کردن کلید در زیر، آن را روی این دستگاه جایگزین می‌کند.
+                {tr('یک کلید محیطی', 'An environment key')} (
+                <code className="font-mono">VITE_GEMINI_API_KEY</code>){' '}
+                {tr(
+                  'فعال است. وارد کردن کلید در زیر، آن را روی این دستگاه جایگزین می‌کند.',
+                  'is active. Saving a key below overrides it on this device.'
+                )}
               </p>
             )}
             <form onSubmit={handleSaveGeminiKey} className="mt-3 flex flex-col gap-2 sm:flex-row">
               <label htmlFor="settings-gemini-key" className="sr-only">
-                کلید API جمنای
+                {tr('کلید API جمنای', 'Gemini API Key')}
               </label>
               <input
                 id="settings-gemini-key"
                 type="password"
                 value={geminiKey}
                 onChange={(e) => setGeminiKey(e.target.value)}
-                placeholder="کلید API جمنای خود را بچسبانید (AIza...)"
+                placeholder={tr('کلید API جمنای خود را بچسبانید (AIza...)', 'Paste your Gemini API Key (AIza...)')}
                 className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
                 autoComplete="off"
               />
@@ -751,7 +839,7 @@ export function SettingsModal({
                 type="submit"
                 className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
               >
-                ذخیره کلید
+                {tr('ذخیره کلید', 'Save Key')}
               </button>
             </form>
             {geminiMsg && (
@@ -771,13 +859,14 @@ export function SettingsModal({
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-emerald-700" />
                     <h3 className="text-sm font-bold text-slate-900">
-                      پشتیبان‌های خودکار درون مرورگر
+                      {tr('پشتیبان‌های خودکار درون مرورگر', 'Automatic Browser Snapshots')}
                     </h3>
                   </div>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    تا {formatNumber(MAX_AUTO_BACKUPS)} پشتیبان خودکار و{' '}
-                    {formatNumber(MAX_PROTECTED_BACKUPS)} پشتیبان دستی/ایمنی به‌صورت خودکار نگهداری
-                    می‌شوند.
+                    {tr(
+                      `تا ${formatNumber(MAX_AUTO_BACKUPS)} پشتیبان خودکار و ${formatNumber(MAX_PROTECTED_BACKUPS)} پشتیبان دستی/ایمنی به‌صورت خودکار نگهداری می‌شوند.`,
+                      `Up to ${MAX_AUTO_BACKUPS} automatic and ${MAX_PROTECTED_BACKUPS} protected/manual snapshots are kept safely in this browser.`
+                    )}
                   </p>
                 </div>
                 <button
@@ -787,19 +876,23 @@ export function SettingsModal({
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  {creatingBackup ? 'در حال ثبت...' : 'ثبت پشتیبان دستی'}
+                  {creatingBackup
+                    ? tr('در حال ثبت...', 'Saving...')
+                    : tr('ثبت پشتیبان دستی', 'Create Snapshot')}
                 </button>
               </div>
 
               <div className="mt-3">
                 {backupsLoading && backups.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
-                    در حال خواندن پشتیبان‌ها...
+                    {tr('در حال خواندن پشتیبان‌ها...', 'Loading snapshots...')}
                   </div>
                 ) : backups.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-xs leading-5 text-slate-600">
-                    هنوز پشتیبانی ثبت نشده است. با ثبت اولین شرکت یا فاکتور، پشتیبان خودکار ساخته
-                    می‌شود.
+                    {tr(
+                      'هنوز پشتیبانی ثبت نشده است. با ثبت اولین شرکت یا فاکتور، پشتیبان خودکار ساخته می‌شود.',
+                      'No snapshots saved yet. An automatic snapshot is created once you add your first company or factor.'
+                    )}
                   </div>
                 ) : (
                   <ul className="space-y-2">
@@ -817,17 +910,17 @@ export function SettingsModal({
                                 <span
                                   className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${BACKUP_REASON_STYLES[backup.reason]}`}
                                 >
-                                  {BACKUP_REASON_LABELS[backup.reason]}
+                                  {getBackupReasonLabel(backup.reason, lang)}
                                 </span>
                                 <span className="text-xs font-semibold text-slate-800 tabular-nums">
                                   {formatDateTimeShort(backup.createdAt)}
                                 </span>
                               </div>
                               <div className="mt-1 text-xs leading-5 text-slate-600">
-                                {formatNumber(backup.companyCount)} شرکت ·{' '}
-                                {formatNumber(backup.factorCount)} فاکتور ·{' '}
-                                {formatNumber(backup.paymentCount)} پرداخت ·{' '}
-                                {formatNumber(backup.receiptCount)} رسید ·{' '}
+                                {formatNumber(backup.companyCount)} {tr('شرکت', 'companies')} ·{' '}
+                                {formatNumber(backup.factorCount)} {tr('فاکتور', 'factors')} ·{' '}
+                                {formatNumber(backup.paymentCount)} {tr('پرداخت', 'payments')} ·{' '}
+                                {formatNumber(backup.receiptCount)} {tr('رسید', 'receipts')} ·{' '}
                                 {formatBytes(backup.sizeBytes)}
                               </div>
                             </div>
@@ -841,7 +934,7 @@ export function SettingsModal({
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                                 >
                                   <Download className="h-3.5 w-3.5" />
-                                  دانلود
+                                  {tr('دانلود', 'Download')}
                                 </button>
                                 <button
                                   type="button"
@@ -850,7 +943,7 @@ export function SettingsModal({
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
                                 >
                                   <RotateCcw className="h-3.5 w-3.5" />
-                                  بازیابی
+                                  {tr('بازیابی', 'Restore')}
                                 </button>
                               </div>
                             )}
@@ -859,8 +952,10 @@ export function SettingsModal({
                           {confirming && (
                             <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
                               <p>
-                                همه داده‌های فعلی با این نسخه ({formatNumber(backup.factorCount)} فاکتور)
-                                جایگزین می‌شوند. پیش از آن یک پشتیبان «پیش از بازیابی» گرفته می‌شود.
+                                {tr(
+                                  `همه داده‌های فعلی با این نسخه (${formatNumber(backup.factorCount)} فاکتور) جایگزین می‌شوند. پیش از آن یک پشتیبان «پیش از بازیابی» گرفته می‌شود.`,
+                                  `All current data will be replaced with this snapshot (${formatNumber(backup.factorCount)} factors). A pre-restore snapshot will be saved first.`
+                                )}
                               </p>
                               <div className="mt-2 flex flex-wrap gap-2">
                                 <button
@@ -869,7 +964,9 @@ export function SettingsModal({
                                   onClick={() => void handleConfirmRestore(backup)}
                                   className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                                 >
-                                  {isBusy ? 'در حال بازیابی...' : 'بله، بازیابی کن'}
+                                  {isBusy
+                                    ? tr('در حال بازیابی...', 'Restoring...')
+                                    : tr('بله، بازیابی کن', 'Yes, Restore')}
                                 </button>
                                 <button
                                   type="button"
@@ -877,7 +974,7 @@ export function SettingsModal({
                                   onClick={() => setRestoreCandidateId(null)}
                                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                                 >
-                                  انصراف
+                                  {tr('انصراف', 'Cancel')}
                                 </button>
                               </div>
                             </div>
@@ -907,7 +1004,9 @@ export function SettingsModal({
             <section className="rounded-xl border border-slate-200 p-4">
               <div className="flex items-center gap-2">
                 <Database className="h-4 w-4 text-slate-700" />
-                <h3 className="text-sm font-bold text-slate-900">خروجی فایل و اکسل (JSON / CSV)</h3>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {tr('خروجی فایل و اکسل (JSON / CSV)', 'File Backup & Spreadsheet Export (JSON / CSV)')}
+                </h3>
               </div>
 
               <div className="mt-3 space-y-3">
@@ -920,7 +1019,10 @@ export function SettingsModal({
                         onChange={(e) => setIncludeReceiptsInExport(e.target.checked)}
                         className="h-4 w-4 rounded border-slate-300 text-teal-700"
                       />
-                      شامل کردن عکس‌های رسید در پشتیبان JSON
+                      {tr(
+                        'شامل کردن عکس‌های رسید در پشتیبان JSON',
+                        'Include receipt photos in JSON backup'
+                      )}
                     </label>
                     <button
                       type="button"
@@ -929,7 +1031,7 @@ export function SettingsModal({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      خروجی پشتیبان (JSON)
+                      {tr('خروجی پشتیبان (JSON)', 'Export Backup (JSON)')}
                     </button>
                   </div>
 
@@ -941,7 +1043,10 @@ export function SettingsModal({
                         onChange={(e) => setReplaceOnImport(e.target.checked)}
                         className="h-4 w-4 rounded border-slate-300 text-red-600"
                       />
-                      جایگزینی کامل داده‌های فعلی هنگام ورود
+                      {tr(
+                        'جایگزینی کامل داده‌های فعلی هنگام ورود',
+                        'Replace all existing store data on import'
+                      )}
                     </label>
                     <input
                       ref={fileInputRef}
@@ -957,7 +1062,7 @@ export function SettingsModal({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      ورود پشتیبان (JSON)
+                      {tr('ورود پشتیبان (JSON)', 'Import Backup (JSON)')}
                     </button>
                   </div>
                 </div>
@@ -965,7 +1070,7 @@ export function SettingsModal({
                 <div>
                   <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <FileSpreadsheet className="h-3.5 w-3.5" />
-                    خروجی CSV (Excel / Google Sheets)
+                    {tr('خروجی CSV (Excel / Google Sheets)', 'Export CSV (Excel / Google Sheets)')}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -973,21 +1078,21 @@ export function SettingsModal({
                       onClick={() => handleExportCsv('medicine')}
                       className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100"
                     >
-                      CSV بخش دارو
+                      {tr('CSV بخش دارو', 'Medicine CSV')}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExportCsv('cosmetics')}
                       className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
                     >
-                      CSV بخش آرایشی و بهداشتی
+                      {tr('CSV بخش آرایشی و بهداشتی', 'Cosmetics CSV')}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExportCsv('all')}
                       className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      CSV کل فروشگاه
+                      {tr('CSV کل فروشگاه', 'Full Store CSV')}
                     </button>
                   </div>
                 </div>
@@ -999,11 +1104,19 @@ export function SettingsModal({
         {activeTab === 'sample' && (
           <section className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">داده‌های نمونه داروخانه</h3>
+              <h3 className="text-sm font-bold text-slate-900">
+                {tr('داده‌های نمونه داروخانه', 'Sample Drugstore Data')}
+              </h3>
               <p className="mt-1 text-xs leading-6 text-slate-600">
                 {hasSampleData
-                  ? 'تأمین‌کنندگان و فاکتورهای نمایشی هم‌اکنون بارگذاری شده‌اند. هر زمان بخواهید می‌توانید بدون تأثیر روی اطلاعات واقعی آن‌ها را حذف کنید.'
-                  : 'تأمین‌کنندگان، فاکتورها و تسویه‌های نمونه واقعی بخش دارو و آرایشی را بارگذاری کنید تا FactorFlow را آزمایش کنید.'}
+                  ? tr(
+                      'تأمین‌کنندگان و فاکتورهای نمایشی هم‌اکنون بارگذاری شده‌اند. هر زمان بخواهید می‌توانید بدون تأثیر روی اطلاعات واقعی آن‌ها را حذف کنید.',
+                      'Sample suppliers and factors are loaded. Clear them anytime without affecting your own entries.'
+                    )
+                  : tr(
+                      'تأمین‌کنندگان، فاکتورها و تسویه‌های نمونه واقعی بخش دارو و آرایشی را بارگذاری کنید تا FactorFlow را آزمایش کنید.',
+                      'Load realistic suppliers, factors, and payments across Medicine and Cosmetics to test FactorFlow right away.'
+                    )}
               </p>
             </div>
             <button
@@ -1019,12 +1132,12 @@ export function SettingsModal({
               {hasSampleData ? (
                 <>
                   <Trash2 className="h-3.5 w-3.5" />
-                  پاک کردن داده‌های نمونه
+                  {tr('پاک کردن داده‌های نمونه', 'Clear Sample Data')}
                 </>
               ) : (
                 <>
                   <Database className="h-3.5 w-3.5" />
-                  بارگذاری داده‌های نمونه
+                  {tr('بارگذاری داده‌های نمونه', 'Load Sample Data')}
                 </>
               )}
             </button>

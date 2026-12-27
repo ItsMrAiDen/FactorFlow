@@ -3,6 +3,7 @@ import { Download, Loader2, X } from 'lucide-react';
 import type { FactorComputed, ReceiptImage } from '../types';
 import { storage } from '../lib/storage';
 import { formatBytes, formatDateShort, formatNumber } from '../lib/format';
+import { useLang } from '../lib/i18n';
 
 interface ReceiptPreviewModalProps {
   factor: FactorComputed | null;
@@ -10,6 +11,7 @@ interface ReceiptPreviewModalProps {
 }
 
 export function ReceiptPreviewModal({ factor, onClose }: ReceiptPreviewModalProps) {
+  const { tr } = useLang();
   const [receipt, setReceipt] = useState<ReceiptImage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,10 +31,12 @@ export function ReceiptPreviewModal({ factor, onClose }: ReceiptPreviewModalProp
       .then((res) => {
         if (cancelled) return;
         if (res) setReceipt(res);
-        else setError('عکس رسید در حافظه پیدا نشد.');
+        else setError(tr('عکس رسید در حافظه پیدا نشد.', 'Receipt photo not found in storage.'));
       })
       .catch(() => {
-        if (!cancelled) setError('بارگذاری عکس رسید ممکن نشد.');
+        if (!cancelled) {
+          setError(tr('بارگذاری عکس رسید ممکن نشد.', 'Could not load receipt photo.'));
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -58,7 +62,7 @@ export function ReceiptPreviewModal({ factor, onClose }: ReceiptPreviewModalProp
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="پیش‌نمایش رسید"
+      aria-label={tr('پیش‌نمایش رسید', 'Receipt Preview')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -67,7 +71,7 @@ export function ReceiptPreviewModal({ factor, onClose }: ReceiptPreviewModalProp
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              رسید — فاکتور شماره {formatNumber(factor.serialNumber)}
+              {tr('رسید — فاکتور شماره', 'Receipt — Factor #')} {formatNumber(factor.serialNumber)}
               {factor.factorNumber ? ` (${factor.factorNumber})` : ''}
             </h2>
             <p className="text-xs text-slate-600">
@@ -85,14 +89,14 @@ export function ReceiptPreviewModal({ factor, onClose }: ReceiptPreviewModalProp
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
-                ذخیره
+                {tr('ذخیره', 'Download')}
               </a>
             )}
             <button
               type="button"
               onClick={onClose}
               className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
-              aria-label="بستن"
+              aria-label={tr('بستن', 'Close')}
             >
               <X className="h-4 w-4" />
             </button>
@@ -103,14 +107,14 @@ export function ReceiptPreviewModal({ factor, onClose }: ReceiptPreviewModalProp
           {loading && (
             <div className="flex items-center gap-2 text-sm text-slate-600">
               <Loader2 className="h-5 w-5 animate-spin text-teal-700" />
-              در حال بارگذاری عکس رسید...
+              {tr('در حال بارگذاری عکس رسید...', 'Loading receipt photo...')}
             </div>
           )}
           {!loading && error && <p className="text-sm text-red-600">{error}</p>}
           {!loading && receipt && (
             <img
               src={receipt.dataUrl}
-              alt={`رسید فاکتور شماره ${factor.serialNumber}`}
+              alt={`${tr('رسید فاکتور شماره', 'Receipt for factor #')} ${factor.serialNumber}`}
               className="max-h-[70vh] w-auto rounded border border-slate-300 bg-white object-contain"
             />
           )}

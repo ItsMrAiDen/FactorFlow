@@ -1,4 +1,5 @@
 import { formatRial, formatToman } from '../lib/format';
+import { useLang } from '../lib/i18n';
 
 interface MoneyProps {
   amount: number;
@@ -17,6 +18,7 @@ export function Money({
   className = '',
   rialClassName = 'text-slate-500',
 }: MoneyProps) {
+  useLang();
   return (
     <span className="inline-block leading-tight">
       <span className={`block ${className}`}>{formatToman(amount)}</span>

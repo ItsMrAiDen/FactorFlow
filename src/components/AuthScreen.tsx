@@ -18,6 +18,8 @@ import {
   signInWithEmail,
   type CloudUser,
 } from '../lib/cloudAuth';
+import { useLang } from '../lib/i18n';
+import { LangToggleButton } from './LangToggleButton';
 
 interface AuthScreenProps {
   emailResetEnabled: boolean;
@@ -36,6 +38,7 @@ export function AuthScreen({
   onUseLocalMode,
   onClearResetToken,
 }: AuthScreenProps) {
+  const { tr } = useLang();
   const [mode, setMode] = useState<AuthMode>(initialResetToken ? 'confirm_reset' : 'login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -63,11 +66,13 @@ export function AuthScreen({
 
     if (mode === 'confirm_reset') {
       if (password.length < 6) {
-        setError('رمز عبور جدید باید حداقل ۶ کاراکتر باشد.');
+        setError(
+          tr('رمز عبور جدید باید حداقل ۶ کاراکتر باشد.', 'New password must be at least 6 characters.')
+        );
         return;
       }
       if (password !== confirmPassword) {
-        setError('رمز عبور و تکرار آن یکسان نیستند.');
+        setError(tr('رمز عبور و تکرار آن یکسان نیستند.', 'Passwords do not match.'));
         return;
       }
       setBusy(true);
@@ -77,7 +82,12 @@ export function AuthScreen({
         setConfirmPassword('');
         onClearResetToken?.();
         setMode('login');
-        setInfo('رمز عبور با موفقیت تغییر یافت. اکنون با رمز جدید وارد شوید.');
+        setInfo(
+          tr(
+            'رمز عبور با موفقیت تغییر یافت. اکنون با رمز جدید وارد شوید.',
+            'Password updated successfully. You can now sign in with your new password.'
+          )
+        );
       } catch (err) {
         setError(describeAuthError(err));
       } finally {
@@ -88,7 +98,7 @@ export function AuthScreen({
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      setError('لطفاً ایمیل خود را وارد کنید.');
+      setError(tr('لطفاً ایمیل خود را وارد کنید.', 'Please enter your email address.'));
       return;
     }
 
@@ -96,7 +106,12 @@ export function AuthScreen({
       setBusy(true);
       try {
         await sendPasswordReset(cleanEmail);
-        setInfo('اگر حسابی با این ایمیل ثبت شده باشد، لینک بازیابی ارسال شد.');
+        setInfo(
+          tr(
+            'اگر حسابی با این ایمیل ثبت شده باشد، لینک بازیابی ارسال شد.',
+            'If an account exists for this email, a reset link has been sent.'
+          )
+        );
       } catch (err) {
         setError(describeAuthError(err));
       } finally {
@@ -106,12 +121,14 @@ export function AuthScreen({
     }
 
     if (password.length < 6) {
-      setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+      setError(
+        tr('رمز عبور باید حداقل ۶ کاراکتر باشد.', 'Password must be at least 6 characters.')
+      );
       return;
     }
 
     if (mode === 'register' && password !== confirmPassword) {
-      setError('رمز عبور و تکرار آن یکسان نیستند.');
+      setError(tr('رمز عبور و تکرار آن یکسان نیستند.', 'Passwords do not match.'));
       return;
     }
 
@@ -130,7 +147,10 @@ export function AuthScreen({
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100/70 px-4 py-8">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-100/70 px-4 py-8">
+      <div className="mb-3 flex w-full max-w-md justify-end">
+        <LangToggleButton />
+      </div>
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
         {/* Brand */}
         <div className="flex flex-col items-center text-center">
@@ -140,19 +160,25 @@ export function AuthScreen({
           <div className="mt-3 text-xs font-bold tracking-wider text-teal-700">FactorFlow</div>
           <h1 className="mt-1 text-xl font-extrabold text-slate-900">
             {mode === 'login'
-              ? 'ورود به حساب کاربری'
+              ? tr('ورود به حساب کاربری', 'Sign in to FactorFlow')
               : mode === 'register'
-                ? 'ساخت حساب جدید'
+                ? tr('ساخت حساب جدید', 'Create a New Account')
                 : mode === 'confirm_reset'
-                  ? 'تنظیم رمز عبور جدید'
-                  : 'بازیابی رمز عبور'}
+                  ? tr('تنظیم رمز عبور جدید', 'Set a New Password')
+                  : tr('بازیابی رمز عبور', 'Reset Password')}
           </h1>
           <p className="mt-1.5 text-xs leading-6 text-slate-600">
             {mode === 'reset'
-              ? 'ایمیل خود را وارد کنید تا لینک تغییر رمز عبور برایتان ارسال شود.'
+              ? tr(
+                  'ایمیل خود را وارد کنید تا لینک تغییر رمز عبور برایتان ارسال شود.',
+                  'Enter your email address to receive a password reset link.'
+                )
               : mode === 'confirm_reset'
-                ? 'رمز عبور جدید حساب خود را وارد کنید.'
-                : 'با حساب شخصی خود، فاکتورها و پرداخت‌ها به‌صورت خصوصی بین گوشی و لپ‌تاپ همگام می‌شوند و به‌صورت آفلاین نیز در دسترس‌اند.'}
+                ? tr('رمز عبور جدید حساب خود را وارد کنید.', 'Choose a new password for your account.')
+                : tr(
+                    'با حساب شخصی خود، فاکتورها و پرداخت‌ها به‌صورت خصوصی بین گوشی و لپ‌تاپ همگام می‌شوند و به‌صورت آفلاین نیز در دسترس‌اند.',
+                    'Sync your factors and payments privately across phone and laptop, with full offline access.'
+                  )}
           </p>
         </div>
 
@@ -160,7 +186,7 @@ export function AuthScreen({
         {(mode === 'login' || mode === 'register') && (
           <div
             role="tablist"
-            aria-label="حالت ورود یا ثبت‌نام"
+            aria-label={tr('حالت ورود یا ثبت‌نام', 'Sign in or create account')}
             className="mt-5 flex rounded-xl border border-slate-200 bg-slate-100 p-1"
           >
             <button
@@ -176,7 +202,7 @@ export function AuthScreen({
               }`}
             >
               <LogIn className="h-4 w-4" />
-              <span>ورود</span>
+              <span>{tr('ورود', 'Sign In')}</span>
             </button>
             <button
               type="button"
@@ -191,7 +217,7 @@ export function AuthScreen({
               }`}
             >
               <UserPlus className="h-4 w-4" />
-              <span>ساخت حساب</span>
+              <span>{tr('ساخت حساب', 'Create Account')}</span>
             </button>
           </div>
         )}
@@ -200,14 +226,14 @@ export function AuthScreen({
           {mode === 'register' && (
             <div>
               <label htmlFor="auth-name" className="mb-1 block text-xs font-semibold text-slate-700">
-                نام فروشگاه یا نام شما (اختیاری)
+                {tr('نام فروشگاه یا نام شما (اختیاری)', 'Store Name or Your Name (optional)')}
               </label>
               <input
                 id="auth-name"
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="مثلاً: داروخانه مرکزی"
+                placeholder={tr('مثلاً: داروخانه مرکزی', 'e.g. Central Pharmacy')}
                 disabled={busy}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
               />
@@ -217,7 +243,7 @@ export function AuthScreen({
           {mode !== 'confirm_reset' && (
             <div>
               <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-slate-700">
-                ایمیل <span className="text-red-600">*</span>
+                {tr('ایمیل', 'Email')} <span className="text-red-600">*</span>
               </label>
               <input
                 id="auth-email"
@@ -229,15 +255,17 @@ export function AuthScreen({
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
                 disabled={busy}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-start text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
               />
             </div>
           )}
 
           {mode === 'reset' && !emailResetEnabled && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
-              ارسال ایمیل بازیابی در این سرور تنظیم نشده است (`RESEND_API_KEY`). در صورت ورود به
-              حساب می‌توانید رمز خود را از «تنظیمات ← حساب و امنیت» تغییر دهید.
+              {tr(
+                'ارسال ایمیل بازیابی در این سرور تنظیم نشده است (`RESEND_API_KEY`). در صورت ورود به حساب می‌توانید رمز خود را از «تنظیمات ← حساب و امنیت» تغییر دهید.',
+                'Password reset email (`RESEND_API_KEY`) is not configured on this server. Once signed in, you can change your password under Settings → Account & Security.'
+              )}
             </div>
           )}
 
@@ -245,7 +273,7 @@ export function AuthScreen({
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label htmlFor="auth-password" className="text-xs font-semibold text-slate-700">
-                  {mode === 'confirm_reset' ? 'رمز عبور جدید' : 'رمز عبور'}{' '}
+                  {mode === 'confirm_reset' ? tr('رمز عبور جدید', 'New Password') : tr('رمز عبور', 'Password')}{' '}
                   <span className="text-red-600">*</span>
                 </label>
                 {mode === 'login' && (
@@ -254,7 +282,7 @@ export function AuthScreen({
                     onClick={() => switchMode('reset')}
                     className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 hover:underline"
                   >
-                    فراموشی رمز عبور؟
+                    {tr('فراموشی رمز عبور؟', 'Forgot password?')}
                   </button>
                 )}
               </div>
@@ -268,14 +296,14 @@ export function AuthScreen({
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="حداقل ۶ کاراکتر"
+                  placeholder={tr('حداقل ۶ کاراکتر', 'At least 6 characters')}
                   disabled={busy}
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pe-10 ps-3 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pe-10 ps-3 text-start text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'پنهان کردن رمز' : 'نمایش رمز'}
+                  aria-label={showPassword ? tr('پنهان کردن رمز', 'Hide password') : tr('نمایش رمز', 'Show password')}
                   className="absolute top-1/2 end-2.5 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -290,7 +318,7 @@ export function AuthScreen({
                 htmlFor="auth-confirm-password"
                 className="mb-1 block text-xs font-semibold text-slate-700"
               >
-                تکرار رمز عبور <span className="text-red-600">*</span>
+                {tr('تکرار رمز عبور', 'Confirm Password')} <span className="text-red-600">*</span>
               </label>
               <input
                 id="auth-confirm-password"
@@ -301,9 +329,9 @@ export function AuthScreen({
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="تکرار رمز عبور"
+                placeholder={tr('تکرار رمز عبور', 'Confirm password')}
                 disabled={busy}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-start text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
               />
             </div>
           )}
@@ -340,14 +368,14 @@ export function AuthScreen({
             )}
             <span>
               {busy
-                ? 'لطفاً صبر کنید...'
+                ? tr('لطفاً صبر کنید...', 'Please wait...')
                 : mode === 'login'
-                  ? 'ورود به FactorFlow'
+                  ? tr('ورود به FactorFlow', 'Sign in to FactorFlow')
                   : mode === 'register'
-                    ? 'ساخت حساب و شروع'
+                    ? tr('ساخت حساب و شروع', 'Create Account & Start')
                     : mode === 'confirm_reset'
-                      ? 'ذخیره رمز عبور جدید'
-                      : 'ارسال لینک بازیابی'}
+                      ? tr('ذخیره رمز عبور جدید', 'Save New Password')
+                      : tr('ارسال لینک بازیابی', 'Send Reset Link')}
             </span>
           </button>
 
@@ -358,7 +386,7 @@ export function AuthScreen({
               disabled={busy}
               className="w-full rounded-xl border border-slate-300 bg-white py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              بازگشت به صفحه ورود
+              {tr('بازگشت به صفحه ورود', 'Back to Sign In')}
             </button>
           )}
         </form>
@@ -372,10 +400,18 @@ export function AuthScreen({
             className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             <HardDrive className="h-3.5 w-3.5 text-slate-500" />
-            <span>استفاده محلی فقط روی همین دستگاه (بدون ساخت حساب)</span>
+            <span>
+              {tr(
+                'استفاده محلی فقط روی همین دستگاه (بدون ساخت حساب)',
+                'Use locally on this device only (no account)'
+              )}
+            </span>
           </button>
           <p className="mt-1.5 text-[11px] leading-5 text-slate-500">
-            اطلاعات هر حساب کاملاً اختصاصی است و هیچ کاربری به داده‌های حساب دیگر دسترسی ندارد.
+            {tr(
+              'اطلاعات هر حساب کاملاً اختصاصی است و هیچ کاربری به داده‌های حساب دیگر دسترسی ندارد.',
+              'Each account is strictly private and isolated from all other users.'
+            )}
           </p>
         </div>
       </div>

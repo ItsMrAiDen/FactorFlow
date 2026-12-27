@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { idbStore } from './idbStore';
 import { downloadTextFile, todayISO } from './format';
+import { tr } from './i18n';
 
 /** How many automatic (debounced) backups to keep per owner. */
 export const MAX_AUTO_BACKUPS = 10;
@@ -149,7 +150,7 @@ export async function deleteBackup(id: string): Promise<void> {
 
 export async function downloadBackup(id: string): Promise<void> {
   const bundle = await idbStore.getBackupBundle(id);
-  if (!bundle) throw new Error('پشتیبان موردنظر پیدا نشد.');
+  if (!bundle) throw new Error(tr('پشتیبان موردنظر پیدا نشد.', 'Selected backup not found.'));
   downloadTextFile(
     `factorflow-backup-${todayISO()}-${id}.json`,
     JSON.stringify(bundle, null, 2),

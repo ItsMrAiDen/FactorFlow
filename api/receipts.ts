@@ -1,18 +1,22 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ensureSchema, getDatabaseUrl, getPool } from './_lib/db.js';
-import { readSessionFromRequest } from './_lib/auth.js';
+import { pickMsg, readSessionFromRequest } from './_lib/auth.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');
 
   if (!getDatabaseUrl()) {
-    res.status(503).json({ error: 'پایگاه داده ابری پیکربندی نشده است.' });
+    res.status(503).json({
+      error: pickMsg(req, 'پایگاه داده ابری پیکربندی نشده است.', 'Cloud database is not configured.'),
+    });
     return;
   }
 
   const session = readSessionFromRequest(req);
   if (!session) {
-    res.status(401).json({ error: 'ابتدا باید وارد حساب کاربری خود شوید.' });
+    res.status(401).json({
+      error: pickMsg(req, 'ابتدا باید وارد حساب کاربری خود شوید.', 'Please sign in first.'),
+    });
     return;
   }
 
@@ -23,7 +27,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const factorId = typeof req.query.factorId === 'string' ? req.query.factorId.trim() : '';
   if (!factorId) {
-    res.status(400).json({ error: 'شناسه فاکتور مشخص نشده است.' });
+    res.status(400).json({
+      error: pickMsg(req, 'شناسه فاکتور مشخص نشده است.', 'Factor ID is missing.'),
+    });
     return;
   }
 
@@ -44,7 +50,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
     const row = result.rows[0];
     if (!row) {
-      res.status(404).json({ error: 'عکس رسید پیدا نشد.' });
+      res.status(404).json({
+        error: pickMsg(req, 'عکس رسید پیدا نشد.', 'Receipt photo not found.'),
+      });
       return;
     }
     res.status(200).json({
@@ -60,6 +68,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   } catch (err) {
     console.error('Receipt load error:', err);
-    res.status(500).json({ error: 'بارگذاری عکس رسید ناموفق بود.' });
+    res.status(500).json({
+      error: pickMsg(req, 'بارگذاری عکس رسید ناموفق بود.', 'Failed to load receipt photo.'),
+    });
   }
 }

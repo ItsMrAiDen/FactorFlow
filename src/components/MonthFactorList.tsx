@@ -1,24 +1,14 @@
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
-  BALANCE_STATE_LABELS,
-  DEPARTMENTS,
-  STATUS_LABELS,
   type DepartmentId,
   type FactorBalanceState,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
 import type { FactorStatRow } from '../lib/analytics';
 import { formatDateGregorian, formatDateJalali, formatNumber, formatToman } from '../lib/format';
+import { getBalanceStateLabel, getDepartmentMeta, getStatusLabel, useLang } from '../lib/i18n';
 import { Money } from './Money';
 import { BALANCE_PILL_COLORS, STATUS_PILL_COLORS } from './charts';
-
-const MONTH_PILL_LABELS: Record<FactorBalanceState, string> = {
-  we_owe: BALANCE_STATE_LABELS.we_owe,
-  they_owe: BALANCE_STATE_LABELS.they_owe,
-  settled: BALANCE_STATE_LABELS.settled,
-  overpaid_we_are_owed: 'طلبکاریم (اضافه‌پرداخت)',
-  overpaid_we_owe: 'ما بدهکاریم (اضافه‌پرداخت)',
-};
 
 interface MonthFactorListProps {
   rows: FactorStatRow[];
@@ -40,10 +30,12 @@ export function MonthFactorList({
   showDepartment = false,
   onSelectCompany,
 }: MonthFactorListProps) {
+  const { lang, isFa, tr } = useLang();
+
   if (rows.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-slate-200 bg-white/70 px-3 py-5 text-center text-xs text-slate-500">
-        در این ماه فاکتوری ثبت نشده است.
+        {tr('در این ماه فاکتوری ثبت نشده است.', 'No factors recorded in this month.')}
       </div>
     );
   }
@@ -83,7 +75,7 @@ export function MonthFactorList({
                           : 'bg-rose-50 text-rose-800'
                       }`}
                     >
-                      {DEPARTMENTS[factor.department].shortName}
+                      {getDepartmentMeta(factor.department, lang).shortName}
                     </span>
                   )}
                 </div>
@@ -96,15 +88,21 @@ export function MonthFactorList({
               </div>
 
               <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-500">
-                <span>{formatDateJalali(factor.date)}</span>
-                <span className="text-slate-300">·</span>
-                <span>{formatDateGregorian(factor.date)}</span>
+                {isFa ? (
+                  <>
+                    <span>{formatDateJalali(factor.date)}</span>
+                    <span className="text-slate-300">·</span>
+                    <span>{formatDateGregorian(factor.date)}</span>
+                  </>
+                ) : (
+                  <span>{formatDateGregorian(factor.date)}</span>
+                )}
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                     STATUS_PILL_COLORS[factor.status]
                   }`}
                 >
-                  {STATUS_LABELS[factor.status]}
+                  {getStatusLabel(factor.status, lang)}
                 </span>
                 {balanceState !== 'settled' && (
                   <span
@@ -112,21 +110,25 @@ export function MonthFactorList({
                       BALANCE_PILL_COLORS[balanceState]
                     }`}
                   >
-                    {MONTH_PILL_LABELS[balanceState]}
+                    {balanceState === 'overpaid_we_are_owed'
+                      ? tr('طلبکاریم (اضافه‌پرداخت)', 'Overpaid (They Owe)')
+                      : balanceState === 'overpaid_we_owe'
+                        ? tr('ما بدهکاریم (اضافه‌پرداخت)', 'Overpaid (We Owe)')
+                        : getBalanceStateLabel(balanceState, lang)}
                   </span>
                 )}
               </div>
 
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
                 <span>
-                  پرداخت‌شده:{' '}
+                  {tr('پرداخت‌شده:', 'Paid:')}{' '}
                   <span className="font-semibold text-emerald-700">
                     {formatToman(factor.paidAmount)}
                   </span>
                 </span>
                 {factor.remainingAmount > 0.005 && (
                   <span>
-                    باقیمانده:{' '}
+                    {tr('باقیمانده:', 'Remaining:')}{' '}
                     <span className="font-semibold text-red-700">
                       {formatToman(factor.remainingAmount)}
                     </span>
@@ -134,7 +136,7 @@ export function MonthFactorList({
                 )}
                 {factor.overpaidAmount > 0.005 && (
                   <span>
-                    اضافه‌پرداخت:{' '}
+                    {tr('اضافه‌پرداخت:', 'Overpaid:')}{' '}
                     <span className="font-semibold text-indigo-700">
                       {formatToman(factor.overpaidAmount)}
                     </span>
@@ -142,9 +144,12 @@ export function MonthFactorList({
                 )}
               </div>
             </div>
-            {interactive && (
-              <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
-            )}
+            {interactive &&
+              (isFa ? (
+                <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+              ) : (
+                <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+              ))}
           </>
         );
 

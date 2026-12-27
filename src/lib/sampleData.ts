@@ -1,4 +1,5 @@
 import type { Factor, StoreSnapshot } from '../types';
+import { getLang, type AppLang } from './i18n';
 
 function daysAgo(days: number): string {
   const d = new Date();
@@ -9,10 +10,142 @@ function daysAgo(days: number): string {
   return `${y}-${m}-${day}`;
 }
 
-export function buildSampleData(): StoreSnapshot {
+const EN_COMPANY_COPY: Record<string, { name: string; notes: string }> = {
+  sample_co_med_1: {
+    name: 'Apex Pharma Distribution',
+    notes: 'Primary distributor for prescription drugs and antibiotics. Net 30 terms.',
+  },
+  sample_co_med_2: {
+    name: 'MedLine Wholesale',
+    notes: 'OTC pain relievers, cold syrups, bandages, and gloves.',
+  },
+  sample_co_med_3: {
+    name: 'VitaCare Health Labs',
+    notes: 'Rep: Daniel Kim. Monthly vitamin & supplement restock.',
+  },
+  sample_co_cos_1: {
+    name: 'Lumiere Cosmetics Imports',
+    notes: 'Skincare, serums, and SPF sunscreen lotions.',
+  },
+  sample_co_cos_2: {
+    name: 'PureGlow Personal Care',
+    notes: 'Shampoos, body wash, deodorants, and oral care bulk packs.',
+  },
+};
+
+const EN_FACTOR_COPY: Record<string, { items: string; notes: string }> = {
+  sample_fa_med_1: {
+    items: 'Amoxicillin 500mg (40 boxes), Omeprazole 20mg (30 boxes), Metformin 850mg (25 boxes)',
+    notes: 'Batch expiry: 09/2028. 2% cash discount for early settlement.',
+  },
+  sample_fa_med_2: {
+    items: 'Ibuprofen 400mg (60 packs), Cetirizine 10mg (50 packs), Nasal spray (30 pcs)',
+    notes: 'Delivered by courier truck #4.',
+  },
+  sample_fa_med_3: {
+    items: 'Digital thermometers (20), Sterile gauze rolls (100), Nitrile gloves M/L (15 cartons)',
+    notes: 'Includes 150,000 Toman shipping fee.',
+  },
+  sample_fa_med_4: {
+    items: 'Vitamin D3 2000IU (40 bottles), Omega-3 Fish Oil (25 bottles), Chewable multivitamin (30)',
+    notes: 'Paid in full on delivery.',
+  },
+  sample_fa_med_5: {
+    items: 'Ceftriaxone 1g (30 vials), IV Metronidazole (20 bottles), Normal saline 500ml (40 bags)',
+    notes: 'Monthly injection unit order.',
+  },
+  sample_fa_med_6: {
+    items: 'Insulin pens (12 packs), Insulin syringes (200 pcs), Glucose test strips (50 boxes)',
+    notes: 'Monthly bulk purchase.',
+  },
+  sample_fa_med_7: {
+    items: 'Acetaminophen 500mg (60 boxes), Diphenhydramine syrup (30 bottles), Saline drops (40 pcs)',
+    notes: 'Settled via 30-day check.',
+  },
+  sample_fa_med_8: {
+    items: 'Elastic bandages (120 pcs), Adhesive plasters (100 boxes), Alcohol prep pads (20 cartons)',
+    notes: 'Cash settlement on site.',
+  },
+  sample_fa_med_9: {
+    items: 'Iron tablets (30 bottles), Zinc capsules (25 bottles), Effervescent Vitamin C (40 tubes)',
+    notes: '',
+  },
+  sample_fa_med_10: {
+    items: 'Calcium D3 supplement (35 bottles), Kids Omega-3 (20 bottles)',
+    notes: 'Settled in full via bank transfer.',
+  },
+  sample_fa_med_11: {
+    items: 'Physiological saline 500ml (50 bags), Oral antibiotics (30 boxes)',
+    notes: '',
+  },
+  sample_fa_med_12: {
+    items: 'Pulse oximeters (10), Digital scales (5), Upper-arm BP monitors (6)',
+    notes: 'Home medical devices.',
+  },
+  sample_fa_cos_1: {
+    items: 'Hydrating facial cleanser (36), SPF 50 fluid sunscreen (48), Vitamin C serum (20)',
+    notes: 'Includes free counter tester display stand.',
+  },
+  sample_fa_cos_2: {
+    items: 'Retinol night cream (18), Micellar cleansing water (40), Assorted lip balm (60)',
+    notes: 'Seasonal skincare campaign.',
+  },
+  sample_fa_cos_3: {
+    items: 'Daily moisture shampoo (48), Gentle body wash (48), Sensitive toothpaste (60)',
+    notes: 'Settled via bank transfer.',
+  },
+  sample_fa_cos_4: {
+    items: 'Hyaluronic hydrating cream (30), Cleansing toner (36), Sheet masks (80)',
+    notes: '',
+  },
+  sample_fa_cos_5: {
+    items: 'Dark spot serum (24), Eye contour cream (30), Facial cleansing oil (28)',
+    notes: 'Autumn seasonal purchase.',
+  },
+  sample_fa_cos_6: {
+    items: 'Tinted sunscreen (40), Foaming face wash (48), Cotton remover pads (30)',
+    notes: '',
+  },
+  sample_fa_cos_7: {
+    items: 'Anti-dandruff shampoo (48), Hair conditioner (36), Hair mask (24)',
+    notes: '',
+  },
+  sample_fa_cos_8: {
+    items: 'Facial wash gel (48), Deodorant spray (60), Wet wipes (80)',
+    notes: 'Cash payment on delivery.',
+  },
+  sample_fa_cos_9: {
+    items: 'Whitening toothpaste (72), Soft toothbrushes (120), Mouthwash (36)',
+    notes: '',
+  },
+};
+
+const EN_PAYMENT_NOTES: Record<string, string> = {
+  sample_pay_med_1: 'First installment',
+  sample_pay_med_2: 'Second partial payment',
+  sample_pay_med_3: 'Full payment on delivery',
+  sample_pay_cos_1: 'Initial deposit',
+  sample_pay_cos_2: 'Settled in full',
+  sample_pay_med_4: 'Settled in full',
+  sample_pay_med_5: 'First installment',
+  sample_pay_med_6: 'Second installment',
+  sample_pay_med_7: 'Cash payment',
+  sample_pay_med_8: 'Settled in full',
+  sample_pay_med_9: 'Settled in full',
+  sample_pay_med_10: 'Full check settlement',
+  sample_pay_cos_3: 'Settled in full',
+  sample_pay_cos_4: 'Deposit payment',
+  sample_pay_cos_5: 'Partial balance payment',
+  sample_pay_cos_6: 'Settled in full',
+  sample_pay_cos_7: 'Deposit payment',
+  sample_pay_cos_8: 'Cash settlement',
+  sample_pay_cos_9: 'Settled in full',
+};
+
+export function buildSampleData(lang: AppLang = getLang()): StoreSnapshot {
   const now = new Date().toISOString();
 
-  return {
+  const snapshot: StoreSnapshot = {
     companies: [
       // Medicine & Pharmaceuticals
       {
@@ -663,5 +796,22 @@ export function buildSampleData(): StoreSnapshot {
         isSample: true,
       },
     ],
+  };
+
+  if (lang !== 'en') return snapshot;
+
+  return {
+    companies: snapshot.companies.map((c) => {
+      const en = EN_COMPANY_COPY[c.id];
+      return en ? { ...c, name: en.name, notes: en.notes } : c;
+    }),
+    factors: snapshot.factors.map((f) => {
+      const en = EN_FACTOR_COPY[f.id];
+      return en ? { ...f, items: en.items, notes: en.notes } : f;
+    }),
+    payments: snapshot.payments.map((p) => {
+      const enNote = EN_PAYMENT_NOTES[p.id];
+      return enNote !== undefined ? { ...p, notes: enNote } : p;
+    }),
   };
 }

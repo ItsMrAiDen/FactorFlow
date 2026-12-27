@@ -9,6 +9,7 @@ import type {
   FactorStatus,
   Payment,
 } from '../types';
+import { getLang } from './i18n';
 import { roundCurrency } from './format';
 
 /** Effective balance state of a factor after applying its payments. */
@@ -121,7 +122,11 @@ export function computeCompanies(
         status,
       };
     })
-    .sort((a, b) => b.totalRemaining - a.totalRemaining || a.name.localeCompare(b.name, 'fa'));
+    .sort(
+      (a, b) =>
+        b.totalRemaining - a.totalRemaining ||
+        a.name.localeCompare(b.name, getLang() === 'en' ? 'en' : 'fa')
+    );
 }
 
 export function computeDepartmentSummary(

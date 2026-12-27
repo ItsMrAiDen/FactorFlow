@@ -7,10 +7,17 @@ import type {
 } from '../types';
 import { idbStore, type OutboxEntry } from './idbStore';
 import { generateId } from './format';
+import { getLang, tr } from './i18n';
 
 export class CloudUnauthorizedError extends Error {
-  constructor(message = 'نشست کاربری شما منقضی شده است. لطفاً دوباره وارد شوید.') {
-    super(message);
+  constructor(message?: string) {
+    super(
+      message ??
+        tr(
+          'نشست کاربری شما منقضی شده است. لطفاً دوباره وارد شوید.',
+          'Your session has expired. Please sign in again.'
+        )
+    );
     this.name = 'CloudUnauthorizedError';
   }
 }
@@ -24,7 +31,7 @@ export function setCloudUserScope(uid: string | null): void {
 
 function requireUid(): string {
   if (!activeCloudUid) {
-    throw new Error('ابتدا باید وارد حساب کاربری خود شوید.');
+    throw new Error(tr('ابتدا باید وارد حساب کاربری خود شوید.', 'Please sign in first.'));
   }
   return activeCloudUid;
 }
@@ -55,7 +62,10 @@ async function pushOpsToServer(ops: Record<string, unknown>[]): Promise<void> {
   const res = await fetch('/api/sync', {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-App-Lang': getLang(),
+    },
     body: JSON.stringify({ ops }),
   });
   if (res.status === 401) {
@@ -63,7 +73,9 @@ async function pushOpsToServer(ops: Record<string, unknown>[]): Promise<void> {
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error || 'خطا در همگام‌سازی با سرور.');
+    throw new Error(
+      body.error || tr('خطا در همگام‌سازی با سرور.', 'Error syncing with server.')
+    );
   }
 }
 
@@ -121,6 +133,7 @@ export const cloudStore = {
       const res = await fetch('/api/sync', {
         method: 'GET',
         credentials: 'same-origin',
+        headers: { 'X-App-Lang': getLang() },
       });
       if (res.status === 401) {
         throw new CloudUnauthorizedError();
@@ -251,6 +264,7 @@ export const cloudStore = {
     const res = await fetch(`/api/receipts?factorId=${encodeURIComponent(factorId)}`, {
       method: 'GET',
       credentials: 'same-origin',
+      headers: { 'X-App-Lang': getLang() },
     });
     if (res.status === 401) throw new CloudUnauthorizedError();
     if (!res.ok) return null;
@@ -268,6 +282,7 @@ export const cloudStore = {
       const res = await fetch('/api/sync?receipts=all', {
         method: 'GET',
         credentials: 'same-origin',
+        headers: { 'X-App-Lang': getLang() },
       });
       if (res.status === 401) throw new CloudUnauthorizedError();
       if (res.ok) {

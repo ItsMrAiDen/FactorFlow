@@ -1,11 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   CalendarDays,
   ChartColumn,
   ChartPie,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   ChevronUp,
   CircleAlert,
   CircleCheck,
@@ -21,9 +23,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
-  COMPANY_ROLE_LABELS,
-  DEPARTMENTS,
-  STATUS_LABELS,
   type Company,
   type DepartmentId,
   type FactorComputed,
@@ -41,6 +40,12 @@ import {
   formatPercentWhole,
   formatToman,
 } from '../lib/format';
+import {
+  getCompanyRoleLabel,
+  getDepartmentMeta,
+  getStatusLabel,
+  useLang,
+} from '../lib/i18n';
 import { Money } from './Money';
 import { MonthFactorList } from './MonthFactorList';
 import {
@@ -69,47 +74,28 @@ interface StatsDashboardProps {
 
 const SCOPE_ORDER: StatsScope[] = ['all', 'medicine', 'cosmetics'];
 
-const SCOPE_META: Record<
+const SCOPE_STYLES: Record<
   StatsScope,
   {
-    tabLabel: string;
-    heroLabel: string;
     icon: typeof Layers;
     heroBg: string;
-    glow: string;
     tabActive: string;
-    emptyDescription: string;
   }
 > = {
   all: {
-    tabLabel: 'همه بخش‌ها',
-    heroLabel: 'هر دو بخش',
     icon: Layers,
     heroBg: 'from-slate-900 via-slate-900 to-teal-950',
-    glow: 'bg-teal-500/20',
     tabActive: 'bg-slate-900 text-white shadow-sm',
-    emptyDescription:
-      'هنوز فاکتوری در هیچ‌کدام از بخش‌ها ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار خرید، بدهی‌ها و روند ماهانه اینجا نمایش داده می‌شود.',
   },
   medicine: {
-    tabLabel: 'دارو',
-    heroLabel: 'بخش دارو',
     icon: Pill,
     heroBg: 'from-teal-950 via-teal-900 to-emerald-900',
-    glow: 'bg-emerald-400/20',
     tabActive: 'bg-teal-700 text-white shadow-sm',
-    emptyDescription:
-      'هنوز فاکتوری در بخش دارو و محصولات دارویی ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار این بخش اینجا نمایش داده می‌شود.',
   },
   cosmetics: {
-    tabLabel: 'آرایشی و بهداشتی',
-    heroLabel: 'بخش آرایشی و بهداشتی',
     icon: Sparkles,
     heroBg: 'from-rose-950 via-rose-900 to-pink-900',
-    glow: 'bg-pink-400/20',
     tabActive: 'bg-rose-600 text-white shadow-sm',
-    emptyDescription:
-      'هنوز فاکتوری در بخش آرایشی، بهداشتی و مراقبت شخصی ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار این بخش اینجا نمایش داده می‌شود.',
   },
 };
 
@@ -146,6 +132,10 @@ interface SupplierRowProps {
 }
 
 function SupplierRow({ row, rank, showDepartment, onSelect }: SupplierRowProps) {
+  const { lang, isFa, tr } = useLang();
+  const RowChevron = isFa ? ChevronLeft : ChevronRight;
+  const fmtDate = (iso: string) => (isFa ? formatDateJalali(iso) : formatDateGregorian(iso));
+
   return (
     <button
       type="button"
@@ -182,21 +172,26 @@ function SupplierRow({ row, rank, showDepartment, onSelect }: SupplierRowProps) 
                   : 'bg-rose-50 text-rose-800'
               }`}
             >
-              {DEPARTMENTS[row.department].shortName}
+              {getDepartmentMeta(row.department, lang).shortName}
             </span>
           )}
-          <span>{COMPANY_ROLE_LABELS[row.role]}</span>
+          <span>{getCompanyRoleLabel(row.role, lang)}</span>
           <span className="text-slate-300">·</span>
-          <span>{formatNumber(row.factorCount)} فاکتور</span>
+          <span>
+            {formatNumber(row.factorCount)}{' '}
+            {tr('فاکتور', row.factorCount === 1 ? 'factor' : 'factors')}
+          </span>
           {row.lastFactorDate && (
             <>
               <span className="text-slate-300">·</span>
-              <span>آخرین خرید: {formatDateJalali(row.lastFactorDate)}</span>
+              <span>
+                {tr('آخرین خرید:', 'Latest:')} {fmtDate(row.lastFactorDate)}
+              </span>
             </>
           )}
         </div>
       </div>
-      <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
     </button>
   );
 }
@@ -209,6 +204,9 @@ interface DebtRowProps {
 }
 
 function DebtRow({ row, rank, showDepartment, onSelect }: DebtRowProps) {
+  const { lang, isFa, tr } = useLang();
+  const RowChevron = isFa ? ChevronLeft : ChevronRight;
+
   return (
     <button
       type="button"
@@ -244,15 +242,20 @@ function DebtRow({ row, rank, showDepartment, onSelect }: DebtRowProps) {
                   : 'bg-rose-50 text-rose-800'
               }`}
             >
-              {DEPARTMENTS[row.department].shortName}
+              {getDepartmentMeta(row.department, lang).shortName}
             </span>
           )}
-          <span>سهم از کل بدهی: {formatPercentWhole(row.debtSharePct)}</span>
+          <span>
+            {tr('سهم از کل بدهی:', 'Share of debt:')} {formatPercentWhole(row.debtSharePct)}
+          </span>
           <span className="text-slate-300">·</span>
-          <span>{formatPercentWhole(row.paidPct)} از خرید این شرکت پرداخت شده</span>
+          <span>
+            {formatPercentWhole(row.paidPct)}{' '}
+            {tr('از خرید این شرکت پرداخت شده', 'of supplier total paid')}
+          </span>
         </div>
       </div>
-      <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
     </button>
   );
 }
@@ -266,6 +269,7 @@ function ShowMoreButton({
   total: number;
   onToggle: () => void;
 }) {
+  const { tr } = useLang();
   return (
     <button
       type="button"
@@ -273,7 +277,9 @@ function ShowMoreButton({
       aria-expanded={expanded}
       className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
     >
-      {expanded ? 'نمایش کمتر' : `نمایش همه (${formatNumber(total)} مورد)`}
+      {expanded
+        ? tr('نمایش کمتر', 'Show Less')
+        : tr(`نمایش همه (${formatNumber(total)} مورد)`, `Show All (${total})`)}
       {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
     </button>
   );
@@ -288,6 +294,7 @@ export function StatsDashboard({
   onSelectCompany,
   onLoadSampleData,
 }: StatsDashboardProps) {
+  const { lang, isFa, tr } = useLang();
   const [monthsCount, setMonthsCount] = useState<6 | 12>(6);
   const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
   const [showAllSuppliers, setShowAllSuppliers] = useState(false);
@@ -295,12 +302,48 @@ export function StatsDashboard({
   const [showAllFactors, setShowAllFactors] = useState(false);
 
   const stats = useMemo(
-    () => computeAnalytics(companies, factors, scope, monthsCount),
-    [companies, factors, scope, monthsCount]
+    () => computeAnalytics(companies, factors, scope, monthsCount, lang),
+    [companies, factors, scope, monthsCount, lang]
   );
 
-  const meta = SCOPE_META[scope];
-  const ScopeIcon = meta.icon;
+  const BackArrow = isFa ? ArrowRight : ArrowLeft;
+  const RowChevron = isFa ? ChevronLeft : ChevronRight;
+  const fmtDate = (iso: string) => (isFa ? formatDateJalali(iso) : formatDateGregorian(iso));
+
+  const scopeText = (target: StatsScope) => {
+    if (target === 'all') {
+      return {
+        tabLabel: tr('همه بخش‌ها', 'All Departments'),
+        heroLabel: tr('هر دو بخش', 'Both Departments'),
+        emptyDescription: tr(
+          'هنوز فاکتوری در هیچ‌کدام از بخش‌ها ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار خرید، بدهی‌ها و روند ماهانه اینجا نمایش داده می‌شود.',
+          'No factors recorded yet in either department. Add factors or load sample data to inspect purchases, balances, and monthly trends.'
+        ),
+      };
+    }
+    if (target === 'medicine') {
+      return {
+        tabLabel: getDepartmentMeta('medicine', lang).shortName,
+        heroLabel: tr('بخش دارو', 'Medicine Dept'),
+        emptyDescription: tr(
+          'هنوز فاکتوری در بخش دارو و محصولات دارویی ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار این بخش اینجا نمایش داده می‌شود.',
+          'No factors recorded yet under Medicine & Pharmaceuticals. Add factors or load sample data to see department analytics.'
+        ),
+      };
+    }
+    return {
+      tabLabel: getDepartmentMeta('cosmetics', lang).shortName,
+      heroLabel: tr('بخش آرایشی و بهداشتی', 'Cosmetics Dept'),
+      emptyDescription: tr(
+        'هنوز فاکتوری در بخش آرایشی، بهداشتی و مراقبت شخصی ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار این بخش اینجا نمایش داده می‌شود.',
+        'No factors recorded yet under Cosmetics & Personal Care. Add factors or load sample data to see department analytics.'
+      ),
+    };
+  };
+
+  const styleMeta = SCOPE_STYLES[scope];
+  const copyMeta = scopeText(scope);
+  const ScopeIcon = styleMeta.icon;
 
   const latestWithData = [...stats.monthlySeries].reverse().find((point) => point.factorCount > 0);
   const selectedMonth =
@@ -312,7 +355,7 @@ export function StatsDashboard({
     (point) => point.totalBilled > 0 || point.factorCount > 0
   );
   const selectedMonthFactors = selectedMonth
-    ? factorRowsInMonth(stats.topFactors, selectedMonth.key)
+    ? factorRowsInMonth(stats.topFactors, selectedMonth.key, lang)
     : [];
 
   const largest = stats.largestFactor;
@@ -337,19 +380,24 @@ export function StatsDashboard({
             type="button"
             onClick={onBack}
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            aria-label="بازگشت به بخش‌ها"
-            title="بازگشت به بخش‌ها"
+            aria-label={tr('بازگشت به بخش‌ها', 'Back to departments')}
+            title={tr('بازگشت به بخش‌ها', 'Back to departments')}
           >
-            <ArrowRight className="h-4 w-4" />
+            <BackArrow className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
               <ChartColumn className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-lg font-bold text-slate-900 sm:text-2xl">آمار و تحلیل</h1>
+              <h1 className="text-lg font-bold text-slate-900 sm:text-2xl">
+                {tr('آمار و تحلیل', 'Analytics & Reports')}
+              </h1>
               <p className="text-xs text-slate-500 sm:text-sm">
-                نمای کلی خرید، پرداخت‌ها، بدهی‌ها و روند خرید در طول زمان
+                {tr(
+                  'نمای کلی خرید، پرداخت‌ها، بدهی‌ها و روند خرید در طول زمان',
+                  'Overview of purchases, settlements, outstanding balances, and trends'
+                )}
               </p>
             </div>
           </div>
@@ -360,12 +408,12 @@ export function StatsDashboard({
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div
           role="tablist"
-          aria-label="فیلتر بخش آمار"
+          aria-label={tr('فیلتر بخش آمار', 'Analytics department scope')}
           className="flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-xs sm:w-auto"
         >
           {SCOPE_ORDER.map((item) => {
-            const itemMeta = SCOPE_META[item];
-            const Icon = itemMeta.icon;
+            const itemStyle = SCOPE_STYLES[item];
+            const Icon = itemStyle.icon;
             const active = scope === item;
             return (
               <button
@@ -375,17 +423,20 @@ export function StatsDashboard({
                 aria-selected={active}
                 onClick={() => onScopeChange(item)}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap sm:flex-none sm:px-4 sm:text-sm ${
-                  active ? itemMeta.tabActive : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  active ? itemStyle.tabActive : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                <span>{itemMeta.tabLabel}</span>
+                <span>{scopeText(item).tabLabel}</span>
               </button>
             );
           })}
         </div>
         <p className="text-xs text-slate-500">
-          همه مبالغ به تومان است و معادل ریالی زیر هر مبلغ نمایش داده می‌شود.
+          {tr(
+            'همه مبالغ به تومان است و معادل ریالی زیر هر مبلغ نمایش داده می‌شود.',
+            'All figures shown in Toman with Rial equivalents underneath (1 Toman = 10 Rial).'
+          )}
         </p>
       </div>
 
@@ -396,10 +447,10 @@ export function StatsDashboard({
             <ChartColumn className="h-7 w-7" />
           </span>
           <h2 className="mt-4 text-base font-bold text-slate-900 sm:text-lg">
-            هنوز داده‌ای برای تحلیل وجود ندارد
+            {tr('هنوز داده‌ای برای تحلیل وجود ندارد', 'No data available for analytics yet')}
           </h2>
           <p className="mx-auto mt-1.5 max-w-lg text-sm leading-6 text-slate-500">
-            {meta.emptyDescription}
+            {copyMeta.emptyDescription}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <button
@@ -407,7 +458,7 @@ export function StatsDashboard({
               onClick={onLoadSampleData}
               className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
             >
-              بارگذاری داده‌های نمونه داروخانه
+              {tr('بارگذاری داده‌های نمونه داروخانه', 'Load Sample Drugstore Data')}
             </button>
             {scope !== 'all' && (
               <button
@@ -415,7 +466,7 @@ export function StatsDashboard({
                 onClick={() => onScopeChange('all')}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                مشاهده آمار هر دو بخش
+                {tr('مشاهده آمار هر دو بخش', 'View All Departments')}
               </button>
             )}
           </div>
@@ -424,19 +475,21 @@ export function StatsDashboard({
         <>
           {/* Hero */}
           <section
-            aria-label="خلاصه آمار"
-            className={`mt-4 overflow-hidden rounded-2xl bg-gradient-to-bl ${meta.heroBg} p-5 text-white shadow-sm sm:p-6`}
+            aria-label={tr('خلاصه آمار', 'Summary totals')}
+            className={`mt-4 overflow-hidden rounded-2xl bg-gradient-to-bl ${styleMeta.heroBg} p-5 text-white shadow-sm sm:p-6`}
           >
             <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-center">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-white/70">
                   <span className="inline-flex items-center gap-1.5">
                     <ScopeIcon className="h-3.5 w-3.5" />
-                    مجموع خرید در {meta.heroLabel}
+                    {tr(`مجموع خرید در ${copyMeta.heroLabel}`, `Total Billed (${copyMeta.heroLabel})`)}
                   </span>
                   <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/80">
-                    {formatNumber(stats.factorCount)} فاکتور ·{' '}
-                    {formatNumber(stats.activeCompanyCount)} تأمین‌کننده
+                    {formatNumber(stats.factorCount)}{' '}
+                    {tr('فاکتور', stats.factorCount === 1 ? 'factor' : 'factors')} ·{' '}
+                    {formatNumber(stats.activeCompanyCount)}{' '}
+                    {tr('تأمین‌کننده', stats.activeCompanyCount === 1 ? 'supplier' : 'suppliers')}
                   </span>
                 </div>
                 <div className="mt-2">
@@ -448,31 +501,31 @@ export function StatsDashboard({
                 </div>
 
                 <div className="mt-4 flex items-center justify-between text-[11px] text-white/70">
-                  <span>پیشرفت تسویه</span>
+                  <span>{tr('پیشرفت تسویه', 'Settlement Progress')}</span>
                   <span className="font-semibold text-white">
-                    {formatPercentWhole(stats.paidPct)} پرداخت‌شده
+                    {formatPercentWhole(stats.paidPct)} {tr('پرداخت‌شده', 'paid')}
                   </span>
                 </div>
                 <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-white/15">
                   <div
                     className="h-full bg-emerald-400"
                     style={{ width: `${Math.min(100, Math.max(0, stats.paidPct))}%` }}
-                    title={`پرداخت‌شده: ${formatToman(stats.totalPaid)}`}
+                    title={`${tr('پرداخت‌شده:', 'Paid:')} ${formatToman(stats.totalPaid)}`}
                   />
                   <div
                     className="h-full bg-rose-400/80"
                     style={{ width: `${Math.min(100, Math.max(0, stats.remainingPct))}%` }}
-                    title={`باقیمانده: ${formatToman(stats.totalRemaining)}`}
+                    title={`${tr('باقیمانده:', 'Remaining:')} ${formatToman(stats.totalRemaining)}`}
                   />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-white/65">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                    پرداخت‌شده
+                    {tr('پرداخت‌شده', 'Paid')}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-rose-400/80" />
-                    باقیمانده
+                    {tr('باقیمانده', 'Remaining')}
                   </span>
                   {stats.momChangePct !== null && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-medium text-white/85">
@@ -482,10 +535,15 @@ export function StatsDashboard({
                         <TrendingDown className="h-3 w-3" />
                       )}
                       {stats.momChangePct === 0
-                        ? 'بدون تغییر نسبت به ماه قبل'
-                        : `${formatPercentWhole(Math.abs(stats.momChangePct))} ${
-                            stats.momChangePct > 0 ? 'رشد' : 'کاهش'
-                          } نسبت به ماه قبل`}
+                        ? tr('بدون تغییر نسبت به ماه قبل', 'No change vs previous month')
+                        : tr(
+                            `${formatPercentWhole(Math.abs(stats.momChangePct))} ${
+                              stats.momChangePct > 0 ? 'رشد' : 'کاهش'
+                            } نسبت به ماه قبل`,
+                            `${formatPercentWhole(Math.abs(stats.momChangePct))} ${
+                              stats.momChangePct > 0 ? 'up' : 'down'
+                            } vs previous month`
+                          )}
                     </span>
                   )}
                 </div>
@@ -494,8 +552,11 @@ export function StatsDashboard({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
                 <HeroStat
                   icon={<Wallet className="h-3.5 w-3.5" />}
-                  label="پرداخت‌شده"
-                  hint={`${formatPercentWhole(stats.paidPct)} از کل خرید`}
+                  label={tr('پرداخت‌شده', 'Total Paid')}
+                  hint={tr(
+                    `${formatPercentWhole(stats.paidPct)} از کل خرید`,
+                    `${formatPercentWhole(stats.paidPct)} of total billed`
+                  )}
                 >
                   <Money
                     amount={stats.totalPaid}
@@ -505,11 +566,14 @@ export function StatsDashboard({
                 </HeroStat>
                 <HeroStat
                   icon={<CircleAlert className="h-3.5 w-3.5" />}
-                  label="بدهی ما"
+                  label={tr('بدهی ما', 'We Owe')}
                   hint={
                     stats.indebtedCompanies > 0
-                      ? `${formatNumber(stats.indebtedCompanies)} تأمین‌کننده طلبکار`
-                      : 'بدون بدهی باز'
+                      ? tr(
+                          `${formatNumber(stats.indebtedCompanies)} تأمین‌کننده طلبکار`,
+                          `${formatNumber(stats.indebtedCompanies)} open ${stats.indebtedCompanies === 1 ? 'supplier' : 'suppliers'}`
+                        )
+                      : tr('بدون بدهی باز', 'No open balance')
                   }
                 >
                   <Money
@@ -520,8 +584,11 @@ export function StatsDashboard({
                 </HeroStat>
                 <HeroStat
                   icon={<ReceiptText className="h-3.5 w-3.5" />}
-                  label="میانگین هر فاکتور"
-                  hint={`از ${formatNumber(stats.factorCount)} فاکتور`}
+                  label={tr('میانگین هر فاکتور', 'Avg Factor')}
+                  hint={tr(
+                    `از ${formatNumber(stats.factorCount)} فاکتور`,
+                    `Across ${formatNumber(stats.factorCount)} ${stats.factorCount === 1 ? 'factor' : 'factors'}`
+                  )}
                 >
                   <Money
                     amount={stats.avgFactor}
@@ -538,30 +605,39 @@ export function StatsDashboard({
             <KpiCard
               icon={CalendarDays}
               tint="bg-indigo-50 text-indigo-700"
-              title="میانگین خرید ماهانه"
-              sub={`بر اساس ${formatNumber(monthsCount)} ماه اخیر`}
+              title={tr('میانگین خرید ماهانه', 'Monthly Average')}
+              sub={tr(
+                `بر اساس ${formatNumber(monthsCount)} ماه اخیر`,
+                `Last ${monthsCount} months`
+              )}
             >
               <Money amount={stats.avgMonthly} className="text-base font-bold text-slate-900" />
             </KpiCard>
             <KpiCard
               icon={CircleCheck}
               tint="bg-emerald-50 text-emerald-700"
-              title="وضعیت تسویه تأمین‌کنندگان"
+              title={tr('وضعیت تسویه تأمین‌کنندگان', 'Supplier Settlement')}
               sub={
                 stats.indebtedCompanies > 0
-                  ? `${formatNumber(stats.indebtedCompanies)} تأمین‌کننده بدهی باز دارند`
-                  : 'همه تأمین‌کنندگان تسویه شده‌اند'
+                  ? tr(
+                      `${formatNumber(stats.indebtedCompanies)} تأمین‌کننده بدهی باز دارند`,
+                      `${formatNumber(stats.indebtedCompanies)} suppliers have open balances`
+                    )
+                  : tr('همه تأمین‌کنندگان تسویه شده‌اند', 'All suppliers settled')
               }
             >
               <div className="text-base font-bold text-slate-900">
-                {formatNumber(stats.settledCompanies)} از {formatNumber(stats.activeCompanyCount)}{' '}
-                <span className="text-xs font-medium text-slate-500">تأمین‌کننده تسویه‌شده</span>
+                {formatNumber(stats.settledCompanies)} {tr('از', 'of')}{' '}
+                {formatNumber(stats.activeCompanyCount)}{' '}
+                <span className="text-xs font-medium text-slate-500">
+                  {tr('تأمین‌کننده تسویه‌شده', 'settled')}
+                </span>
               </div>
             </KpiCard>
             <KpiCard
               icon={Trophy}
               tint="bg-amber-50 text-amber-700"
-              title="بزرگ‌ترین فاکتور"
+              title={tr('بزرگ‌ترین فاکتور', 'Largest Factor')}
               sub={
                 largest
                   ? `#${formatNumber(largest.serialNumber)}${
@@ -578,19 +654,21 @@ export function StatsDashboard({
             <KpiCard
               icon={Clock}
               tint="bg-teal-50 text-teal-700"
-              title="آخرین خرید"
+              title={tr('آخرین خرید', 'Latest Purchase')}
               sub={
                 stats.firstFactorDate
-                  ? `اولین خرید: ${formatDateJalali(stats.firstFactorDate)}`
+                  ? `${tr('اولین خرید:', 'First purchase:')} ${fmtDate(stats.firstFactorDate)}`
                   : undefined
               }
             >
               <div className="text-sm font-bold text-slate-900">
-                {stats.lastFactorDate ? formatDateJalali(stats.lastFactorDate) : '—'}
+                {stats.lastFactorDate ? fmtDate(stats.lastFactorDate) : '—'}
               </div>
-              <div className="text-[11px] text-slate-500">
-                {stats.lastFactorDate ? formatDateGregorian(stats.lastFactorDate) : ''}
-              </div>
+              {isFa && stats.lastFactorDate && (
+                <div className="text-[11px] text-slate-500">
+                  {formatDateGregorian(stats.lastFactorDate)}
+                </div>
+              )}
             </KpiCard>
           </div>
 
@@ -599,8 +677,11 @@ export function StatsDashboard({
             <Panel
               className="lg:col-span-2"
               icon={<ChartColumn className="h-4 w-4" />}
-              title="روند خرید ماهانه"
-              subtitle={`مجموع مبالغ فاکتورها به تفکیک ماه شمسی در ${formatNumber(monthsCount)} ماه اخیر`}
+              title={tr('روند خرید ماهانه', 'Monthly Purchasing Trend')}
+              subtitle={tr(
+                `مجموع مبالغ فاکتورها به تفکیک ماه شمسی در ${formatNumber(monthsCount)} ماه اخیر`,
+                `Monthly factor totals over the last ${monthsCount} months`
+              )}
               action={<PeriodToggle value={monthsCount} onChange={setMonthsCount} />}
             >
               <MonthlyBarChart
@@ -618,18 +699,24 @@ export function StatsDashboard({
                       <span className="text-sm font-bold text-slate-900">{selectedMonth.label}</span>
                       {selectedMonth.key === latestMonthKey && (
                         <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">
-                          جدیدترین ماه
+                          {tr('جدیدترین ماه', 'Latest Month')}
                         </span>
                       )}
                     </div>
                     <span className="text-[11px] text-slate-500">
-                      {formatNumber(selectedMonth.factorCount)} فاکتور در این ماه
+                      {formatNumber(selectedMonth.factorCount)}{' '}
+                      {tr(
+                        'فاکتور در این ماه',
+                        selectedMonth.factorCount === 1 ? 'factor this month' : 'factors this month'
+                      )}
                     </span>
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
                     <div>
-                      <div className="text-[11px] text-slate-500">خرید این ماه</div>
+                      <div className="text-[11px] text-slate-500">
+                        {tr('خرید این ماه', 'Monthly Total')}
+                      </div>
                       <div className="mt-0.5">
                         <Money
                           amount={selectedMonth.totalBilled}
@@ -638,7 +725,7 @@ export function StatsDashboard({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500">پرداخت‌شده</div>
+                      <div className="text-[11px] text-slate-500">{tr('پرداخت‌شده', 'Paid')}</div>
                       <div className="mt-0.5">
                         <Money
                           amount={selectedMonth.totalPaid}
@@ -648,7 +735,9 @@ export function StatsDashboard({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500">باقیمانده</div>
+                      <div className="text-[11px] text-slate-500">
+                        {tr('باقیمانده', 'Remaining')}
+                      </div>
                       <div className="mt-0.5">
                         <Money
                           amount={selectedMonth.totalRemaining}
@@ -663,14 +752,16 @@ export function StatsDashboard({
                     </div>
                     <div>
                       <div className="text-[11px] text-slate-500">
-                        {scope === 'all' ? 'ترکیب خرید این ماه' : 'سهم از کل خرید'}
+                        {scope === 'all'
+                          ? tr('ترکیب خرید این ماه', 'Department Mix')
+                          : tr('سهم از کل خرید', 'Share of Total')}
                       </div>
                       {scope === 'all' ? (
                         <div className="mt-1 space-y-1 text-[11px]">
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1 text-slate-600">
                               <span className="h-2 w-2 rounded-full bg-teal-600" />
-                              دارو
+                              {getDepartmentMeta('medicine', lang).shortName}
                             </span>
                             <span className="font-semibold text-slate-800 tabular-nums">
                               {formatToman(selectedMonth.medicineBilled)}
@@ -679,7 +770,7 @@ export function StatsDashboard({
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1 text-slate-600">
                               <span className="h-2 w-2 rounded-full bg-rose-500" />
-                              آرایشی
+                              {getDepartmentMeta('cosmetics', lang).shortName}
                             </span>
                             <span className="font-semibold text-slate-800 tabular-nums">
                               {formatToman(selectedMonth.cosmeticsBilled)}
@@ -698,11 +789,14 @@ export function StatsDashboard({
                   <div className="mt-4 border-t border-slate-200/70 pt-3">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <h3 className="text-xs font-bold text-slate-700">
-                        فاکتورهای {selectedMonth.label}
+                        {tr(`فاکتورهای ${selectedMonth.label}`, `Factors in ${selectedMonth.label}`)}
                       </h3>
                       <span className="text-[11px] text-slate-500">
                         {selectedMonthFactors.length > 0
-                          ? 'برای دیدن جزئیات و تسویه، روی هر فاکتور کلیک کنید'
+                          ? tr(
+                              'برای دیدن جزئیات و تسویه، روی هر فاکتور کلیک کنید',
+                              'Click any factor to open its company page'
+                            )
                           : ''}
                       </span>
                     </div>
@@ -719,11 +813,11 @@ export function StatsDashboard({
 
             <Panel
               icon={<ChartPie className="h-4 w-4" />}
-              title="ترکیب خرید و وضعیت فاکتورها"
+              title={tr('ترکیب خرید و وضعیت فاکتورها', 'Mix & Factor Status')}
               subtitle={
                 scope === 'all'
-                  ? 'سهم هر بخش از خرید و وضعیت تسویه فاکتورها'
-                  : 'وضعیت تسویه فاکتورهای این بخش'
+                  ? tr('سهم هر بخش از خرید و وضعیت تسویه فاکتورها', 'Department share and settlement statuses')
+                  : tr('وضعیت تسویه فاکتورهای این بخش', 'Settlement status breakdown for this department')
               }
             >
               {scope === 'all' && (
@@ -761,10 +855,14 @@ export function StatsDashboard({
                           </div>
                           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-[10px] text-slate-500">
                             <span>
-                              {formatNumber(dept.factorCount)} فاکتور ·{' '}
-                              {formatNumber(dept.companyCount)} شرکت
+                              {formatNumber(dept.factorCount)}{' '}
+                              {tr('فاکتور', dept.factorCount === 1 ? 'factor' : 'factors')} ·{' '}
+                              {formatNumber(dept.companyCount)}{' '}
+                              {tr('شرکت', dept.companyCount === 1 ? 'company' : 'companies')}
                             </span>
-                            <span>{formatPercentWhole(dept.paidPct)} پرداخت‌شده</span>
+                            <span>
+                              {formatPercentWhole(dept.paidPct)} {tr('پرداخت‌شده', 'paid')}
+                            </span>
                           </div>
                         </div>
                       );
@@ -775,8 +873,12 @@ export function StatsDashboard({
               )}
 
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-xs font-bold text-slate-700">وضعیت فاکتورها</h3>
-                <span className="text-[10px] text-slate-500">بر اساس مبلغ فاکتور</span>
+                <h3 className="text-xs font-bold text-slate-700">
+                  {tr('وضعیت فاکتورها', 'Factor Statuses')}
+                </h3>
+                <span className="text-[10px] text-slate-500">
+                  {tr('بر اساس مبلغ فاکتور', 'By invoice value')}
+                </span>
               </div>
               <ShareBar
                 segments={stats.statusBreakdown.map((status) => ({
@@ -795,7 +897,9 @@ export function StatsDashboard({
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-slate-700">{status.label}</div>
                         <div className="text-[10px] text-slate-500">
-                          {formatNumber(status.count)} فاکتور · {formatPercentWhole(status.sharePct)}
+                          {formatNumber(status.count)}{' '}
+                          {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
+                          {formatPercentWhole(status.sharePct)}
                         </div>
                       </div>
                     </div>
@@ -812,16 +916,19 @@ export function StatsDashboard({
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Panel
               icon={<Trophy className="h-4 w-4 text-amber-600" />}
-              title="بیشترین خرید از کدام تأمین‌کننده؟"
+              title={tr('بیشترین خرید از کدام تأمین‌کننده؟', 'Top Suppliers by Volume')}
               subtitle={
                 scope === 'all'
-                  ? 'مجموع خرید از هر شرکت در هر دو بخش'
-                  : `مجموع خرید در بخش ${DEPARTMENTS[scopedDepartment ?? 'medicine'].shortName}`
+                  ? tr('مجموع خرید از هر شرکت در هر دو بخش', 'Total purchases per supplier across both departments')
+                  : tr(
+                      `مجموع خرید در بخش ${getDepartmentMeta(scopedDepartment ?? 'medicine', lang).shortName}`,
+                      `Total purchases in ${getDepartmentMeta(scopedDepartment ?? 'medicine', lang).shortName}`
+                    )
               }
             >
               {stats.topSuppliers.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500">
-                  هنوز خریدی از تأمین‌کنندگان ثبت نشده است.
+                  {tr('هنوز خریدی از تأمین‌کنندگان ثبت نشده است.', 'No supplier purchases recorded yet.')}
                 </div>
               ) : (
                 <>
@@ -849,21 +956,28 @@ export function StatsDashboard({
 
             <Panel
               icon={<HandCoins className="h-4 w-4 text-red-600" />}
-              title="بدهی ما به چه کسانی است؟"
-              subtitle="تأمین‌کنندگانی که بیشترین مانده بدهی ما را دارند"
+              title={tr('بدهی ما به چه کسانی است؟', 'Who We Owe')}
+              subtitle={tr(
+                'تأمین‌کنندگانی که بیشترین مانده بدهی ما را دارند',
+                'Suppliers with the highest remaining unpaid balance'
+              )}
             >
               {stats.debtors.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 px-4 py-8 text-center">
                   <CircleCheck className="h-8 w-8 text-emerald-500" />
-                  <p className="mt-2 text-sm font-bold text-emerald-900">بدهی بازی ندارید</p>
+                  <p className="mt-2 text-sm font-bold text-emerald-900">
+                    {tr('بدهی بازی ندارید', 'No Open Balances')}
+                  </p>
                   <p className="mt-1 text-xs text-emerald-700/80">
-                    همه فاکتورها کاملاً تسویه شده‌اند.
+                    {tr('همه فاکتورها کاملاً تسویه شده‌اند.', 'All factors are fully settled.')}
                   </p>
                 </div>
               ) : (
                 <>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50/70 px-3 py-2 text-[11px] text-red-800">
-                    <span>مجموع بدهی ما (فاکتورهای «ما بدهکاریم»)</span>
+                    <span>
+                      {tr('مجموع بدهی ما (فاکتورهای «ما بدهکاریم»)', 'Total payable ("We Owe" factors)')}
+                    </span>
                     <span className="font-bold tabular-nums">{formatToman(stats.weOweRemaining)}</span>
                   </div>
                   <div className="-mx-1 space-y-0.5">
@@ -890,7 +1004,9 @@ export function StatsDashboard({
               {stats.creditors.length > 0 && (
                 <div className="mt-4 border-t border-slate-100 pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-700">طلب ما از دیگران</h3>
+                    <h3 className="text-xs font-bold text-slate-700">
+                      {tr('طلب ما از دیگران', 'Receivables (They Owe Us)')}
+                    </h3>
                     <Money
                       amount={stats.theyOweRemaining}
                       className="text-xs font-bold text-indigo-700"
@@ -923,18 +1039,24 @@ export function StatsDashboard({
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Panel
               icon={<Wallet className="h-4 w-4" />}
-              title="روش‌های پرداخت"
-              subtitle="مجموع پرداخت‌های ثبت‌شده به تفکیک روش پرداخت"
+              title={tr('روش‌های پرداخت', 'Payment Methods')}
+              subtitle={tr(
+                'مجموع پرداخت‌های ثبت‌شده به تفکیک روش پرداخت',
+                'Recorded settlement totals by payment method'
+              )}
             >
               {stats.paymentMethods.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500">
-                  هنوز پرداختی ثبت نشده است.
+                  {tr('هنوز پرداختی ثبت نشده است.', 'No payments recorded yet.')}
                 </div>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-slate-500">
-                      مجموع پرداخت‌ها ({formatNumber(stats.paymentCount)} مورد)
+                      {tr(
+                        `مجموع پرداخت‌ها (${formatNumber(stats.paymentCount)} مورد)`,
+                        `Total Payments (${formatNumber(stats.paymentCount)})`
+                      )}
                     </span>
                     <Money
                       amount={stats.paymentTotal}
@@ -963,7 +1085,8 @@ export function StatsDashboard({
                             {method.label}
                           </span>
                           <span className="text-[11px] text-slate-500">
-                            {formatNumber(method.count)} پرداخت ·{' '}
+                            {formatNumber(method.count)}{' '}
+                            {tr('پرداخت', method.count === 1 ? 'payment' : 'payments')} ·{' '}
                             {formatPercentWhole(method.sharePct)}
                           </span>
                         </div>
@@ -980,12 +1103,15 @@ export function StatsDashboard({
 
             <Panel
               icon={<ReceiptText className="h-4 w-4" />}
-              title="بزرگ‌ترین فاکتورها"
-              subtitle="بزرگ‌ترین فاکتورهای ثبت‌شده بر اساس مبلغ کل"
+              title={tr('بزرگ‌ترین فاکتورها', 'Largest Factors')}
+              subtitle={tr(
+                'بزرگ‌ترین فاکتورهای ثبت‌شده بر اساس مبلغ کل',
+                'Top recorded factors sorted by total amount'
+              )}
             >
               {stats.topFactors.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500">
-                  هنوز فاکتوری ثبت نشده است.
+                  {tr('هنوز فاکتوری ثبت نشده است.', 'No factors recorded yet.')}
                 </div>
               ) : (
                 <>
@@ -1028,18 +1154,24 @@ export function StatsDashboard({
                                     : 'bg-rose-50 text-rose-800'
                                 }`}
                               >
-                                {DEPARTMENTS[factor.department].shortName}
+                                {getDepartmentMeta(factor.department, lang).shortName}
                               </span>
                             )}
-                            <span>{formatDateJalali(factor.date)}</span>
-                            <span className="text-slate-300">·</span>
-                            <span>{formatDateGregorian(factor.date)}</span>
+                            {isFa ? (
+                              <>
+                                <span>{formatDateJalali(factor.date)}</span>
+                                <span className="text-slate-300">·</span>
+                                <span>{formatDateGregorian(factor.date)}</span>
+                              </>
+                            ) : (
+                              <span>{formatDateGregorian(factor.date)}</span>
+                            )}
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                 STATUS_PILL_COLORS[factor.status]
                               }`}
                             >
-                              {STATUS_LABELS[factor.status]}
+                              {getStatusLabel(factor.status, lang)}
                             </span>
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
@@ -1050,11 +1182,12 @@ export function StatsDashboard({
                               />
                             </div>
                             <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums">
-                              {formatPercentWhole(factor.sharePct)} از کل خرید
+                              {formatPercentWhole(factor.sharePct)}{' '}
+                              {tr('از کل خرید', 'of total')}
                             </span>
                           </div>
                         </div>
-                        <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+                        <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
                       </button>
                     ))}
                   </div>
@@ -1071,8 +1204,10 @@ export function StatsDashboard({
           </div>
 
           <p className="mt-5 text-center text-xs leading-5 text-slate-500">
-            آمار بر اساس فاکتورها و پرداخت‌های ثبت‌شده محاسبه می‌شود · همه مبالغ به تومان است (۱ تومان =
-            ۱۰ ریال)
+            {tr(
+              'آمار بر اساس فاکتورها و پرداخت‌های ثبت‌شده محاسبه می‌شود · همه مبالغ به تومان است (۱ تومان = ۱۰ ریال)',
+              'Analytics are calculated from recorded factors and settlements · All values stored in Toman (1 Toman = 10 Rial)'
+            )}
           </p>
         </>
       )}

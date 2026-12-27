@@ -2,6 +2,7 @@ import type { FactorDirection } from '../types';
 import { normalizeDigits } from './format';
 import { jalaliToISO } from './jalali';
 import { guessProductLines } from './productKeywords';
+import { getLang, type AppLang } from './i18n';
 
 export interface ParsedFactorText {
   /** Printed invoice number found in the text. */
@@ -25,6 +26,23 @@ export const PARSED_FIELD_LABELS: Record<keyof ParsedFactorText, string> = {
   notes: 'یادداشت',
   direction: 'جهت فاکتور',
 };
+
+const PARSED_FIELD_LABELS_EN: Record<keyof ParsedFactorText, string> = {
+  factorNumber: 'Factor Number',
+  date: 'Date',
+  totalAmount: 'Total Amount',
+  items: 'Items',
+  companyName: 'Supplier',
+  notes: 'Notes',
+  direction: 'Direction',
+};
+
+export function getParsedFieldLabel(
+  field: keyof ParsedFactorText,
+  lang: AppLang = getLang()
+): string {
+  return lang === 'en' ? PARSED_FIELD_LABELS_EN[field] : PARSED_FIELD_LABELS[field];
+}
 
 const Z = '[\\s\\u200c]*';
 

@@ -50,6 +50,7 @@ import {
 } from './lib/storage';
 import { createBackup, getBackupBundle, listBackups } from './lib/backups';
 import { buildSampleData } from './lib/sampleData';
+import { tr as tStatic, useLang } from './lib/i18n';
 import {
   getMaxSerialNumber,
   getNextSerialNumber,
@@ -79,6 +80,7 @@ type ConfirmState =
 const EMPTY_SNAPSHOT: StoreSnapshot = { companies: [], factors: [], payments: [] };
 
 export default function App() {
+  const { tr } = useLang();
   const [unlocked, setUnlocked] = useState<boolean>(() => isSessionUnlocked());
   const [view, setView] = useState<AppView>({ kind: 'departments' });
   const [snapshot, setSnapshot] = useState<StoreSnapshot>(EMPTY_SNAPSHOT);
@@ -214,7 +216,13 @@ export default function App() {
     setSettingsOpen(false);
     setSessionUnlocked(false);
     setUnlocked(false);
-    showToast('نشست کاربری شما منقضی شد. لطفاً دوباره وارد شوید.', 'err');
+    showToast(
+      tStatic(
+        'نشست کاربری شما منقضی شد. لطفاً دوباره وارد شوید.',
+        'Your session expired. Please sign in again.'
+      ),
+      'err'
+    );
   }, [showToast]);
 
   const readyForData =
@@ -233,8 +241,11 @@ export default function App() {
         if (showFeedback) {
           showToast(
             synced
-              ? 'داده‌ها با سرور همگام‌سازی شد.'
-              : 'اتصال به سرور برقرار نیست؛ تغییرات در صف همگام‌سازی باقی ماندند.',
+              ? tStatic('داده‌ها با سرور همگام‌سازی شد.', 'Synced with cloud server.')
+              : tStatic(
+                  'اتصال به سرور برقرار نیست؛ تغییرات در صف همگام‌سازی باقی ماندند.',
+                  'Server unreachable — offline changes remain queued safely.'
+                ),
             synced ? 'ok' : 'err'
           );
         }
@@ -242,7 +253,10 @@ export default function App() {
         if (err instanceof CloudUnauthorizedError) {
           handleUnauthorized();
         } else if (showFeedback) {
-          showToast(err instanceof Error ? err.message : 'همگام‌سازی ناموفق بود.', 'err');
+          showToast(
+            err instanceof Error ? err.message : tStatic('همگام‌سازی ناموفق بود.', 'Sync failed.'),
+            'err'
+          );
         }
       } finally {
         setSyncing(false);
@@ -284,7 +298,9 @@ export default function App() {
           setLoading(false);
         } else {
           setLoadError(
-            err instanceof Error ? err.message : 'بارگذاری داده‌های فروشگاه ناموفق بود.'
+            err instanceof Error
+              ? err.message
+              : tStatic('بارگذاری داده‌های فروشگاه ناموفق بود.', 'Failed to load store data.')
           );
           setLoading(false);
         }
@@ -372,7 +388,7 @@ export default function App() {
 
   const handleRestoreBackup = async (id: string): Promise<void> => {
     const bundle = await getBackupBundle(id);
-    if (!bundle) throw new Error('پشتیبان موردنظر پیدا نشد.');
+    if (!bundle) throw new Error(tr('پشتیبان موردنظر پیدا نشد.', 'Backup snapshot not found.'));
     try {
       await createBackup(snapshot, 'pre-restore', {
         ownerId: backupOwnerId,
@@ -393,7 +409,7 @@ export default function App() {
       await refreshPendingCount(cloudUser.uid);
     }
     setBackupVersion((v) => v + 1);
-    showToast('داده‌ها با موفقیت از پشتیبان بازیابی شد.');
+    showToast(tr('داده‌ها با موفقیت از پشتیبان بازیابی شد.', 'Data restored from backup.'));
   };
 
   const handleUnlock = useCallback(() => {
@@ -561,7 +577,11 @@ export default function App() {
           : [...prev.companies, company],
       }));
       await afterMutation();
-      showToast(editing ? 'اطلاعات شرکت به‌روزرسانی شد.' : `«${company.name}» اضافه شد.`);
+      showToast(
+        editing
+          ? tr('اطلاعات شرکت به‌روزرسانی شد.', 'Company updated.')
+          : tr(`«${company.name}» اضافه شد.`, `Added "${company.name}".`)
+      );
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
@@ -631,8 +651,11 @@ export default function App() {
       await afterMutation();
       showToast(
         editing
-          ? 'فاکتور به‌روزرسانی شد.'
-          : `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} ذخیره شد.`
+          ? tr('فاکتور به‌روزرسانی شد.', 'Factor updated.')
+          : tr(
+              `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} ذخیره شد.`,
+              `Factor #${formatNumber(factor.serialNumber)} saved.`
+            )
       );
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
@@ -705,7 +728,10 @@ export default function App() {
     await afterMutation();
 
     showToast(
-      `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} برای «${company.name}» ثبت شد.`
+      tr(
+        `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} برای «${company.name}» ثبت شد.`,
+        `Factor #${formatNumber(factor.serialNumber)} saved under "${company.name}".`
+      )
     );
 
     return {
@@ -763,7 +789,11 @@ export default function App() {
           : [...prev.payments, payment],
       }));
       await afterMutation();
-      showToast(existing ? 'پرداخت به‌روزرسانی شد.' : 'پرداخت ثبت شد.');
+      showToast(
+        existing
+          ? tr('پرداخت به‌روزرسانی شد.', 'Payment updated.')
+          : tr('پرداخت ثبت شد.', 'Payment recorded.')
+      );
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
@@ -795,7 +825,7 @@ export default function App() {
           setView({ kind: 'directory', department: view.department });
         }
         await afterMutation();
-        showToast(`«${confirmState.company.name}» حذف شد.`);
+        showToast(tr(`«${confirmState.company.name}» حذف شد.`, `Deleted "${confirmState.company.name}".`));
       } else if (confirmState.kind === 'delete_factor') {
         const factorId = confirmState.factor.id;
         const paymentIds = snapshot.payments
@@ -810,7 +840,7 @@ export default function App() {
           payments: prev.payments.filter((p) => !paymentIdSet.has(p.id)),
         }));
         await afterMutation();
-        showToast('فاکتور حذف شد.');
+        showToast(tr('فاکتور حذف شد.', 'Factor deleted.'));
       } else if (confirmState.kind === 'delete_payment') {
         const paymentId = confirmState.payment.id;
         await storage.deletePayment(paymentId);
@@ -819,12 +849,12 @@ export default function App() {
           payments: prev.payments.filter((p) => p.id !== paymentId),
         }));
         await afterMutation();
-        showToast('پرداخت حذف شد.');
+        showToast(tr('پرداخت حذف شد.', 'Payment deleted.'));
       }
       setConfirmState(null);
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
-      else showToast(err instanceof Error ? err.message : 'حذف ناموفق بود.', 'err');
+      else showToast(err instanceof Error ? err.message : tr('حذف ناموفق بود.', 'Delete failed.'), 'err');
     } finally {
       setConfirmBusy(false);
     }
@@ -859,7 +889,7 @@ export default function App() {
         };
       });
       await afterMutation();
-      showToast('داده‌های نمونه داروخانه بارگذاری شد.');
+      showToast(tr('داده‌های نمونه داروخانه بارگذاری شد.', 'Sample drugstore data loaded.'));
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
@@ -882,7 +912,7 @@ export default function App() {
         payments: prev.payments.filter((p) => !pSet.has(p.id)),
       }));
       await afterMutation();
-      showToast('داده‌های نمونه پاک شد.');
+      showToast(tr('داده‌های نمونه پاک شد.', 'Sample data cleared.'));
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
@@ -927,7 +957,7 @@ export default function App() {
       }
       await afterMutation();
       setBackupVersion((v) => v + 1);
-      showToast('پشتیبان با موفقیت وارد شد.');
+      showToast(tr('پشتیبان با موفقیت وارد شد.', 'Backup imported successfully.'));
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
@@ -940,7 +970,9 @@ export default function App() {
       return (
         <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-slate-600">
           <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
-          <p className="text-sm font-medium">در حال بررسی حساب کاربری...</p>
+          <p className="text-sm font-medium">
+            {tr('در حال بررسی حساب کاربری...', 'Checking account session...')}
+          </p>
         </main>
       );
     }
@@ -977,7 +1009,7 @@ export default function App() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-xl focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-md"
       >
-        رفتن به محتوای اصلی
+        {tr('رفتن به محتوای اصلی', 'Skip to main content')}
       </a>
       <Header
         activeDepartment={activeDepartment}
@@ -1003,18 +1035,22 @@ export default function App() {
         {loading ? (
           <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-slate-600">
             <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
-            <p className="text-sm font-medium">در حال بارگذاری FactorFlow...</p>
+            <p className="text-sm font-medium">
+              {tr('در حال بارگذاری FactorFlow...', 'Loading FactorFlow...')}
+            </p>
           </div>
         ) : loadError ? (
           <div className="mx-auto mt-10 max-w-md rounded-xl border border-red-200 bg-white p-6 text-center">
-            <h1 className="text-base font-bold text-red-700">بارگذاری داده‌ها ناموفق بود</h1>
+            <h1 className="text-base font-bold text-red-700">
+              {tr('بارگذاری داده‌ها ناموفق بود', 'Failed to load data')}
+            </h1>
             <p className="mt-2 text-sm text-slate-600">{loadError}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
               className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
             >
-              بارگذاری مجدد صفحه
+              {tr('بارگذاری مجدد صفحه', 'Reload Page')}
             </button>
           </div>
         ) : view.kind === 'departments' ? (
@@ -1167,21 +1203,33 @@ export default function App() {
         open={confirmState !== null}
         title={
           confirmState?.kind === 'delete_company'
-            ? `«${confirmState.company.name}» حذف شود؟`
+            ? tr(`«${confirmState.company.name}» حذف شود؟`, `Delete "${confirmState.company.name}"?`)
             : confirmState?.kind === 'delete_factor'
-              ? `فاکتور شماره ${formatNumber(confirmState.factor.serialNumber)} حذف شود؟`
-              : 'پرداخت حذف شود؟'
+              ? tr(
+                  `فاکتور شماره ${formatNumber(confirmState.factor.serialNumber)} حذف شود؟`,
+                  `Delete Factor #${formatNumber(confirmState.factor.serialNumber)}?`
+                )
+              : tr('پرداخت حذف شود؟', 'Delete payment?')
         }
         message={
           confirmState?.kind === 'delete_company'
-            ? `این عملیات «${confirmState.company.name}» را به‌همراه همه ${formatNumber(confirmState.company.factorCount)} فاکتور مرتبط، پرداخت‌ها و عکس‌های رسید به‌طور دائمی حذف می‌کند.`
+            ? tr(
+                `این عملیات «${confirmState.company.name}» را به‌همراه همه ${formatNumber(confirmState.company.factorCount)} فاکتور مرتبط، پرداخت‌ها و عکس‌های رسید به‌طور دائمی حذف می‌کند.`,
+                `This permanently deletes "${confirmState.company.name}" along with all ${formatNumber(confirmState.company.factorCount)} linked factors, payments, and receipt photos.`
+              )
             : confirmState?.kind === 'delete_factor'
-              ? `این فاکتور، ${formatNumber(confirmState.factor.payments.length)} پرداخت ثبت‌شده آن و هر عکس رسید پیوست‌شده به‌طور دائمی حذف می‌شود.`
+              ? tr(
+                  `این فاکتور، ${formatNumber(confirmState.factor.payments.length)} پرداخت ثبت‌شده آن و هر عکس رسید پیوست‌شده به‌طور دائمی حذف می‌شود.`,
+                  `This permanently deletes the factor, its ${formatNumber(confirmState.factor.payments.length)} recorded payments, and any attached receipt photo.`
+                )
               : confirmState?.kind === 'delete_payment'
-                ? 'این پرداخت حذف می‌شود و باقیمانده فاکتور بلافاصله دوباره محاسبه می‌شود.'
+                ? tr(
+                    'این پرداخت حذف می‌شود و باقیمانده فاکتور بلافاصله دوباره محاسبه می‌شود.',
+                    'This payment will be deleted and the factor balance will recalculate immediately.'
+                  )
                 : ''
         }
-        confirmLabel="حذف"
+        confirmLabel={tr('حذف', 'Delete')}
         busy={confirmBusy}
         onCancel={() => setConfirmState(null)}
         onConfirm={() => void handleConfirmDelete()}
