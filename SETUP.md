@@ -1,6 +1,8 @@
 # FactorFlow — Setup & Deployment Guide
 
-**FactorFlow** works **immediately with zero setup** in Local Mode (data is saved safely inside the browser's `IndexedDB`). Use this guide whenever you want to:
+**FactorFlow** is a bilingual (**Persian RTL & English LTR**) invoice and settlement manager built for **drugstores and pharmacies** across two departments (**Medicine & Pharmaceuticals** and **Cosmetics, Beauty & Personal Care**). Use the top-bar language button (`English` ↔ `فارسی`) at any time.
+
+It works **immediately with zero setup** in Local Mode (data is saved safely inside the browser's `IndexedDB`). Use this guide whenever you want to:
 1. Run FactorFlow locally with 1 click (`Start-FactorFlow.bat` / `.command`)
 2. Enable **Multi-User Accounts & Phone ↔ Laptop Sync** (Free **Vercel + Neon PostgreSQL** — no Google/Firebase needed!)
 3. Enable **Smart Photo & Text Scanning** with a free Gemini API key
