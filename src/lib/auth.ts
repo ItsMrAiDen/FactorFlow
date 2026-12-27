@@ -1,6 +1,7 @@
 const PIN_HASH_KEY = 'factorflow_pin_hash_v1';
 const PIN_SALT_KEY = 'factorflow_pin_salt_v1';
 const SESSION_UNLOCK_KEY = 'factorflow_session_unlocked_v1';
+const LOCAL_ONLY_OVERRIDE_KEY = 'factorflow_local_only_v1';
 
 export function getEnvPin(): string | null {
   const raw = (import.meta.env.VITE_APP_PIN ?? '').trim();
@@ -45,6 +46,26 @@ export function setSessionUnlocked(unlocked: boolean): void {
   }
 }
 
+export function getLocalOnlyOverride(): boolean {
+  try {
+    return localStorage.getItem(LOCAL_ONLY_OVERRIDE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setLocalOnlyOverride(enabled: boolean): void {
+  try {
+    if (enabled) {
+      localStorage.setItem(LOCAL_ONLY_OVERRIDE_KEY, '1');
+    } else {
+      localStorage.removeItem(LOCAL_ONLY_OVERRIDE_KEY);
+    }
+  } catch {
+    // Ignore localStorage restrictions
+  }
+}
+
 function getOrCreateSalt(): string {
   try {
     let salt = localStorage.getItem(PIN_SALT_KEY);
@@ -86,6 +107,14 @@ export async function savePin(pin: string): Promise<void> {
   const salt = getOrCreateSalt();
   const digest = await hashString(`${salt}:${pin}`);
   localStorage.setItem(PIN_HASH_KEY, digest);
+}
+
+export function clearStoredPin(): void {
+  try {
+    localStorage.removeItem(PIN_HASH_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export async function verifyPin(pin: string): Promise<boolean> {

@@ -1,0 +1,328 @@
+import { useState, type FormEvent } from 'react';
+import {
+  Cloud,
+  Eye,
+  EyeOff,
+  HardDrive,
+  Loader2,
+  LogIn,
+  Mail,
+  Receipt,
+  UserPlus,
+} from 'lucide-react';
+import {
+  describeAuthError,
+  registerWithEmail,
+  sendPasswordReset,
+  signInWithEmail,
+} from '../lib/firebaseAuth';
+
+interface AuthScreenProps {
+  onUseLocalMode: () => void;
+}
+
+type AuthMode = 'login' | 'register' | 'reset';
+
+export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next);
+    setError('');
+    setInfo('');
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setError('');
+    setInfo('');
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('لطفاً ایمیل خود را وارد کنید.');
+      return;
+    }
+
+    if (mode === 'reset') {
+      setBusy(true);
+      try {
+        await sendPasswordReset(cleanEmail);
+        setInfo('ایمیل بازیابی رمز عبور ارسال شد. صندوق ورودی (و پوشه Spam) خود را بررسی کنید.');
+      } catch (err) {
+        setError(describeAuthError(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+      return;
+    }
+
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('رمز عبور و تکرار آن یکسان نیستند.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      if (mode === 'login') {
+        await signInWithEmail(cleanEmail, password);
+      } else {
+        await registerWithEmail(cleanEmail, password, displayName);
+      }
+    } catch (err) {
+      setError(describeAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-100/70 px-4 py-8">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+        {/* Brand */}
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-xs">
+            <Receipt className="h-6 w-6" />
+          </div>
+          <div className="mt-3 text-xs font-bold tracking-wider text-teal-700">FactorFlow</div>
+          <h1 className="mt-1 text-xl font-extrabold text-slate-900">
+            {mode === 'login'
+              ? 'ورود به حساب کاربری'
+              : mode === 'register'
+                ? 'ساخت حساب جدید'
+                : 'بازیابی رمز عبور'}
+          </h1>
+          <p className="mt-1.5 text-xs leading-6 text-slate-600">
+            {mode === 'reset'
+              ? 'ایمیل خود را وارد کنید تا لینک تغییر رمز عبور برای شما ارسال شود.'
+              : 'با حساب شخصی خود، فاکتورها و پرداخت‌ها به‌صورت خصوصی بین گوشی و لپ‌تاپ همگام می‌شوند و به‌صورت آفلاین نیز در دسترس‌اند.'}
+          </p>
+        </div>
+
+        {/* Mode Tabs */}
+        {mode !== 'reset' && (
+          <div
+            role="tablist"
+            aria-label="حالت ورود یا ثبت‌نام"
+            className="mt-5 flex rounded-xl border border-slate-200 bg-slate-100 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              onClick={() => switchMode('login')}
+              disabled={busy}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold sm:text-sm ${
+                mode === 'login'
+                  ? 'border-slate-200 bg-white text-slate-900 shadow-xs'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LogIn className="h-4 w-4" />
+              <span>ورود</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
+              onClick={() => switchMode('register')}
+              disabled={busy}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold sm:text-sm ${
+                mode === 'register'
+                  ? 'border-slate-200 bg-white text-slate-900 shadow-xs'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>ساخت حساب</span>
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-3.5">
+          {mode === 'register' && (
+            <div>
+              <label htmlFor="auth-name" className="mb-1 block text-xs font-semibold text-slate-700">
+                نام فروشگاه یا نام شما (اختیاری)
+              </label>
+              <input
+                id="auth-name"
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="مثلاً: داروخانه مرکزی"
+                disabled={busy}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+              />
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-slate-700">
+              ایمیل <span className="text-red-600">*</span>
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              dir="ltr"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              disabled={busy}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          {mode !== 'reset' && (
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="auth-password" className="text-xs font-semibold text-slate-700">
+                  رمز عبور <span className="text-red-600">*</span>
+                </label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => switchMode('reset')}
+                    className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 hover:underline"
+                  >
+                    فراموشی رمز عبور؟
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  dir="ltr"
+                  required
+                  minLength={6}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="حداقل ۶ کاراکتر"
+                  disabled={busy}
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pe-10 ps-3 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'پنهان کردن رمز' : 'نمایش رمز'}
+                  className="absolute top-1/2 end-2.5 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode === 'register' && (
+            <div>
+              <label
+                htmlFor="auth-confirm-password"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                تکرار رمز عبور <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="auth-confirm-password"
+                type={showPassword ? 'text' : 'password'}
+                dir="ltr"
+                required
+                minLength={6}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="تکرار رمز عبور"
+                disabled={busy}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+              />
+            </div>
+          )}
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 font-medium text-red-700"
+            >
+              {error}
+            </p>
+          )}
+
+          {info && (
+            <p
+              role="status"
+              className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 font-medium text-emerald-800"
+            >
+              {info}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+          >
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : mode === 'reset' ? (
+              <Mail className="h-4 w-4" />
+            ) : (
+              <Cloud className="h-4 w-4" />
+            )}
+            <span>
+              {busy
+                ? 'لطفاً صبر کنید...'
+                : mode === 'login'
+                  ? 'ورود به FactorFlow'
+                  : mode === 'register'
+                    ? 'ساخت حساب و شروع'
+                    : 'ارسال لینک بازیابی'}
+            </span>
+          </button>
+
+          {mode === 'reset' && (
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              disabled={busy}
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              بازگشت به صفحه ورود
+            </button>
+          )}
+        </form>
+
+        {/* Local-Only Fallback Option */}
+        <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+          <button
+            type="button"
+            onClick={onUseLocalMode}
+            disabled={busy}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            <HardDrive className="h-3.5 w-3.5 text-slate-500" />
+            <span>استفاده محلی فقط روی همین دستگاه (بدون ساخت حساب)</span>
+          </button>
+          <p className="mt-1.5 text-[11px] leading-5 text-slate-500">
+            اطلاعات هر حساب کاملاً اختصاصی است و هیچ کاربری به داده‌های حساب دیگر دسترسی ندارد.
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}

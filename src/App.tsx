@@ -18,11 +18,28 @@ import type {
   ReceiptImage,
   StoreSnapshot,
 } from './types';
-import { isSessionUnlocked, setSessionUnlocked } from './lib/auth';
+import {
+  getLocalOnlyOverride,
+  hasStoredPin,
+  isSessionUnlocked,
+  setLocalOnlyOverride,
+  setSessionUnlocked,
+} from './lib/auth';
+import {
+  signOutAccount,
+  subscribeAuthUser,
+  type CloudUser,
+} from './lib/firebaseAuth';
 import { formatNumber, generateId, roundCurrency } from './lib/format';
 import { cleanCompanyName, findMatchingCompany, inferCompanyRole } from './lib/aiImport';
 import { computeCompanies, computeDepartmentSummary, computeFactors } from './lib/compute';
-import { exportJsonBackup, getStorageMode, parseImportBundle, storage } from './lib/storage';
+import {
+  canUseCloudSync,
+  exportJsonBackup,
+  parseImportBundle,
+  setStorageMode,
+  storage,
+} from './lib/storage';
 import { createBackup, getBackupBundle, listBackups } from './lib/backups';
 import { buildSampleData } from './lib/sampleData';
 import {
@@ -31,6 +48,7 @@ import {
   normalizeFactorSerials,
   withFactorSerials,
 } from './lib/serials';
+import { AuthScreen } from './components/AuthScreen';
 import { PinLockScreen } from './components/PinLockScreen';
 import { Header } from './components/Header';
 import { DepartmentSelector } from './components/DepartmentSelector';
@@ -88,7 +106,26 @@ export default function App() {
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
-  const storageMode = useMemo(() => getStorageMode(), []);
+  const cloudAvailable = useMemo(() => canUseCloudSync(), []);
+  const [localOnlyOverride, setLocalOnlyOverrideState] = useState<boolean>(() =>
+    getLocalOnlyOverride()
+  );
+  const [authReady, setAuthReady] = useState<boolean>(
+    () => !cloudAvailable || getLocalOnlyOverride()
+  );
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
+  const [pinConfigVersion, setPinConfigVersion] = useState(0);
+
+  const storageMode = cloudAvailable && !localOnlyOverride ? 'firebase' : 'local';
+  setStorageMode(storageMode);
+
+  const deviceHasPin = useMemo(() => {
+    void pinConfigVersion;
+    return hasStoredPin();
+  }, [pinConfigVersion]);
+
+  const pinRequired = storageMode === 'local' ? true : deviceHasPin;
+  const backupOwnerId = storageMode === 'firebase' && cloudUser ? cloudUser.uid : 'local';
 
   const showToast = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
     setToast({ kind, text });
@@ -100,9 +137,48 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Load initial data once unlocked
+  // Listen to Firebase Auth state whenever Cloud mode is active
   useEffect(() => {
-    if (!unlocked) return;
+    if (storageMode !== 'firebase') {
+      setCloudUser(null);
+      setAuthReady(true);
+      return;
+    }
+
+    let active = true;
+    let unsub: (() => void) | null = null;
+    setAuthReady(false);
+
+    void subscribeAuthUser(
+      (user) => {
+        if (!active) return;
+        setCloudUser(user);
+        setAuthReady(true);
+      },
+      (err) => {
+        if (!active) return;
+        setLoadError(err.message || 'خطا در بررسی حساب کاربری.');
+        setAuthReady(true);
+      }
+    ).then((fn) => {
+      if (!active) fn();
+      else unsub = fn;
+    });
+
+    return () => {
+      active = false;
+      if (unsub) unsub();
+    };
+  }, [storageMode]);
+
+  const readyForData =
+    storageMode === 'local'
+      ? unlocked
+      : authReady && cloudUser !== null && (!pinRequired || unlocked);
+
+  // Load initial data once authenticated & unlocked
+  useEffect(() => {
+    if (!readyForData) return;
     let active = true;
     let unsubscribe: (() => void) | null = null;
 
@@ -111,7 +187,9 @@ export default function App() {
 
     const init = async () => {
       try {
+        const uid = storageMode === 'firebase' ? cloudUser?.uid ?? null : null;
         const unsub = await storage.subscribeIfCloud(
+          uid,
           (snap) => {
             if (!active) return;
             setSnapshot(withFactorSerials(snap));
@@ -149,11 +227,11 @@ export default function App() {
       active = false;
       if (unsubscribe) unsubscribe();
     };
-  }, [unlocked]);
+  }, [readyForData, storageMode, cloudUser?.uid]);
 
   // Automatic local self-backup: after data loads or changes, save a versioned
-  // snapshot (with receipts) into IndexedDB so nothing is lost on mistakes.
-  const autoBackupReady = unlocked && !loading && !loadError;
+  // snapshot (with receipts) into IndexedDB scoped to the active owner.
+  const autoBackupReady = readyForData && !loading && !loadError;
   useEffect(() => {
     if (!autoBackupReady) return;
     const isEmpty =
@@ -164,8 +242,9 @@ export default function App() {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const latestBefore = (await listBackups())[0];
+          const latestBefore = (await listBackups(backupOwnerId))[0];
           const result = await createBackup(snapshot, 'auto', {
+            ownerId: backupOwnerId,
             getReceipts: () => storage.getAllReceipts(),
           });
           if (cancelled) return;
@@ -182,10 +261,11 @@ export default function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [autoBackupReady, snapshot]);
+  }, [autoBackupReady, snapshot, backupOwnerId]);
 
   const handleCreateBackup = async (): Promise<BackupSummary> => {
     const result = await createBackup(snapshot, 'manual', {
+      ownerId: backupOwnerId,
       force: true,
       getReceipts: () => storage.getAllReceipts(),
     });
@@ -205,6 +285,7 @@ export default function App() {
     // Safety net: snapshot the current state first so a restore can itself be undone.
     try {
       await createBackup(snapshot, 'pre-restore', {
+        ownerId: backupOwnerId,
         force: true,
         getReceipts: () => storage.getAllReceipts(),
       });
@@ -240,6 +321,42 @@ export default function App() {
     setQuickImport((prev) => ({ ...prev, open: false }));
     setPreviewFactor(null);
     setConfirmState(null);
+  }, []);
+
+  const handleUseLocalMode = useCallback(() => {
+    setLocalOnlyOverride(true);
+    setLocalOnlyOverrideState(true);
+    setStorageMode('local');
+    setSnapshot(EMPTY_SNAPSHOT);
+    setView({ kind: 'departments' });
+    setLoadError('');
+    setUnlocked(isSessionUnlocked());
+  }, []);
+
+  const handleSwitchToCloudAuth = useCallback(() => {
+    setSettingsOpen(false);
+    setLocalOnlyOverride(false);
+    setLocalOnlyOverrideState(false);
+    setStorageMode('firebase');
+    setSnapshot(EMPTY_SNAPSHOT);
+    setView({ kind: 'departments' });
+    setLoadError('');
+    setSessionUnlocked(false);
+    setUnlocked(false);
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    setSettingsOpen(false);
+    setCompanyModal({ open: false, department: 'medicine', editing: null });
+    setFactorModal({ open: false, editing: null, autoScan: false, autoText: false });
+    setQuickImport((prev) => ({ ...prev, open: false }));
+    setPreviewFactor(null);
+    setConfirmState(null);
+    await signOutAccount();
+    setSnapshot(EMPTY_SNAPSHOT);
+    setView({ kind: 'departments' });
+    setSessionUnlocked(false);
+    setUnlocked(false);
   }, []);
 
   // Derived computations
@@ -669,6 +786,7 @@ export default function App() {
     // Keep a safety copy of the current data before an import touches it.
     try {
       await createBackup(snapshot, 'pre-import', {
+        ownerId: backupOwnerId,
         force: true,
         getReceipts: () => storage.getAllReceipts(),
       });
@@ -707,9 +825,30 @@ export default function App() {
     showToast('پشتیبان با موفقیت وارد شد.');
   };
 
-  // PIN Privacy Gate
-  if (!unlocked) {
-    return <PinLockScreen onUnlock={handleUnlock} />;
+  // Cloud Auth Gate
+  if (storageMode === 'firebase') {
+    if (!authReady) {
+      return (
+        <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-slate-600">
+          <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
+          <p className="text-sm font-medium">در حال بررسی حساب کاربری...</p>
+        </main>
+      );
+    }
+    if (!cloudUser) {
+      return <AuthScreen onUseLocalMode={handleUseLocalMode} />;
+    }
+  }
+
+  // Optional (Cloud) or Required (Local) PIN Privacy Gate
+  if (pinRequired && !unlocked) {
+    return (
+      <PinLockScreen
+        onUnlock={handleUnlock}
+        accountLabel={storageMode === 'firebase' ? cloudUser?.email : undefined}
+        onSignOut={storageMode === 'firebase' ? () => void handleSignOut() : undefined}
+      />
+    );
   }
 
   return (
@@ -724,6 +863,8 @@ export default function App() {
         activeDepartment={activeDepartment}
         statsActive={view.kind === 'stats'}
         storageMode={storageMode}
+        accountLabel={cloudUser ? cloudUser.displayName || cloudUser.email : null}
+        showLockButton={pinRequired}
         onGoHome={() => setView({ kind: 'departments' })}
         onOpenStats={() => setView({ kind: 'stats', scope: 'all' })}
         onSwitchDepartment={(dept) => setView({ kind: 'directory', department: dept })}
@@ -872,10 +1013,15 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         storageMode={storageMode}
+        cloudAvailable={cloudAvailable}
+        cloudUser={cloudUser}
         snapshot={snapshot}
         hasSampleData={hasSampleData}
         backupVersion={backupVersion}
         onClose={() => setSettingsOpen(false)}
+        onSignOut={handleSignOut}
+        onSwitchToCloudAuth={handleSwitchToCloudAuth}
+        onPinUpdated={() => setPinConfigVersion((v) => v + 1)}
         onLoadSampleData={handleLoadSampleData}
         onClearSampleData={handleClearSampleData}
         onImportBundle={handleImportBundle}

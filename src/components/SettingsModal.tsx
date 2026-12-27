@@ -6,6 +6,8 @@ import {
   FileSpreadsheet,
   HardDrive,
   KeyRound,
+  Lock,
+  LogOut,
   RotateCcw,
   Settings,
   ShieldCheck,
@@ -22,7 +24,15 @@ import {
   type StorageMode,
   type StoreSnapshot,
 } from '../types';
-import { isUsingEnvPin, isValidPin, savePin, verifyPin } from '../lib/auth';
+import {
+  clearStoredPin,
+  hasStoredPin,
+  isUsingEnvPin,
+  isValidPin,
+  savePin,
+  verifyPin,
+} from '../lib/auth';
+import { changeAccountPassword, describeAuthError, type CloudUser } from '../lib/firebaseAuth';
 import { getRawLocalGeminiKey, isGeminiKeyFromEnv, saveGeminiKey } from '../lib/scanner';
 import { exportCsv, exportJsonBackup, parseImportBundle } from '../lib/storage';
 import { MAX_AUTO_BACKUPS, MAX_PROTECTED_BACKUPS, downloadBackup, listBackups } from '../lib/backups';
@@ -41,10 +51,15 @@ type SettingsTab = 'security' | 'ai' | 'backups' | 'sample';
 interface SettingsModalProps {
   open: boolean;
   storageMode: StorageMode;
+  cloudAvailable: boolean;
+  cloudUser: CloudUser | null;
   snapshot: StoreSnapshot;
   hasSampleData: boolean;
   backupVersion: number;
   onClose: () => void;
+  onSignOut: () => Promise<void>;
+  onSwitchToCloudAuth: () => void;
+  onPinUpdated: () => void;
   onLoadSampleData: () => Promise<void>;
   onClearSampleData: () => Promise<void>;
   onImportBundle: (rawJson: string, replaceExisting: boolean) => Promise<void>;
@@ -55,10 +70,15 @@ interface SettingsModalProps {
 export function SettingsModal({
   open,
   storageMode,
+  cloudAvailable,
+  cloudUser,
   snapshot,
   hasSampleData,
   backupVersion,
   onClose,
+  onSignOut,
+  onSwitchToCloudAuth,
+  onPinUpdated,
   onLoadSampleData,
   onClearSampleData,
   onImportBundle,
@@ -76,7 +96,17 @@ export function SettingsModal({
   const [backupBusyId, setBackupBusyId] = useState<string | null>(null);
   const [restoreCandidateId, setRestoreCandidateId] = useState<string | null>(null);
 
-  // PIN change state
+  // Account password change state
+  const [curAccountPwd, setCurAccountPwd] = useState('');
+  const [newAccountPwd, setNewAccountPwd] = useState('');
+  const [confAccountPwd, setConfAccountPwd] = useState('');
+  const [accountPwdMsg, setAccountPwdMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+  const [accountBusy, setAccountBusy] = useState(false);
+
+  // Device PIN change state
+  const [pinExists, setPinExists] = useState(() => hasStoredPin());
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
@@ -94,9 +124,15 @@ export function SettingsModal({
 
   const envPin = isUsingEnvPin();
   const envGemini = isGeminiKeyFromEnv();
+  const ownerId = cloudUser && storageMode === 'firebase' ? cloudUser.uid : 'local';
 
   useEffect(() => {
     if (!open) return;
+    setCurAccountPwd('');
+    setNewAccountPwd('');
+    setConfAccountPwd('');
+    setAccountPwdMsg(null);
+    setPinExists(hasStoredPin());
     setCurrentPin('');
     setNewPin('');
     setConfirmPin('');
@@ -112,7 +148,7 @@ export function SettingsModal({
     if (!open) return;
     let active = true;
     setBackupsLoading(true);
-    listBackups()
+    listBackups(ownerId)
       .then((list) => {
         if (active) setBackups(list);
       })
@@ -125,11 +161,11 @@ export function SettingsModal({
     return () => {
       active = false;
     };
-  }, [open, backupVersion]);
+  }, [open, backupVersion, ownerId]);
 
   const refreshBackups = async () => {
     try {
-      setBackups(await listBackups());
+      setBackups(await listBackups(ownerId));
     } catch {
       // Keep the previous list if IndexedDB is temporarily unavailable.
     }
@@ -194,6 +230,35 @@ export function SettingsModal({
 
   const backupWorking = creatingBackup || backupBusyId !== null;
 
+  const handleAccountPasswordChange = async (e: FormEvent) => {
+    e.preventDefault();
+    setAccountPwdMsg(null);
+    if (!curAccountPwd) {
+      setAccountPwdMsg({ kind: 'err', text: 'رمز عبور فعلی را وارد کنید.' });
+      return;
+    }
+    if (newAccountPwd.length < 6) {
+      setAccountPwdMsg({ kind: 'err', text: 'رمز عبور جدید باید حداقل ۶ کاراکتر باشد.' });
+      return;
+    }
+    if (newAccountPwd !== confAccountPwd) {
+      setAccountPwdMsg({ kind: 'err', text: 'رمز جدید و تکرار آن یکسان نیستند.' });
+      return;
+    }
+    setAccountBusy(true);
+    try {
+      await changeAccountPassword(curAccountPwd, newAccountPwd);
+      setCurAccountPwd('');
+      setNewAccountPwd('');
+      setConfAccountPwd('');
+      setAccountPwdMsg({ kind: 'ok', text: 'رمز عبور حساب با موفقیت تغییر یافت.' });
+    } catch (err) {
+      setAccountPwdMsg({ kind: 'err', text: describeAuthError(err) });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
   const handlePinChange = async (e: FormEvent) => {
     e.preventDefault();
     setPinMsg(null);
@@ -202,23 +267,37 @@ export function SettingsModal({
       return;
     }
     if (!isValidPin(newPin)) {
-      setPinMsg({ kind: 'err', text: 'رمز جدید باید ۴ تا ۶ رقمی باشد.' });
+      setPinMsg({ kind: 'err', text: 'پین جدید باید ۴ تا ۶ رقمی باشد.' });
       return;
     }
     if (newPin !== confirmPin) {
-      setPinMsg({ kind: 'err', text: 'رمز جدید و تأیید آن یکسان نیستند.' });
+      setPinMsg({ kind: 'err', text: 'پین جدید و تأیید آن یکسان نیستند.' });
       return;
     }
-    const ok = await verifyPin(currentPin);
-    if (!ok) {
-      setPinMsg({ kind: 'err', text: 'رمز فعلی نادرست است.' });
-      return;
+    if (pinExists) {
+      const ok = await verifyPin(currentPin);
+      if (!ok) {
+        setPinMsg({ kind: 'err', text: 'پین فعلی نادرست است.' });
+        return;
+      }
     }
     await savePin(newPin);
+    setPinExists(true);
+    onPinUpdated();
     setCurrentPin('');
     setNewPin('');
     setConfirmPin('');
-    setPinMsg({ kind: 'ok', text: 'رمز با موفقیت به‌روزرسانی شد.' });
+    setPinMsg({ kind: 'ok', text: 'قفل پین روی این دستگاه ذخیره شد.' });
+  };
+
+  const handleRemovePin = () => {
+    clearStoredPin();
+    setPinExists(false);
+    setCurrentPin('');
+    setNewPin('');
+    setConfirmPin('');
+    onPinUpdated();
+    setPinMsg({ kind: 'ok', text: 'قفل پین از این دستگاه برداشته شد.' });
   };
 
   const handleSaveGeminiKey = (e: FormEvent) => {
@@ -298,7 +377,7 @@ export function SettingsModal({
   };
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: typeof KeyRound }> = [
-    { id: 'security', label: 'امنیت و ذخیره‌سازی', icon: KeyRound },
+    { id: 'security', label: 'حساب و امنیت', icon: KeyRound },
     { id: 'ai', label: 'هوش مصنوعی', icon: Sparkles },
     { id: 'backups', label: 'پشتیبان و خروجی', icon: Database },
     { id: 'sample', label: 'داده‌های نمونه', icon: ShieldCheck },
@@ -309,9 +388,9 @@ export function SettingsModal({
       open={open}
       titleId="settings-modal-title"
       title="تنظیمات و پشتیبان‌گیری"
-      subtitle="مدیریت امنیت رمز، کلید Gemini، پشتیبان‌ها و خروجی اکسل."
+      subtitle="مدیریت حساب کاربری، قفل پین، کلید Gemini، پشتیبان‌ها و خروجی اکسل."
       maxWidthClass="max-w-2xl"
-      busy={busy || backupWorking}
+      busy={busy || backupWorking || accountBusy}
       onClose={onClose}
       icon={
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
@@ -324,7 +403,7 @@ export function SettingsModal({
         <div
           role="tablist"
           aria-label="بخش‌های تنظیمات"
-          className="flex gap-1 overflow-x-auto pb-3"
+          className="grid grid-cols-2 gap-1.5 pb-3 sm:flex sm:flex-wrap sm:gap-2"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -336,7 +415,7 @@ export function SettingsModal({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -354,66 +433,206 @@ export function SettingsModal({
       <div className="max-h-[70vh] space-y-5 overflow-y-auto p-5">
         {activeTab === 'security' && (
           <>
-            {/* Storage Mode Banner */}
-            <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              {storageMode === 'firebase' ? (
-                <Cloud className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
-              ) : (
-                <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
-              )}
-              <div className="text-xs leading-6 text-slate-600">
-                <div className="font-bold text-slate-900">
-                  {storageMode === 'firebase'
-                    ? 'حالت همگام‌سازی ابری فعال است (Firebase Firestore)'
-                    : 'حالت محلی فعال است (IndexedDB)'}
+            {/* Account / Storage Mode Card */}
+            {storageMode === 'firebase' && cloudUser ? (
+              <section className="rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+                      <Cloud className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 text-xs leading-6">
+                      <div className="font-bold text-slate-900">
+                        {cloudUser.displayName || 'حساب همگام‌سازی ابری'}
+                      </div>
+                      <div className="truncate text-slate-600" dir="ltr">
+                        {cloudUser.email}
+                      </div>
+                      <p className="mt-0.5 text-teal-800">
+                        همگام‌سازی خصوصی بین گوشی و لپ‌تاپ فعال است (آفلاین و آنلاین).
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={accountBusy}
+                    onClick={() => void onSignOut()}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>خروج از حساب</span>
+                  </button>
                 </div>
-                <p className="mt-0.5">
-                  {storageMode === 'firebase'
-                    ? 'تغییرات به‌طور خودکار بین گوشی و لپ‌تاپ همگام می‌شوند و حافظه نهان آفلاین فعال است.'
-                    : 'داده‌ها بدون نیاز به سرور به‌صورت خصوصی در مرورگر این دستگاه ذخیره می‌شوند. برای همگام‌سازی خودکار بین دستگاه‌ها، کلیدهای Firebase را در فایل .env تنظیم کنید (راهنما در SETUP.md).'}
-                </p>
-              </div>
-            </div>
 
-            {/* Change PIN Section */}
-            <section className="rounded-xl border border-slate-200 p-4">
-              <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-slate-700" />
-                <h3 className="text-sm font-bold text-slate-900">تغییر رمز کارکنان</h3>
-              </div>
-              {envPin ? (
-                <p className="mt-2 text-xs leading-6 text-slate-600">
-                  رمز شما از طریق{' '}
-                  <code className="rounded bg-slate-100 px-1.5 py-0.5">VITE_APP_PIN</code> در فایل{' '}
-                  <code className="rounded bg-slate-100 px-1.5 py-0.5">.env</code> تنظیم شده است.
-                </p>
-              ) : (
-                <form onSubmit={(e) => void handlePinChange(e)} className="mt-3 space-y-3">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {/* Change Account Password */}
+                <form
+                  onSubmit={(e) => void handleAccountPasswordChange(e)}
+                  className="mt-4 space-y-3 border-t border-teal-200/80 pt-3.5"
+                >
+                  <div className="text-xs font-bold text-slate-800">تغییر رمز عبور حساب</div>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <div>
                       <label
-                        htmlFor="set-cur-pin"
+                        htmlFor="set-acc-cur"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
                         رمز فعلی
                       </label>
                       <input
-                        id="set-cur-pin"
+                        id="set-acc-cur"
                         type="password"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={currentPin}
-                        onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
-                        placeholder="••••"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                        dir="ltr"
+                        value={curAccountPwd}
+                        onChange={(e) => setCurAccountPwd(e.target.value)}
+                        placeholder="••••••"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none"
                       />
                     </div>
+                    <div>
+                      <label
+                        htmlFor="set-acc-new"
+                        className="mb-1 block text-xs font-medium text-slate-600"
+                      >
+                        رمز جدید (حداقل ۶ کاراکتر)
+                      </label>
+                      <input
+                        id="set-acc-new"
+                        type="password"
+                        dir="ltr"
+                        value={newAccountPwd}
+                        onChange={(e) => setNewAccountPwd(e.target.value)}
+                        placeholder="••••••"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="set-acc-conf"
+                        className="mb-1 block text-xs font-medium text-slate-600"
+                      >
+                        تکرار رمز جدید
+                      </label>
+                      <input
+                        id="set-acc-conf"
+                        type="password"
+                        dir="ltr"
+                        value={confAccountPwd}
+                        onChange={(e) => setConfAccountPwd(e.target.value)}
+                        placeholder="••••••"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div role="status" aria-live="polite" className="text-xs font-medium">
+                      {accountPwdMsg && (
+                        <span
+                          className={
+                            accountPwdMsg.kind === 'ok' ? 'text-emerald-700' : 'text-red-700'
+                          }
+                        >
+                          {accountPwdMsg.text}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={accountBusy}
+                      className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                    >
+                      {accountBusy ? 'در حال ذخیره...' : 'تغییر رمز عبور'}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            ) : (
+              <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
+                  <div className="text-xs leading-6 text-slate-600">
+                    <div className="font-bold text-slate-900">حالت محلی فعال است (IndexedDB)</div>
+                    <p className="mt-0.5">
+                      داده‌ها بدون نیاز به اینترنت فقط در مرورگر همین دستگاه ذخیره می‌شوند.
+                    </p>
+                  </div>
+                </div>
+                {cloudAvailable && (
+                  <button
+                    type="button"
+                    onClick={onSwitchToCloudAuth}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    <Cloud className="h-3.5 w-3.5" />
+                    <span>ورود یا ساخت حساب ابری</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Quick Device PIN Section */}
+            <section className="rounded-xl border border-slate-200 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-slate-700" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {cloudUser ? 'قفل پین سریع این دستگاه (اختیاری)' : 'تغییر رمز پین'}
+                  </h3>
+                </div>
+                {cloudUser && pinExists && !envPin && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePin}
+                    className="text-xs font-semibold text-red-700 hover:underline"
+                  >
+                    حذف قفل پین
+                  </button>
+                )}
+              </div>
+              {cloudUser && !pinExists && !envPin && (
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  می‌توانید برای قفل کردن سریع صفحه روی این دستگاه یک پین ۴ تا ۶ رقمی بگذارید تا
+                  همکاران بدون خروج از حساب نتوانند فاکتورها را ببینند.
+                </p>
+              )}
+              {envPin ? (
+                <p className="mt-2 text-xs leading-6 text-slate-600">
+                  رمز پین از طریق{' '}
+                  <code className="rounded bg-slate-100 px-1.5 py-0.5">VITE_APP_PIN</code> در تنظیمات
+                  محیط اجرا قفل شده است.
+                </p>
+              ) : (
+                <form onSubmit={(e) => void handlePinChange(e)} className="mt-3 space-y-3">
+                  <div
+                    className={`grid grid-cols-1 gap-3 ${
+                      pinExists ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                    }`}
+                  >
+                    {pinExists && (
+                      <div>
+                        <label
+                          htmlFor="set-cur-pin"
+                          className="mb-1 block text-xs font-medium text-slate-600"
+                        >
+                          پین فعلی
+                        </label>
+                        <input
+                          id="set-cur-pin"
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={currentPin}
+                          onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
+                          placeholder="••••"
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                        />
+                      </div>
+                    )}
                     <div>
                       <label
                         htmlFor="set-new-pin"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
-                        رمز جدید (۴ تا ۶ رقم)
+                        {pinExists ? 'پین جدید (۴ تا ۶ رقم)' : 'پین ۴ تا ۶ رقمی'}
                       </label>
                       <input
                         id="set-new-pin"
@@ -431,7 +650,7 @@ export function SettingsModal({
                         htmlFor="set-conf-pin"
                         className="mb-1 block text-xs font-medium text-slate-600"
                       >
-                        تأیید رمز جدید
+                        تأیید پین
                       </label>
                       <input
                         id="set-conf-pin"
@@ -457,7 +676,7 @@ export function SettingsModal({
                       type="submit"
                       className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                     >
-                      به‌روزرسانی رمز
+                      {pinExists ? 'به‌روزرسانی پین' : 'فعال‌سازی قفل پین'}
                     </button>
                   </div>
                 </form>

@@ -8,15 +8,11 @@ import type {
 import { idbStore } from './idbStore';
 import { downloadTextFile, todayISO } from './format';
 
-/** How many automatic (debounced) backups to keep. */
+/** How many automatic (debounced) backups to keep per owner. */
 export const MAX_AUTO_BACKUPS = 10;
-/** How many manual / pre-restore / pre-import backups to keep. */
+/** How many manual / pre-restore / pre-import backups to keep per owner. */
 export const MAX_PROTECTED_BACKUPS = 12;
 
-/**
- * Deterministic fingerprint of the store contents. Two snapshots with the same
- * signature are treated as identical, so auto-backup does not write duplicates.
- */
 export function snapshotSignature(snapshot: StoreSnapshot, receipts: ReceiptImage[]): string {
   const companies = [...snapshot.companies]
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -46,6 +42,8 @@ export function snapshotSignature(snapshot: StoreSnapshot, receipts: ReceiptImag
 }
 
 export interface CreateBackupOptions {
+  /** Owner scope ('local' or Firebase uid) to isolate local snapshots across accounts. */
+  ownerId?: string;
   /** Include receipt images inside the backup bundle (default true). */
   includeReceipts?: boolean;
   /** Always create a new backup even when the contents match the latest one. */
@@ -54,23 +52,21 @@ export interface CreateBackupOptions {
   getReceipts?: () => Promise<ReceiptImage[]>;
 }
 
+function normalizeOwner(ownerId?: string): string {
+  return ownerId || 'local';
+}
+
 function sortNewestFirst(list: BackupSummary[]): BackupSummary[] {
   return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/**
- * Creates a full local backup (companies, factors, payments, receipts) inside
- * IndexedDB. Returns the existing latest backup when nothing has changed and
- * `force` is not set. Older backups are pruned automatically.
- */
 export async function createBackup(
   snapshot: StoreSnapshot,
   reason: BackupReason,
   options: CreateBackupOptions = {}
 ): Promise<BackupSummary> {
+  const ownerId = normalizeOwner(options.ownerId);
   const includeReceipts = options.includeReceipts ?? true;
-  // `null` means receipts could not be read (e.g. cloud mode while offline):
-  // the backup still stores companies/factors/payments, just without images.
   let receipts: ReceiptImage[] | null = [];
   if (includeReceipts) {
     try {
@@ -82,7 +78,7 @@ export async function createBackup(
   const receiptList = receipts ?? [];
   const signature = snapshotSignature(snapshot, receiptList);
 
-  const existing = sortNewestFirst(await idbStore.listBackupSummaries());
+  const existing = await listBackups(ownerId);
   const latest = existing[0];
   if (!options.force && latest && latest.signature === signature) {
     return latest;
@@ -101,6 +97,7 @@ export async function createBackup(
   const id = `bk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   const summary: BackupSummary = {
     id,
+    ownerId,
     createdAt: now,
     reason,
     companyCount: snapshot.companies.length,
@@ -111,13 +108,13 @@ export async function createBackup(
     signature,
   };
   await idbStore.putBackup(summary, bundle);
-  await pruneBackups();
+  await pruneBackups(ownerId);
   return summary;
 }
 
-/** Keeps the newest N backups per category and deletes the rest. */
-export async function pruneBackups(): Promise<void> {
-  const sorted = sortNewestFirst(await idbStore.listBackupSummaries());
+/** Keeps the newest N backups per category for the given owner and deletes the rest. */
+export async function pruneBackups(ownerId = 'local'): Promise<void> {
+  const sorted = await listBackups(ownerId);
   let autoCount = 0;
   let protectedCount = 0;
   const toDelete: string[] = [];
@@ -135,9 +132,11 @@ export async function pruneBackups(): Promise<void> {
   }
 }
 
-/** Backup metadata, newest first (bundles are not loaded). */
-export async function listBackups(): Promise<BackupSummary[]> {
-  return sortNewestFirst(await idbStore.listBackupSummaries());
+/** Backup metadata for the active owner, newest first (bundles are not loaded). */
+export async function listBackups(ownerId = 'local'): Promise<BackupSummary[]> {
+  const target = normalizeOwner(ownerId);
+  const all = await idbStore.listBackupSummaries();
+  return sortNewestFirst(all.filter((b) => normalizeOwner(b.ownerId) === target));
 }
 
 export async function getBackupBundle(id: string): Promise<ExportBundle | null> {
@@ -148,7 +147,6 @@ export async function deleteBackup(id: string): Promise<void> {
   await idbStore.deleteBackup(id);
 }
 
-/** Downloads one stored backup as a regular JSON file the user can keep elsewhere. */
 export async function downloadBackup(id: string): Promise<void> {
   const bundle = await idbStore.getBackupBundle(id);
   if (!bundle) throw new Error('پشتیبان موردنظر پیدا نشد.');

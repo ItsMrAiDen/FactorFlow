@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CornerDownLeft, Delete, Lock, Receipt, ShieldCheck } from 'lucide-react';
+import { CornerDownLeft, Delete, Lock, LogOut, Receipt, ShieldCheck } from 'lucide-react';
 import { hasStoredPin, isUsingEnvPin, isValidPin, savePin, verifyPin } from '../lib/auth';
 import { formatNumber } from '../lib/format';
 
 interface PinLockScreenProps {
   onUnlock: () => void;
+  accountLabel?: string;
+  onSignOut?: () => void;
 }
 
 type Step = 'unlock' | 'setup_create' | 'setup_confirm';
@@ -12,7 +14,7 @@ type Step = 'unlock' | 'setup_create' | 'setup_confirm';
 const MAX_LEN = 6;
 const MIN_LEN = 4;
 
-export function PinLockScreen({ onUnlock }: PinLockScreenProps) {
+export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScreenProps) {
   const needsSetup = !hasStoredPin();
   const [step, setStep] = useState<Step>(needsSetup ? 'setup_create' : 'unlock');
   const [pin, setPin] = useState('');
@@ -246,6 +248,22 @@ export function PinLockScreen({ onUnlock }: PinLockScreenProps) {
           >
             بازگشت و تغییر رمز
           </button>
+        )}
+
+        {accountLabel && onSignOut && (
+          <div className="mt-4 border-t border-slate-100 pt-3 text-center">
+            <p className="truncate text-xs text-slate-500" dir="ltr">
+              {accountLabel}
+            </p>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>خروج از حساب کاربری</span>
+            </button>
+          </div>
         )}
       </div>
     </main>

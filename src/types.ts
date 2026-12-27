@@ -197,6 +197,8 @@ export const BACKUP_REASON_LABELS: Record<BackupReason, string> = {
 /** A versioned snapshot stored inside IndexedDB for one-click restore. */
 export interface BackupRecord {
   id: string;
+  /** Optional owner key ('local' or Firebase uid) so accounts on a shared browser don't see each other's local backups. */
+  ownerId?: string;
   createdAt: string;
   reason: BackupReason;
   companyCount: number;

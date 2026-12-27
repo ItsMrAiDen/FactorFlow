@@ -13,7 +13,8 @@ import {
   type StoreSnapshot,
 } from '../types';
 import { idbStore } from './idbStore';
-import { firestoreStore, isFirebaseConfigured } from './firestoreStore';
+import { firestoreStore } from './firestoreStore';
+import { hasFirebaseEnv } from './firebaseClient';
 import {
   TOMAN_TO_RIAL,
   csvEscape,
@@ -24,17 +25,27 @@ import {
 import { computeFactors, getFactorBalanceState } from './compute';
 import { normalizeFactorSerials } from './serials';
 
+let currentMode: StorageMode = 'local';
+
+export function setStorageMode(mode: StorageMode): void {
+  currentMode = mode;
+}
+
 export function getStorageMode(): StorageMode {
-  return isFirebaseConfigured() ? 'firebase' : 'local';
+  return currentMode;
+}
+
+export function canUseCloudSync(): boolean {
+  return hasFirebaseEnv();
 }
 
 function activeStore() {
-  return isFirebaseConfigured() ? firestoreStore : idbStore;
+  return currentMode === 'firebase' ? firestoreStore : idbStore;
 }
 
 export const storage = {
   mode(): StorageMode {
-    return getStorageMode();
+    return currentMode;
   },
 
   async loadAll(): Promise<StoreSnapshot> {
@@ -53,11 +64,12 @@ export const storage = {
   },
 
   subscribeIfCloud(
+    uid: string | null,
     onUpdate: (snapshot: StoreSnapshot) => void,
     onError: (err: Error) => void
   ): Promise<(() => void) | null> {
-    if (!isFirebaseConfigured()) return Promise.resolve(null);
-    return firestoreStore.subscribeAll(onUpdate, onError);
+    if (currentMode !== 'firebase' || !uid) return Promise.resolve(null);
+    return firestoreStore.subscribeAll(uid, onUpdate, onError);
   },
 
   saveCompany(company: Company): Promise<void> {

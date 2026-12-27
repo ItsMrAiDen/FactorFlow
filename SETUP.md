@@ -76,30 +76,37 @@ To change the Gemini model later, edit the single constant `GEMINI_MODEL` inside
 
 ---
 
-## 4. Enabling Cloud Sync for Phone + Laptop (Free Firebase Firestore)
+## 4. Enabling Multi-User Accounts & Cloud Sync (Free Firebase Auth + Firestore)
 
 When Firebase keys are **empty**, FactorFlow runs in **Local Mode (`IndexedDB`)**.
-When you add the Firebase keys below, FactorFlow automatically switches to **Cloud Sync Mode** with offline persistence enabled—so factors scanned on a smartphone appear on the drugstore laptop automatically.
+When you add the Firebase keys below, FactorFlow automatically enables **User Accounts (Email + Password)** and **Cloud Sync Mode** with offline persistence enabled:
+- Anyone opening your hosted link can **create their own free account** with email and password (or choose "Use local mode on this device only").
+- Logging into the same account on both a smartphone and a laptop syncs **only that user's** data automatically, both online and offline.
+- Firestore Security Rules guarantee that every user can read and write **only their own** `users/{userId}` documents.
 
 ### Step-by-step:
-1. Go to the [Firebase Console](https://console.firebase.google.com/) and click **Create a project** (e.g., `factorflow-drugstore`). You can turn off Google Analytics.
-2. In the left menu, click **Build → Firestore Database → Create database**.
-   - Choose a region close to you.
-   - Start in **Production mode** (or Test mode for quick testing — see rules below).
-3. In **Firestore Database → Rules**, paste simple rules so your app can read/write its `factorflow_data` document (for stronger security later, you can add Firebase Authentication):
-   ```
+1. Go to the [Firebase Console](https://console.firebase.google.com/) and click **Create a project** (e.g., `factorflow-app`). You can turn off Google Analytics.
+2. Enable **Email/Password Authentication**:
+   - In the left menu, click **Build → Authentication → Get started**.
+   - Under **Sign-in method**, click **Email/Password**, turn **Enable** on, and click **Save**.
+3. Create the **Firestore Database**:
+   - In the left menu, click **Build → Firestore Database → Create database**.
+   - Choose a region close to you and start in **Production mode**.
+4. Set **per-user Security Rules**:
+   - Open **Firestore Database → Rules**, paste these rules so each user can access only their own data:
+   ```text
    rules_version = '2';
    service cloud.firestore {
      match /databases/{database}/documents {
-       match /factorflow_data/{document=**} {
-         allow read, write: if true;
+       match /users/{userId}/{document=**} {
+         allow read, write: if request.auth != null && request.auth.uid == userId;
        }
      }
    }
    ```
    Click **Publish**.
-4. Click the **Gear icon → Project settings**, scroll down to **Your apps**, and click the **Web (`</>`)** icon to register a web app (nickname: `FactorFlow`).
-5. Copy the 6 values from the shown `firebaseConfig` object into your `.env` file (or your hosting provider's Environment Variables):
+5. Click the **Gear icon → Project settings**, scroll down to **Your apps**, and click the **Web (`</>`)** icon to register a web app (nickname: `FactorFlow`).
+6. Copy the 6 values from the shown `firebaseConfig` object into your `.env` file (or your Vercel/Netlify Environment Variables):
 
 ```env
 VITE_FIREBASE_API_KEY=your_api_key
@@ -110,7 +117,7 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=1234567890
 VITE_FIREBASE_APP_ID=1:1234567890:web:abcdef
 ```
 
-6. Restart or redeploy FactorFlow. The header badge will switch from **Local** to **Cloud**.
+6. Restart or redeploy FactorFlow. Anyone opening the app can now create an account or sign in, and the header badge shows their synced Cloud Account.
 
 > **Note:** Compressed receipt photos are stored in a separate `receipts` subcollection (each kept under ~120 KB) so loading company and factor tables remains fast and responsive on any device.
 

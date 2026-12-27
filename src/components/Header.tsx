@@ -15,6 +15,8 @@ interface HeaderProps {
   activeDepartment: DepartmentId | null;
   statsActive: boolean;
   storageMode: StorageMode;
+  accountLabel?: string | null;
+  showLockButton: boolean;
   onGoHome: () => void;
   onOpenStats: () => void;
   onSwitchDepartment: (target: DepartmentId) => void;
@@ -26,6 +28,8 @@ export function Header({
   activeDepartment,
   statsActive,
   storageMode,
+  accountLabel,
+  showLockButton,
   onGoHome,
   onOpenStats,
   onSwitchDepartment,
@@ -101,21 +105,21 @@ export function Header({
           )}
 
           <span
-            className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 md:inline-flex"
+            className="hidden max-w-[160px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 md:inline-flex"
             title={
               storageMode === 'firebase'
-                ? 'همگام‌سازی‌شده با Firebase Firestore همراه با حافظه نهان آفلاین'
+                ? `حساب ابری فعال: ${accountLabel || 'همگام‌سازی‌شده'}`
                 : 'ذخیره‌شده به‌صورت محلی در IndexedDB مرورگر'
             }
           >
             {storageMode === 'firebase' ? (
               <>
-                <Cloud className="h-3.5 w-3.5 text-teal-700" />
-                <span>ابری</span>
+                <Cloud className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+                <span className="truncate">{accountLabel || 'ابری'}</span>
               </>
             ) : (
               <>
-                <HardDrive className="h-3.5 w-3.5 text-slate-500" />
+                <HardDrive className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                 <span>محلی</span>
               </>
             )}
@@ -148,16 +152,18 @@ export function Header({
             <span className="hidden sm:inline">تنظیمات</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onLock}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:px-3 sm:text-sm"
-            aria-label="قفل کردن برنامه"
-            title="قفل کردن برنامه"
-          >
-            <Lock className="h-4 w-4" />
-            <span className="hidden sm:inline">قفل</span>
-          </button>
+          {showLockButton && (
+            <button
+              type="button"
+              onClick={onLock}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:px-3 sm:text-sm"
+              aria-label="قفل کردن برنامه"
+              title="قفل کردن برنامه"
+            >
+              <Lock className="h-4 w-4" />
+              <span className="hidden sm:inline">قفل</span>
+            </button>
+          )}
         </nav>
       </div>
     </header>

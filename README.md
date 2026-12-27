@@ -17,6 +17,7 @@ FactorFlow works immediately out of the box with zero backend required — start
 
 ## Key Capabilities
 
+- **Multi-User Cloud Accounts & Sync:** Built-in Email & Password authentication (via Firebase Auth) isolates every user's data under `users/{uid}` in Firestore, allowing anyone using the hosted app to create an account and sync their own phone and desktop privately — both online and offline.
 - **Department-Scoped Accounting:** Separate supplier directories, invoice ledgers, and settlement bars for two distinct departments alongside a unified store-wide summary.
 - **Installment & Overpayment Tracking:** Record partial or full settlements (`Cash`, `Bank Transfer`, `Card`, `Check`, `Other`), settle balances in one click, and automatically track overpayments when payments exceed an invoice total.
 - **Permanent Sequential Serials:** Every invoice receives an immutable `#1, #2, #3...` serial number alongside printed vendor invoice numbers for instant search and auditing.
@@ -25,7 +26,7 @@ FactorFlow works immediately out of the box with zero backend required — start
   - **Unstructured Text Parser:** Paste raw invoice notifications from messaging apps or OCR tools; extracts supplier, department, date, total amount (including automatic Rial-to-Toman conversion), and product summaries via Gemini AI or the built-in offline heuristic parser.
 - **Analytics & Monthly Drill-Downs:** Pure-CSS visualizations tracking monthly spending trends (6- and 12-month Jalali views), top suppliers, open debt rankings, payment method breakdowns, and per-company analytics.
 - **Automatic Local Backups & Exports:** Maintains rolling versioned `IndexedDB` snapshots (including receipts) with one-click restore, manual JSON export/import, and UTF-8 Excel-ready CSV exports.
-- **PIN Lock Screen:** Touch- and keyboard-friendly 4–6 digit PIN gate using salted SHA-256 hashing in `localStorage` and session-scoped unlocking in `sessionStorage`.
+- **PIN Lock Screen:** Touch- and keyboard-friendly 4–6 digit PIN gate (required in Local Mode, optional quick device lock in Cloud Account Mode) using salted SHA-256 hashing.
 
 ---
 
@@ -46,7 +47,9 @@ FactorFlow works immediately out of the box with zero backend required — start
 │   ├── components/         # Accessible RTL views, pure-CSS charts, and shared ModalShell
 │   ├── lib/
 │   │   ├── idbStore.ts     # Native IndexedDB repository (companies, factors, payments, receipts, backups)
-│   │   ├── firestoreStore.ts # Lazy-loaded Firestore repository with persistentLocalCache
+│   │   ├── firebaseClient.ts # Lazy-loaded Firebase App, Auth, and Firestore persistent cache
+│   │   ├── firebaseAuth.ts # Email/password auth, registration, password reset, and sign-out
+│   │   ├── firestoreStore.ts # Per-user Firestore repository scoped under users/{uid}
 │   │   ├── scanner.ts      # HTML5 Canvas image compression & Gemini structured extraction
 │   │   ├── factorTextParser.ts # Offline Persian/English heuristic invoice parser
 │   │   ├── analytics.ts    # Monthly Jalali aggregations, debt rankings, and KPIs
@@ -97,7 +100,7 @@ Copy `.env.example` to `.env` for environment-level customization (never commit 
 | --- | --- |
 | `VITE_APP_PIN` | Pre-configures a shared 4–6 digit PIN (if omitted, each user creates their own PIN on first run). |
 | `VITE_GEMINI_API_KEY` | Enables AI invoice scanning across devices (users can also enter a personal key locally in Settings). |
-| `VITE_FIREBASE_*` | Enables automatic offline-capable Cloud Sync (`persistentLocalCache`) across desktop and mobile. |
+| `VITE_FIREBASE_*` | Enables multi-user Email/Password accounts and automatic offline-capable Cloud Sync across desktop and mobile (`users/{uid}`). |
 
 For step-by-step instructions on Firebase Firestore rules, phone + desktop sync, and free deployment to Vercel or Netlify, see **[SETUP.md](./SETUP.md)**.
 
