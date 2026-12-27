@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "FactorFlow — مدیریت فاکتور و تسویه داروخانه",
+  "short_name": "FactorFlow",
+  "description": "مدیریت سریع و سبک فاکتورها، تسویه حساب تأمین‌کنندگان دارو و آرایشی، همراه با آمار خرید ماهانه. قابل استفاده روی لپ‌تاپ و گوشی و آفلاین.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

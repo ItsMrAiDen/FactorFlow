@@ -1,0 +1,1055 @@
+import { Fragment, useMemo, useState, type FormEvent } from 'react';
+import {
+  ArrowRight,
+  Camera,
+  ChartColumn,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Image as ImageIcon,
+  Pencil,
+  Phone,
+  Plus,
+  Receipt,
+  Search,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
+import {
+  BALANCE_STATE_LABELS,
+  COMPANY_ROLE_LABELS,
+  DEPARTMENTS,
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+  STATUS_LABELS,
+  type CompanyComputed,
+  type FactorComputed,
+  type Payment,
+  type PaymentMethod,
+} from '../types';
+import { getFactorBalanceState } from '../lib/compute';
+import { BalanceStatePill } from './charts';
+import {
+  formatDateGregorian,
+  formatDateJalali,
+  formatDateShort,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  formatRial,
+  formatToman,
+  normalizeDigits,
+  roundCurrency,
+  todayISO,
+} from '../lib/format';
+import { Money } from './Money';
+import { CompanyAnalytics } from './CompanyAnalytics';
+
+interface CompanyDetailProps {
+  company: CompanyComputed;
+  factors: FactorComputed[];
+  onBack: () => void;
+  onEditCompany: () => void;
+  onAddFactor: (mode: 'manual' | 'scan' | 'text') => void;
+  onEditFactor: (factor: FactorComputed) => void;
+  onDeleteFactor: (factor: FactorComputed) => void;
+  onViewReceipt: (factor: FactorComputed) => void;
+  onSavePayment: (
+    factor: FactorComputed,
+    data: {
+      id?: string;
+      datePaid: string;
+      amount: number;
+      method: PaymentMethod;
+      reference: string;
+      notes: string;
+    }
+  ) => Promise<void>;
+  onDeletePayment: (payment: Payment) => void;
+}
+
+function StatusBadge({ status }: { status: FactorComputed['status'] }) {
+  if (status === 'settled') {
+    return (
+      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+        {STATUS_LABELS.settled}
+      </span>
+    );
+  }
+  if (status === 'partial') {
+    return (
+      <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+        {STATUS_LABELS.partial}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
+      {STATUS_LABELS.unpaid}
+    </span>
+  );
+}
+
+interface SettlementsPanelProps {
+  factor: FactorComputed;
+  isMed: boolean;
+  onSavePayment: CompanyDetailProps['onSavePayment'];
+  onDeletePayment: (payment: Payment) => void;
+}
+
+function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: SettlementsPanelProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [datePaid, setDatePaid] = useState(todayISO());
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('Cash');
+  const [reference, setReference] = useState('');
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setDatePaid(todayISO());
+    setAmount('');
+    setMethod('Cash');
+    setReference('');
+    setNotes('');
+    setError('');
+  };
+
+  const startEdit = (p: Payment) => {
+    setEditingId(p.id);
+    setDatePaid(p.datePaid);
+    setAmount(p.amount.toFixed(0));
+    setMethod(p.method);
+    setReference(p.reference);
+    setNotes(p.notes);
+    setError('');
+  };
+
+  const handleSettleRemaining = () => {
+    setEditingId(null);
+    setDatePaid(todayISO());
+    setAmount(factor.remainingAmount.toFixed(0));
+    setError('');
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const numeric = roundCurrency(Number(amount));
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      setError(`مبلغ پرداخت معتبری بزرگ‌تر از ${formatToman(0)} وارد کنید.`);
+      return;
+    }
+    if (!datePaid) {
+      setError('تاریخ پرداخت را انتخاب کنید.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await onSavePayment(factor, {
+        id: editingId ?? undefined,
+        datePaid,
+        amount: numeric,
+        method,
+        reference: reference.trim(),
+        notes: notes.trim(),
+      });
+      resetForm();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ذخیره پرداخت ناموفق بود.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const amountNumber = Number(amount);
+  const balanceState = getFactorBalanceState(factor);
+  const isOverpaid = factor.overpaidAmount > 0.005;
+
+  return (
+    <div className="border-t border-slate-200 bg-slate-50/90 p-3 sm:p-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <Wallet className="h-4 w-4 text-slate-600" />
+          <h3 className="text-sm font-bold text-slate-900">
+            پرداخت‌های تسویه ({formatNumber(factor.payments.length)})
+          </h3>
+          <span className="text-xs text-slate-500">
+            فاکتور شماره {formatNumber(factor.serialNumber)}
+            {factor.factorNumber ? ` · ${factor.factorNumber}` : ''}
+          </span>
+        </div>
+
+        {factor.remainingAmount > 0.005 && (
+          <button
+            type="button"
+            onClick={handleSettleRemaining}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            <span>تسویه باقیمانده ({formatToman(factor.remainingAmount)})</span>
+          </button>
+        )}
+      </div>
+
+      {isOverpaid && (
+        <div
+          className={`mt-3 rounded-lg border px-3 py-2 text-xs leading-5 ${
+            balanceState === 'overpaid_we_are_owed'
+              ? 'border-indigo-200 bg-indigo-50 text-indigo-900'
+              : 'border-rose-200 bg-rose-50 text-rose-900'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-bold">
+              {balanceState === 'overpaid_we_are_owed'
+                ? 'تسویه‌شده — طلبکاریم'
+                : 'تسویه‌شده — ما بدهکاریم'}
+            </span>
+            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold">
+              {BALANCE_STATE_LABELS[balanceState]}
+            </span>
+            <Money
+              amount={factor.overpaidAmount}
+              className="font-bold"
+            />
+          </div>
+          <p className="mt-1">
+            {balanceState === 'overpaid_we_are_owed'
+              ? 'مبلغ پرداختی از مبلغ کل فاکتور بیشتر است؛ مبلغ اضافه به‌عنوان طلب شما از تأمین‌کننده در نظر گرفته می‌شود.'
+              : 'مبلغ پرداختی به این تأمین‌کننده از مبلغ کل فاکتور بیشتر است؛ مبلغ اضافه به‌عنوان بدهی شما به تأمین‌کننده در نظر گرفته می‌شود.'}
+          </p>
+        </div>
+      )}
+
+      {/* Recorded Payments List */}
+      <div className="mt-3">
+        {factor.payments.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-xs text-slate-500">
+            هنوز پرداختی برای این فاکتور ثبت نشده است. برای ثبت تسویه جزئی یا کامل از فرم زیر استفاده کنید.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {factor.payments.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    {formatDateShort(p.datePaid)}
+                  </span>
+                  <Money
+                    amount={p.amount}
+                    className="font-bold text-emerald-700"
+                    rialClassName="text-emerald-600/70"
+                  />
+                  <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                    {PAYMENT_METHOD_LABELS[p.method]}
+                  </span>
+                  {p.reference && <span className="text-slate-600">مرجع: {p.reference}</span>}
+                  {p.notes && <span className="text-slate-500">{p.notes}</span>}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(p)}
+                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                    title="ویرایش پرداخت"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeletePayment(p)}
+                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-red-600 hover:border-red-200 hover:bg-red-50"
+                    title="حذف پرداخت"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Payment Form */}
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        className="mt-3 rounded-lg border border-slate-200 bg-white p-3"
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <div className="text-xs font-semibold text-slate-700">
+            {editingId ? 'ویرایش پرداخت' : '+ ثبت پرداخت'}
+          </div>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+            >
+              لغو ویرایش
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <label htmlFor={`pay-date-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">تاریخ پرداخت</label>
+            <input
+              id={`pay-date-${factor.id}`}
+              type="date"
+              required
+              value={datePaid}
+              onChange={(e) => setDatePaid(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+            />
+            {datePaid && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                شمسی: {formatDateJalali(datePaid)}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor={`pay-amount-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">
+              مبلغ (تومان)
+            </label>
+            <input
+              id={`pay-amount-${factor.id}`}
+              type="number"
+              step="1"
+              min="1"
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={
+                factor.remainingAmount > 0
+                  ? formatNumber(Math.round(factor.remainingAmount))
+                  : '0'
+              }
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none"
+            />
+            {Number.isFinite(amountNumber) && amountNumber > 0 && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                معادل ریالی: {formatRial(amountNumber)}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor={`pay-method-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">روش پرداخت</label>
+            <select
+              id={`pay-method-${factor.id}`}
+              value={method}
+              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+            >
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {PAYMENT_METHOD_LABELS[m]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor={`pay-ref-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">شماره پیگیری</label>
+            <input
+              id={`pay-ref-${factor.id}`}
+              type="text"
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              placeholder="شماره تراکنش / چک"
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor={`pay-notes-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">یادداشت</label>
+            <input
+              id={`pay-notes-${factor.id}`}
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="یادداشت اختیاری"
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {error && <p className="mt-2 text-xs font-medium text-red-600">{error}</p>}
+
+        <div className="mt-2.5 flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 ${
+              isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+            }`}
+          >
+            {saving ? 'در حال ذخیره...' : editingId ? 'به‌روزرسانی پرداخت' : 'ثبت پرداخت'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function CompanyDetail({
+  company,
+  factors,
+  onBack,
+  onEditCompany,
+  onAddFactor,
+  onEditFactor,
+  onDeleteFactor,
+  onViewReceipt,
+  onSavePayment,
+  onDeletePayment,
+}: CompanyDetailProps) {
+  const [search, setSearch] = useState('');
+  const [expandedFactorId, setExpandedFactorId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'factors' | 'analytics'>('factors');
+
+  const isMed = company.department === 'medicine';
+
+  const filteredFactors = useMemo(() => {
+    const rawQuery = normalizeDigits(search.trim()).toLowerCase();
+    // "فاکتور ۳" / "شماره 3" / "#3" are treated as a direct sequential-number lookup.
+    const serialQuery = /^(?:#|فاکتور|شماره)?\s*(\d+)$/.exec(rawQuery);
+    const q = rawQuery;
+    return factors
+      .filter((f) => {
+        if (!q) return true;
+        if (serialQuery && String(f.serialNumber) === serialQuery[1]) return true;
+        const haystack = normalizeDigits(
+          `${f.serialNumber} #${f.serialNumber} ${f.factorNumber} ${f.items} ${f.notes} ${f.date}`
+        ).toLowerCase();
+        return haystack.includes(q);
+      })
+      .sort((a, b) => {
+        const cmp = b.date.localeCompare(a.date);
+        return cmp !== 0 ? cmp : b.createdAt.localeCompare(a.createdAt);
+      });
+  }, [factors, search]);
+
+  const paidPct =
+    company.totalBilled > 0
+      ? Math.min(100, Math.round((company.totalPaid / company.totalBilled) * 100))
+      : 0;
+  const remainingPct = company.totalBilled > 0 ? Math.max(0, 100 - paidPct) : 0;
+
+  // Overpayments change who owes whom: track both directions separately.
+  let overpaidOwedToUs = 0;
+  let overpaidWeOwe = 0;
+  for (const f of factors) {
+    const state = getFactorBalanceState(f);
+    if (state === 'overpaid_we_are_owed') overpaidOwedToUs += f.overpaidAmount;
+    else if (state === 'overpaid_we_owe') overpaidWeOwe += f.overpaidAmount;
+  }
+  overpaidOwedToUs = roundCurrency(overpaidOwedToUs);
+  overpaidWeOwe = roundCurrency(overpaidWeOwe);
+
+  const toggleExpand = (id: string) => {
+    setExpandedFactorId((prev) => (prev === id ? null : id));
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-6">
+      {/* Header Row */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            aria-label="بازگشت به فهرست"
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{company.name}</h1>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                {COMPANY_ROLE_LABELS[company.role]}
+              </span>
+              <button
+                type="button"
+                onClick={onEditCompany}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                <Pencil className="h-3 w-3" />
+                ویرایش
+              </button>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <span>{DEPARTMENTS[company.department].name}</span>
+              {company.phone && (
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="h-3 w-3" />
+                  {company.phone}
+                </span>
+              )}
+              {company.notes && <span>· {company.notes}</span>}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onAddFactor('scan')}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:flex-none"
+          >
+            <Camera className="h-4 w-4 text-slate-600" />
+            <span>اسکن عکس فاکتور</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onAddFactor('text')}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:flex-none"
+          >
+            <FileText className="h-4 w-4 text-slate-600" />
+            <span>ورود متن فاکتور</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onAddFactor('manual')}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white sm:flex-none ${
+              isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+            }`}
+          >
+            <Plus className="h-4 w-4" />
+            <span>افزودن فاکتور</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Pure CSS Paid vs Remaining Visual Bar */}
+      <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">مجموع فاکتورها</div>
+            <div className="mt-0.5 text-lg font-bold text-slate-900 tabular-nums sm:text-xl">
+              <Money amount={company.totalBilled} />
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">پرداخت‌شده</div>
+            <div className="mt-0.5 text-lg font-bold text-emerald-700 tabular-nums sm:text-xl">
+              <Money amount={company.totalPaid} rialClassName="text-emerald-600/70" />
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">باقیمانده</div>
+            <div
+              className={`mt-0.5 text-lg font-bold tabular-nums sm:text-xl ${
+                company.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+              }`}
+            >
+              <Money
+                amount={company.totalRemaining}
+                rialClassName={company.totalRemaining > 0 ? 'text-red-400' : 'text-emerald-600/70'}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-slate-100">
+          {company.totalBilled > 0 ? (
+            <>
+              <div
+                className="h-full bg-emerald-600"
+                style={{ width: `${paidPct}%` }}
+                title={`پرداخت‌شده: ${formatMoney(company.totalPaid)} (${formatPercent(paidPct)})`}
+              />
+              <div
+                className="h-full bg-red-500"
+                style={{ width: `${remainingPct}%` }}
+                title={`باقیمانده: ${formatMoney(company.totalRemaining)} (${formatPercent(remainingPct)})`}
+              />
+            </>
+          ) : (
+            <div className="h-full w-full bg-slate-200" />
+          )}
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div className="flex items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+              پرداخت‌شده ({formatPercent(paidPct)})
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+              باقیمانده ({formatPercent(remainingPct)})
+            </span>
+          </div>
+          <span>
+            {formatNumber(company.factorCount)} فاکتور · {formatNumber(company.settledCount)} تسویه‌شده ·{' '}
+            {formatNumber(company.unsettledCount)} باز
+          </span>
+        </div>
+
+        {(overpaidOwedToUs > 0.005 || overpaidWeOwe > 0.005) && (
+          <div className="mt-3 space-y-2">
+            {overpaidOwedToUs > 0.005 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+                <span className="font-semibold">
+                  طلب ما از این تأمین‌کننده (اضافه‌پرداخت روی فاکتورهای تسویه‌شده)
+                </span>
+                <Money amount={overpaidOwedToUs} className="font-bold text-indigo-800" />
+              </div>
+            )}
+            {overpaidWeOwe > 0.005 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+                <span className="font-semibold">
+                  بدهی ما به این تأمین‌کننده (اضافه‌پرداخت آن‌ها روی فاکتورهای تسویه‌شده)
+                </span>
+                <Money amount={overpaidWeOwe} className="font-bold text-rose-800" />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div
+        role="tablist"
+        aria-label="بخش‌های صفحه شرکت"
+        className="mt-4 flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-xs sm:w-fit"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'factors'}
+          onClick={() => setTab('factors')}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold sm:flex-none sm:text-sm ${
+            tab === 'factors'
+              ? isMed
+                ? 'bg-teal-700 text-white shadow-xs'
+                : 'bg-rose-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}
+        >
+          <Receipt className="h-4 w-4" />
+          <span>فاکتورها و تسویه‌ها</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+              tab === 'factors' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {formatNumber(factors.length)}
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'analytics'}
+          onClick={() => setTab('analytics')}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold sm:flex-none sm:text-sm ${
+            tab === 'analytics'
+              ? isMed
+                ? 'bg-teal-700 text-white shadow-xs'
+                : 'bg-rose-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }`}
+        >
+          <ChartColumn className="h-4 w-4" />
+          <span>تحلیل و آمار</span>
+        </button>
+      </div>
+
+      {tab === 'analytics' ? (
+        <CompanyAnalytics company={company} factors={factors} />
+      ) : (
+        <>
+      {/* Search Bar */}
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="جستجوی شماره ترتیبی، شماره فاکتور یا نام کالا..."
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 ps-9 pe-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+          />
+        </div>
+        <p className="text-xs text-slate-500">
+          برای مشاهده جزئیات تسویه، روی هر ردیف فاکتور کلیک کنید.
+        </p>
+      </div>
+
+      {/* Factors Empty State */}
+      {filteredFactors.length === 0 ? (
+        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+          <Receipt className="mx-auto h-10 w-10 text-slate-300" />
+          <h2 className="mt-3 text-base font-semibold text-slate-900">
+            {factors.length === 0 ? 'هنوز فاکتوری ثبت نشده است' : 'فاکتوری با این جستجو پیدا نشد'}
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            {factors.length === 0
+              ? 'فاکتور را دستی اضافه کنید، متن آن را بچسبانید یا از عکس آن برای اسکن خودکار استفاده کنید.'
+              : 'شماره ترتیبی، شماره فاکتور یا نام کالای دیگری را امتحان کنید.'}
+          </p>
+          {factors.length === 0 && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => onAddFactor('manual')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white ${
+                  isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                <Plus className="h-4 w-4" />
+                افزودن فاکتور
+              </button>
+              <button
+                type="button"
+                onClick={() => onAddFactor('scan')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Camera className="h-4 w-4" />
+                اسکن عکس
+              </button>
+              <button
+                type="button"
+                onClick={() => onAddFactor('text')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <FileText className="h-4 w-4" />
+                ورود متن
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Desktop Table (lg+) */}
+          <div className="mt-4 hidden overflow-x-auto rounded-xl border border-slate-200 bg-white lg:block">
+            <table className="w-full border-collapse text-start text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                  <th className="w-8 px-3 py-3" />
+                  <th className="px-3 py-3">تاریخ</th>
+                  <th className="px-3 py-3">شماره ترتیبی / فاکتور</th>
+                  <th className="px-3 py-3">محصولات / اقلام</th>
+                  <th className="px-3 py-3">جهت</th>
+                  <th className="px-3 py-3 text-end">مبلغ کل</th>
+                  <th className="px-3 py-3 text-end">پرداخت‌شده</th>
+                  <th className="px-3 py-3 text-end">باقیمانده</th>
+                  <th className="px-3 py-3">وضعیت</th>
+                  <th className="px-3 py-3 text-center">عکس</th>
+                  <th className="px-3 py-3 text-end">عملیات</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filteredFactors.map((f) => {
+                  const expanded = expandedFactorId === f.id;
+                  return (
+                    <Fragment key={f.id}>
+                      <tr
+                        onClick={() => toggleExpand(f.id)}
+                        className={`cursor-pointer hover:bg-slate-50 ${
+                          expanded ? 'bg-slate-50' : 'bg-white'
+                        }`}
+                      >
+                        <td className="px-3 py-3 text-slate-500">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleExpand(f.id);
+                            }}
+                            aria-expanded={expanded}
+                            aria-label={
+                              expanded
+                                ? `بستن تسویه‌های فاکتور ${formatNumber(f.serialNumber)}`
+                                : `نمایش تسویه‌های فاکتور ${formatNumber(f.serialNumber)}`
+                            }
+                            className="rounded-md p-1 hover:bg-slate-200/60"
+                          >
+                            {expanded ? (
+                              <ChevronUp className="h-4 w-4" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
+                          </button>
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums">
+                          <div>{formatDateJalali(f.date)}</div>
+                          <div className="text-[11px] font-normal text-slate-500">
+                            {formatDateGregorian(f.date)}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <div className="font-semibold text-slate-900">
+                            #{formatNumber(f.serialNumber)}
+                          </div>
+                          {f.factorNumber && (
+                            <div className="mt-0.5 text-[11px] font-normal text-slate-500">
+                              فاکتور: {f.factorNumber}
+                            </div>
+                          )}
+                        </td>
+                        <td className="max-w-xs px-3 py-3 text-xs text-slate-700">
+                          <div className="line-clamp-2">{f.items || '—'}</div>
+                          {f.notes && (
+                            <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                              {f.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap text-xs">
+                          <BalanceStatePill factor={f} />
+                        </td>
+                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-slate-900 tabular-nums">
+                          <Money amount={f.totalAmount} />
+                        </td>
+                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-emerald-700 tabular-nums">
+                          <Money amount={f.paidAmount} rialClassName="text-emerald-600/70" />
+                        </td>
+                        <td
+                          className={`px-3 py-3 text-end font-bold whitespace-nowrap tabular-nums ${
+                            f.remainingAmount > 0 ? 'text-red-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          <Money
+                            amount={f.remainingAmount}
+                            rialClassName={
+                              f.remainingAmount > 0 ? 'text-red-400' : 'text-emerald-600/70'
+                            }
+                          />
+                          {f.overpaidAmount > 0.005 && (
+                            <div className="mt-0.5 text-[10px] font-semibold text-indigo-600">
+                              اضافه‌پرداخت: {formatToman(f.overpaidAmount)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <StatusBadge status={f.status} />
+                        </td>
+                        <td
+                          className="px-3 py-3 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {f.hasReceipt ? (
+                            <button
+                              type="button"
+                              onClick={() => onViewReceipt(f)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-teal-700 hover:bg-teal-50"
+                              title="مشاهده عکس رسید"
+                              aria-label="مشاهده عکس رسید"
+                            >
+                              <ImageIcon className="h-4 w-4" />
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-300">—</span>
+                          )}
+                        </td>
+                        <td
+                          className="px-3 py-3 text-end whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => onEditFactor(f)}
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+                              title="ویرایش فاکتور"
+                              aria-label="ویرایش فاکتور"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteFactor(f)}
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600 hover:border-red-200 hover:bg-red-50"
+                              title="حذف فاکتور"
+                              aria-label="حذف فاکتور"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                      {expanded && (
+                        <tr>
+                          <td colSpan={11} className="p-0">
+                            <SettlementsPanel
+                              factor={f}
+                              isMed={isMed}
+                              onSavePayment={onSavePayment}
+                              onDeletePayment={onDeletePayment}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile / Tablet Stacked Cards (<lg) */}
+          <div className="mt-4 space-y-3 lg:hidden">
+            {filteredFactors.map((f) => {
+              const expanded = expandedFactorId === f.id;
+              return (
+                <div
+                  key={f.id}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                >
+                  <div className="p-4">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => toggleExpand(f.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleExpand(f.id);
+                        }
+                      }}
+                      className="text-start"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-base font-bold text-slate-900">
+                              فاکتور #{formatNumber(f.serialNumber)}
+                            </span>
+                            {f.factorNumber && (
+                              <span className="text-[11px] font-medium text-slate-400">
+                                {f.factorNumber}
+                              </span>
+                            )}
+                            <StatusBadge status={f.status} />
+                            <BalanceStatePill factor={f} />
+                          </div>
+                          <div className="mt-0.5 text-xs text-slate-500">
+                            <div>{formatDateShort(f.date)}</div>
+                            <div>{formatNumber(f.payments.length)} پرداخت</div>
+                          </div>
+                        </div>
+                        {expanded ? (
+                          <ChevronUp className="h-5 w-5 shrink-0 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-5 w-5 shrink-0 text-slate-400" />
+                        )}
+                      </div>
+
+                      <p className="mt-2 text-sm text-slate-700">{f.items || '—'}</p>
+                      {f.notes && <p className="mt-1 text-xs text-slate-500">{f.notes}</p>}
+
+                      <div className="mt-3 grid grid-cols-1 gap-1.5 rounded-lg bg-slate-50 p-2.5 sm:grid-cols-3 sm:gap-2">
+                        <div>
+                          <div className="text-[10px] font-medium text-slate-500">
+                            مبلغ کل
+                          </div>
+                          <div className="text-sm font-bold text-slate-900 tabular-nums">
+                            <Money amount={f.totalAmount} />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-medium text-slate-500">
+                            پرداخت‌شده
+                          </div>
+                          <div className="text-sm font-bold text-emerald-700 tabular-nums">
+                            <Money amount={f.paidAmount} rialClassName="text-emerald-600/70" />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-medium text-slate-500">
+                            باقیمانده
+                          </div>
+                          <div
+                            className={`text-sm font-bold tabular-nums ${
+                              f.remainingAmount > 0 ? 'text-red-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            <Money
+                              amount={f.remainingAmount}
+                              rialClassName={
+                                f.remainingAmount > 0 ? 'text-red-400' : 'text-emerald-600/70'
+                              }
+                            />
+                            {f.overpaidAmount > 0.005 && (
+                              <div className="mt-0.5 text-[10px] font-semibold text-indigo-600">
+                                اضافه‌پرداخت: {formatToman(f.overpaidAmount)}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(f.id)}
+                        aria-expanded={expanded}
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                      >
+                        <Wallet className="h-3.5 w-3.5" />
+                        {expanded ? 'بستن تسویه‌ها' : 'تسویه‌ها'}
+                      </button>
+
+                      <div className="flex items-center gap-1.5">
+                        {f.hasReceipt && (
+                          <button
+                            type="button"
+                            onClick={() => onViewReceipt(f)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-800"
+                          >
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            رسید
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onEditFactor(f)}
+                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600"
+                          aria-label="ویرایش فاکتور"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteFactor(f)}
+                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600"
+                          aria-label="حذف فاکتور"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {expanded && (
+                    <SettlementsPanel
+                      factor={f}
+                      isMed={isMed}
+                      onSavePayment={onSavePayment}
+                      onDeletePayment={onDeletePayment}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+        </>
+      )}
+    </div>
+  );
+}
