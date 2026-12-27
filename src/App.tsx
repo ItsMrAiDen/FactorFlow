@@ -26,15 +26,23 @@ import {
   setSessionUnlocked,
 } from './lib/auth';
 import {
+  checkServerCapabilities,
+  fetchSessionUser,
+  getCachedCloudCapable,
+  getCachedCloudUser,
+  setCachedCloudUser,
   signOutAccount,
-  subscribeAuthUser,
   type CloudUser,
-} from './lib/firebaseAuth';
+} from './lib/cloudAuth';
+import {
+  CloudUnauthorizedError,
+  cloudStore,
+  getPendingSyncCount,
+} from './lib/cloudStore';
 import { formatNumber, generateId, roundCurrency } from './lib/format';
 import { cleanCompanyName, findMatchingCompany, inferCompanyRole } from './lib/aiImport';
 import { computeCompanies, computeDepartmentSummary, computeFactors } from './lib/compute';
 import {
-  canUseCloudSync,
   exportJsonBackup,
   parseImportBundle,
   setStorageMode,
@@ -77,7 +85,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  // Bumped whenever a local backup is written so the settings modal can refresh its list.
   const [backupVersion, setBackupVersion] = useState(0);
 
   // Modals state
@@ -95,7 +102,6 @@ export default function App() {
     autoText: boolean;
   }>({ open: false, editing: null, autoScan: false, autoText: false });
 
-  // AI quick-import dialog opened from the department page (photo or pasted text).
   const [quickImport, setQuickImport] = useState<{
     open: boolean;
     mode: QuickImportMode;
@@ -106,18 +112,27 @@ export default function App() {
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
-  const cloudAvailable = useMemo(() => canUseCloudSync(), []);
+  // Cloud / Local mode & auth state
+  const [cloudAvailable, setCloudAvailable] = useState<boolean>(() => getCachedCloudCapable());
+  const [emailResetEnabled, setEmailResetEnabled] = useState(false);
   const [localOnlyOverride, setLocalOnlyOverrideState] = useState<boolean>(() =>
     getLocalOnlyOverride()
   );
-  const [authReady, setAuthReady] = useState<boolean>(
-    () => !cloudAvailable || getLocalOnlyOverride()
-  );
-  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(() => getLocalOnlyOverride());
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(() => getCachedCloudUser());
+  const [resetToken, setResetToken] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('reset_token');
+    } catch {
+      return null;
+    }
+  });
   const [pinConfigVersion, setPinConfigVersion] = useState(0);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
 
-  const storageMode = cloudAvailable && !localOnlyOverride ? 'firebase' : 'local';
-  setStorageMode(storageMode);
+  const storageMode = cloudAvailable && !localOnlyOverride ? 'cloud' : 'local';
+  setStorageMode(storageMode, cloudUser?.uid ?? null);
 
   const deviceHasPin = useMemo(() => {
     void pinConfigVersion;
@@ -125,7 +140,7 @@ export default function App() {
   }, [pinConfigVersion]);
 
   const pinRequired = storageMode === 'local' ? true : deviceHasPin;
-  const backupOwnerId = storageMode === 'firebase' && cloudUser ? cloudUser.uid : 'local';
+  const backupOwnerId = storageMode === 'cloud' && cloudUser ? cloudUser.uid : 'local';
 
   const showToast = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
     setToast({ kind, text });
@@ -137,106 +152,185 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Listen to Firebase Auth state whenever Cloud mode is active
-  useEffect(() => {
-    if (storageMode !== 'firebase') {
-      setCloudUser(null);
-      setAuthReady(true);
-      return;
-    }
-
-    let active = true;
-    let unsub: (() => void) | null = null;
-    setAuthReady(false);
-
-    void subscribeAuthUser(
-      (user) => {
-        if (!active) return;
-        setCloudUser(user);
-        setAuthReady(true);
-      },
-      (err) => {
-        if (!active) return;
-        setLoadError(err.message || 'خطا در بررسی حساب کاربری.');
-        setAuthReady(true);
+  const clearResetToken = useCallback(() => {
+    setResetToken(null);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('reset_token')) {
+        url.searchParams.delete('reset_token');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
       }
-    ).then((fn) => {
-      if (!active) fn();
-      else unsub = fn;
-    });
+    } catch {
+      // ignore
+    }
+  }, []);
 
+  // Detect whether this deployment has PostgreSQL cloud sync enabled & verify session
+  useEffect(() => {
+    let active = true;
+
+    const bootstrapAuth = async () => {
+      const caps = await checkServerCapabilities();
+      if (!active) return;
+      setCloudAvailable(caps.cloudEnabled);
+      setEmailResetEnabled(caps.emailResetEnabled);
+
+      if (!caps.cloudEnabled || localOnlyOverride) {
+        setAuthReady(true);
+        if (!caps.cloudEnabled) {
+          setCloudUser(null);
+        }
+        return;
+      }
+
+      const { user } = await fetchSessionUser();
+      if (!active) return;
+      setCloudUser(user);
+      setAuthReady(true);
+    };
+
+    void bootstrapAuth();
     return () => {
       active = false;
-      if (unsub) unsub();
     };
-  }, [storageMode]);
+  }, [localOnlyOverride]);
+
+  const refreshPendingCount = useCallback(async (uid: string | null) => {
+    if (!uid) {
+      setPendingSyncCount(0);
+      return;
+    }
+    try {
+      setPendingSyncCount(await getPendingSyncCount(uid));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleUnauthorized = useCallback(() => {
+    setCachedCloudUser(null);
+    setCloudUser(null);
+    setSnapshot(EMPTY_SNAPSHOT);
+    setSettingsOpen(false);
+    setSessionUnlocked(false);
+    setUnlocked(false);
+    showToast('نشست کاربری شما منقضی شد. لطفاً دوباره وارد شوید.', 'err');
+  }, [showToast]);
 
   const readyForData =
     storageMode === 'local'
       ? unlocked
       : authReady && cloudUser !== null && (!pinRequired || unlocked);
 
-  // Load initial data once authenticated & unlocked
+  // Sync function for Cloud Mode
+  const syncCloudData = useCallback(
+    async (uid: string, showFeedback = false) => {
+      setSyncing(true);
+      try {
+        const { snapshot: syncedSnap, synced } = await cloudStore.syncWithServer(uid);
+        setSnapshot(withFactorSerials(syncedSnap));
+        await refreshPendingCount(uid);
+        if (showFeedback) {
+          showToast(
+            synced
+              ? 'داده‌ها با سرور همگام‌سازی شد.'
+              : 'اتصال به سرور برقرار نیست؛ تغییرات در صف همگام‌سازی باقی ماندند.',
+            synced ? 'ok' : 'err'
+          );
+        }
+      } catch (err) {
+        if (err instanceof CloudUnauthorizedError) {
+          handleUnauthorized();
+        } else if (showFeedback) {
+          showToast(err instanceof Error ? err.message : 'همگام‌سازی ناموفق بود.', 'err');
+        }
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [handleUnauthorized, refreshPendingCount, showToast]
+  );
+
+  // Initial load once authenticated & unlocked
   useEffect(() => {
     if (!readyForData) return;
     let active = true;
-    let unsubscribe: (() => void) | null = null;
-
     setLoading(true);
     setLoadError('');
 
     const init = async () => {
       try {
-        const uid = storageMode === 'firebase' ? cloudUser?.uid ?? null : null;
-        const unsub = await storage.subscribeIfCloud(
-          uid,
-          (snap) => {
-            if (!active) return;
-            setSnapshot(withFactorSerials(snap));
-            setLoading(false);
-          },
-          (err) => {
-            if (!active) return;
-            setLoadError(err.message || 'خطا در همگام‌سازی ابری.');
-            setLoading(false);
-          }
-        );
+        if (storageMode === 'cloud' && cloudUser) {
+          // 1) Instant render from IndexedDB cache
+          const cached = await cloudStore.loadFromCacheFirst(cloudUser.uid);
+          if (!active) return;
+          setSnapshot(withFactorSerials(cached));
+          await refreshPendingCount(cloudUser.uid);
+          setLoading(false);
 
-        if (unsub) {
-          if (!active) {
-            unsub();
-          } else {
-            unsubscribe = unsub;
-          }
+          // 2) Background sync with PostgreSQL server
+          await syncCloudData(cloudUser.uid, false);
         } else {
           const data = await storage.loadAll();
           if (!active) return;
           setSnapshot(data);
+          setPendingSyncCount(0);
           setLoading(false);
         }
       } catch (err) {
         if (!active) return;
-        setLoadError(err instanceof Error ? err.message : 'بارگذاری داده‌های فروشگاه ناموفق بود.');
-        setLoading(false);
+        if (err instanceof CloudUnauthorizedError) {
+          handleUnauthorized();
+          setLoading(false);
+        } else {
+          setLoadError(
+            err instanceof Error ? err.message : 'بارگذاری داده‌های فروشگاه ناموفق بود.'
+          );
+          setLoading(false);
+        }
       }
     };
 
     void init();
-
     return () => {
       active = false;
-      if (unsubscribe) unsubscribe();
     };
-  }, [readyForData, storageMode, cloudUser?.uid]);
+  }, [readyForData, storageMode, cloudUser, handleUnauthorized, refreshPendingCount, syncCloudData]);
 
-  // Automatic local self-backup: after data loads or changes, save a versioned
-  // snapshot (with receipts) into IndexedDB scoped to the active owner.
+  // Automatic background sync when returning online, switching back to tab, or every 30s
+  useEffect(() => {
+    if (!readyForData || storageMode !== 'cloud' || !cloudUser) return;
+    const uid = cloudUser.uid;
+
+    const trigger = () => {
+      if (document.visibilityState === 'visible') {
+        void syncCloudData(uid, false);
+      }
+    };
+
+    window.addEventListener('online', trigger);
+    document.addEventListener('visibilitychange', trigger);
+    const interval = window.setInterval(() => {
+      if (navigator.onLine && document.visibilityState === 'visible') {
+        void syncCloudData(uid, false);
+      }
+    }, 30000);
+
+    return () => {
+      window.removeEventListener('online', trigger);
+      document.removeEventListener('visibilitychange', trigger);
+      window.clearInterval(interval);
+    };
+  }, [readyForData, storageMode, cloudUser, syncCloudData]);
+
+  // Automatic local self-backup scoped to active owner
   const autoBackupReady = readyForData && !loading && !loadError;
   useEffect(() => {
     if (!autoBackupReady) return;
     const isEmpty =
-      snapshot.companies.length === 0 && snapshot.factors.length === 0 && snapshot.payments.length === 0;
-    // Never overwrite good history with an empty store.
+      snapshot.companies.length === 0 &&
+      snapshot.factors.length === 0 &&
+      snapshot.payments.length === 0;
     if (isEmpty) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -248,7 +342,6 @@ export default function App() {
             getReceipts: () => storage.getAllReceipts(),
           });
           if (cancelled) return;
-          // Refresh the settings list only when a new backup was actually written.
           if (!latestBefore || latestBefore.id !== result.id) {
             setBackupVersion((v) => v + 1);
           }
@@ -273,8 +366,6 @@ export default function App() {
     return result;
   };
 
-  // Home-page button: download a complete JSON backup (with receipts) so it can
-  // be imported on another laptop/phone or kept off-device.
   const handleDownloadBackupFile = async (): Promise<void> => {
     await exportJsonBackup(snapshot, true);
   };
@@ -282,7 +373,6 @@ export default function App() {
   const handleRestoreBackup = async (id: string): Promise<void> => {
     const bundle = await getBackupBundle(id);
     if (!bundle) throw new Error('پشتیبان موردنظر پیدا نشد.');
-    // Safety net: snapshot the current state first so a restore can itself be undone.
     try {
       await createBackup(snapshot, 'pre-restore', {
         ownerId: backupOwnerId,
@@ -297,11 +387,10 @@ export default function App() {
       factors: normalizeFactorSerials(bundle.factors).factors,
       payments: bundle.payments,
     };
-    // Only replace receipts when the backup actually contains them, so restoring
-    // a receipts-less backup never wipes existing receipt images.
     await storage.replaceAll(restored, bundle.receipts);
-    if (storageMode === 'local') {
-      setSnapshot(restored);
+    setSnapshot(restored);
+    if (storageMode === 'cloud' && cloudUser) {
+      await refreshPendingCount(cloudUser.uid);
     }
     setBackupVersion((v) => v + 1);
     showToast('داده‌ها با موفقیت از پشتیبان بازیابی شد.');
@@ -326,23 +415,27 @@ export default function App() {
   const handleUseLocalMode = useCallback(() => {
     setLocalOnlyOverride(true);
     setLocalOnlyOverrideState(true);
-    setStorageMode('local');
+    setStorageMode('local', null);
     setSnapshot(EMPTY_SNAPSHOT);
+    setPendingSyncCount(0);
     setView({ kind: 'departments' });
     setLoadError('');
     setUnlocked(isSessionUnlocked());
   }, []);
 
-  const handleSwitchToCloudAuth = useCallback(() => {
+  const handleSwitchToCloudAuth = useCallback(async () => {
     setSettingsOpen(false);
     setLocalOnlyOverride(false);
     setLocalOnlyOverrideState(false);
-    setStorageMode('firebase');
     setSnapshot(EMPTY_SNAPSHOT);
     setView({ kind: 'departments' });
     setLoadError('');
     setSessionUnlocked(false);
     setUnlocked(false);
+    setAuthReady(false);
+    const { user } = await fetchSessionUser();
+    setCloudUser(user);
+    setAuthReady(true);
   }, []);
 
   const handleSignOut = useCallback(async () => {
@@ -353,7 +446,9 @@ export default function App() {
     setPreviewFactor(null);
     setConfirmState(null);
     await signOutAccount();
+    setCloudUser(null);
     setSnapshot(EMPTY_SNAPSHOT);
+    setPendingSyncCount(0);
     setView({ kind: 'departments' });
     setSessionUnlocked(false);
     setUnlocked(false);
@@ -418,17 +513,21 @@ export default function App() {
   const hasAnyData =
     snapshot.companies.length > 0 || snapshot.factors.length > 0 || snapshot.payments.length > 0;
 
-  // Scroll to top when switching views in this SPA
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [view]);
 
-  // Keep view consistent if active company was deleted externally (e.g., cloud sync or sample clear)
   useEffect(() => {
     if (view.kind === 'company' && !loading && !activeCompany) {
       setView({ kind: 'directory', department: view.department });
     }
   }, [view, loading, activeCompany]);
+
+  const afterMutation = useCallback(async () => {
+    if (storageMode === 'cloud' && cloudUser) {
+      await refreshPendingCount(cloudUser.uid);
+    }
+  }, [storageMode, cloudUser, refreshPendingCount]);
 
   // CRUD handlers
   const handleSaveCompany = async (data: {
@@ -453,16 +552,20 @@ export default function App() {
           updatedAt: now,
         };
 
-    await storage.saveCompany(company);
-    if (storageMode === 'local') {
+    try {
+      await storage.saveCompany(company);
       setSnapshot((prev) => ({
         ...prev,
         companies: editing
           ? prev.companies.map((c) => (c.id === company.id ? company : c))
           : [...prev.companies, company],
       }));
+      await afterMutation();
+      showToast(editing ? 'اطلاعات شرکت به‌روزرسانی شد.' : `«${company.name}» اضافه شد.`);
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
     }
-    showToast(editing ? 'اطلاعات شرکت به‌روزرسانی شد.' : `«${company.name}» اضافه شد.`);
   };
 
   const handleSaveFactor = async (
@@ -498,7 +601,6 @@ export default function App() {
       ? {
           ...editing,
           ...data,
-          // Sequential number is assigned once and never changes on edit.
           serialNumber: editing.serialNumber,
           totalAmount: roundCurrency(data.totalAmount),
           hasReceipt,
@@ -518,27 +620,26 @@ export default function App() {
           updatedAt: now,
         };
 
-    await storage.saveFactor(factor, finalReceipt, removeExistingReceipt);
-    if (storageMode === 'local') {
+    try {
+      await storage.saveFactor(factor, finalReceipt, removeExistingReceipt);
       setSnapshot((prev) => ({
         ...prev,
         factors: editing
           ? prev.factors.map((f) => (f.id === factor.id ? factor : f))
           : [...prev.factors, factor],
       }));
+      await afterMutation();
+      showToast(
+        editing
+          ? 'فاکتور به‌روزرسانی شد.'
+          : `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} ذخیره شد.`
+      );
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
     }
-    showToast(
-      editing
-        ? 'فاکتور به‌روزرسانی شد.'
-        : `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} ذخیره شد.`
-    );
   };
 
-  /**
-   * Saves a reviewed factor from the AI quick-import dialog: finds the matching
-   * company/person in the detected department (or creates it), then records
-   * the factor with the next sequential number.
-   */
   const handleQuickImportSave = async (
     draft: QuickImportDraft,
     receipt: ReceiptImage | null
@@ -585,7 +686,6 @@ export default function App() {
     try {
       await storage.saveFactor(factor, finalReceipt);
     } catch (err) {
-      // Do not leave behind an orphan company when the factor itself failed to save.
       if (createdCompany && company) {
         try {
           await storage.deleteCompanyCascade(company.id, [], []);
@@ -593,16 +693,16 @@ export default function App() {
           console.warn('Cleanup of orphan company failed:', cleanupErr);
         }
       }
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       throw err;
     }
 
-    if (storageMode === 'local') {
-      setSnapshot((prev) => ({
-        companies: createdCompany ? [...prev.companies, company] : prev.companies,
-        factors: [...prev.factors, factor],
-        payments: prev.payments,
-      }));
-    }
+    setSnapshot((prev) => ({
+      companies: createdCompany ? [...prev.companies, company] : prev.companies,
+      factors: [...prev.factors, factor],
+      payments: prev.payments,
+    }));
+    await afterMutation();
 
     showToast(
       `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} برای «${company.name}» ثبت شد.`
@@ -654,16 +754,20 @@ export default function App() {
           updatedAt: now,
         };
 
-    await storage.savePayment(payment);
-    if (storageMode === 'local') {
+    try {
+      await storage.savePayment(payment);
       setSnapshot((prev) => ({
         ...prev,
         payments: existing
           ? prev.payments.map((p) => (p.id === payment.id ? payment : p))
           : [...prev.payments, payment],
       }));
+      await afterMutation();
+      showToast(existing ? 'پرداخت به‌روزرسانی شد.' : 'پرداخت ثبت شد.');
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
     }
-    showToast(existing ? 'پرداخت به‌روزرسانی شد.' : 'پرداخت ثبت شد.');
   };
 
   const handleConfirmDelete = async () => {
@@ -682,16 +786,15 @@ export default function App() {
         const paymentIdSet = new Set(paymentIds);
 
         await storage.deleteCompanyCascade(companyId, factorIds, paymentIds);
-        if (storageMode === 'local') {
-          setSnapshot((prev) => ({
-            companies: prev.companies.filter((c) => c.id !== companyId),
-            factors: prev.factors.filter((f) => !factorIdSet.has(f.id)),
-            payments: prev.payments.filter((p) => !paymentIdSet.has(p.id)),
-          }));
-        }
+        setSnapshot((prev) => ({
+          companies: prev.companies.filter((c) => c.id !== companyId),
+          factors: prev.factors.filter((f) => !factorIdSet.has(f.id)),
+          payments: prev.payments.filter((p) => !paymentIdSet.has(p.id)),
+        }));
         if (view.kind === 'company' && view.companyId === companyId) {
           setView({ kind: 'directory', department: view.department });
         }
+        await afterMutation();
         showToast(`«${confirmState.company.name}» حذف شد.`);
       } else if (confirmState.kind === 'delete_factor') {
         const factorId = confirmState.factor.id;
@@ -701,28 +804,27 @@ export default function App() {
         const paymentIdSet = new Set(paymentIds);
 
         await storage.deleteFactorCascade(factorId, paymentIds);
-        if (storageMode === 'local') {
-          setSnapshot((prev) => ({
-            ...prev,
-            factors: prev.factors.filter((f) => f.id !== factorId),
-            payments: prev.payments.filter((p) => !paymentIdSet.has(p.id)),
-          }));
-        }
+        setSnapshot((prev) => ({
+          ...prev,
+          factors: prev.factors.filter((f) => f.id !== factorId),
+          payments: prev.payments.filter((p) => !paymentIdSet.has(p.id)),
+        }));
+        await afterMutation();
         showToast('فاکتور حذف شد.');
       } else if (confirmState.kind === 'delete_payment') {
         const paymentId = confirmState.payment.id;
         await storage.deletePayment(paymentId);
-        if (storageMode === 'local') {
-          setSnapshot((prev) => ({
-            ...prev,
-            payments: prev.payments.filter((p) => p.id !== paymentId),
-          }));
-        }
+        setSnapshot((prev) => ({
+          ...prev,
+          payments: prev.payments.filter((p) => p.id !== paymentId),
+        }));
+        await afterMutation();
         showToast('پرداخت حذف شد.');
       }
       setConfirmState(null);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'حذف ناموفق بود.', 'err');
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else showToast(err instanceof Error ? err.message : 'حذف ناموفق بود.', 'err');
     } finally {
       setConfirmBusy(false);
     }
@@ -730,8 +832,6 @@ export default function App() {
 
   const handleLoadSampleData = async () => {
     const baseSample = buildSampleData();
-    // Sample factors always have numbers 1..N; shift them after the user's own
-    // factors so loading samples into a non-empty store never creates duplicates.
     const offset = getMaxSerialNumber(snapshot.factors.filter((f) => !f.isSample));
     const sample: StoreSnapshot =
       offset > 0
@@ -743,8 +843,8 @@ export default function App() {
             })),
           }
         : baseSample;
-    await storage.bulkPutSnapshot(sample);
-    if (storageMode === 'local') {
+    try {
+      await storage.bulkPutSnapshot(sample);
       setSnapshot((prev) => {
         const cMap = new Map(prev.companies.map((c) => [c.id, c]));
         for (const c of sample.companies) cMap.set(c.id, c);
@@ -758,8 +858,12 @@ export default function App() {
           payments: Array.from(pMap.values()),
         };
       });
+      await afterMutation();
+      showToast('داده‌های نمونه داروخانه بارگذاری شد.');
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
     }
-    showToast('داده‌های نمونه داروخانه بارگذاری شد.');
   };
 
   const handleClearSampleData = async () => {
@@ -770,20 +874,23 @@ export default function App() {
     const fSet = new Set(fIds);
     const pSet = new Set(pIds);
 
-    await storage.deleteSampleData(cIds, fIds, pIds);
-    if (storageMode === 'local') {
+    try {
+      await storage.deleteSampleData(cIds, fIds, pIds);
       setSnapshot((prev) => ({
         companies: prev.companies.filter((c) => !cSet.has(c.id)),
         factors: prev.factors.filter((f) => !fSet.has(f.id)),
         payments: prev.payments.filter((p) => !pSet.has(p.id)),
       }));
+      await afterMutation();
+      showToast('داده‌های نمونه پاک شد.');
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
     }
-    showToast('داده‌های نمونه پاک شد.');
   };
 
   const handleImportBundle = async (rawJson: string, replaceExisting: boolean) => {
     const bundle = parseImportBundle(rawJson);
-    // Keep a safety copy of the current data before an import touches it.
     try {
       await createBackup(snapshot, 'pre-import', {
         ownerId: backupOwnerId,
@@ -798,14 +905,12 @@ export default function App() {
       factors: bundle.factors,
       payments: bundle.payments,
     };
-    if (replaceExisting) {
-      await storage.replaceAll(snap, bundle.receipts);
-      if (storageMode === 'local') {
+    try {
+      if (replaceExisting) {
+        await storage.replaceAll(snap, bundle.receipts);
         setSnapshot(snap);
-      }
-    } else {
-      await storage.bulkPutSnapshot(snap, bundle.receipts);
-      if (storageMode === 'local') {
+      } else {
+        await storage.bulkPutSnapshot(snap, bundle.receipts);
         setSnapshot((prev) => {
           const cMap = new Map(prev.companies.map((c) => [c.id, c]));
           for (const c of snap.companies) cMap.set(c.id, c);
@@ -820,13 +925,17 @@ export default function App() {
           };
         });
       }
+      await afterMutation();
+      setBackupVersion((v) => v + 1);
+      showToast('پشتیبان با موفقیت وارد شد.');
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
     }
-    setBackupVersion((v) => v + 1);
-    showToast('پشتیبان با موفقیت وارد شد.');
   };
 
   // Cloud Auth Gate
-  if (storageMode === 'firebase') {
+  if (storageMode === 'cloud') {
     if (!authReady) {
       return (
         <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-slate-600">
@@ -835,8 +944,19 @@ export default function App() {
         </main>
       );
     }
-    if (!cloudUser) {
-      return <AuthScreen onUseLocalMode={handleUseLocalMode} />;
+    if (!cloudUser || resetToken) {
+      return (
+        <AuthScreen
+          emailResetEnabled={emailResetEnabled}
+          initialResetToken={resetToken}
+          onAuthenticated={(user) => {
+            setCloudUser(user);
+            clearResetToken();
+          }}
+          onUseLocalMode={handleUseLocalMode}
+          onClearResetToken={clearResetToken}
+        />
+      );
     }
   }
 
@@ -845,8 +965,8 @@ export default function App() {
     return (
       <PinLockScreen
         onUnlock={handleUnlock}
-        accountLabel={storageMode === 'firebase' ? cloudUser?.email : undefined}
-        onSignOut={storageMode === 'firebase' ? () => void handleSignOut() : undefined}
+        accountLabel={storageMode === 'cloud' ? cloudUser?.email : undefined}
+        onSignOut={storageMode === 'cloud' ? () => void handleSignOut() : undefined}
       />
     );
   }
@@ -864,10 +984,17 @@ export default function App() {
         statsActive={view.kind === 'stats'}
         storageMode={storageMode}
         accountLabel={cloudUser ? cloudUser.displayName || cloudUser.email : null}
+        pendingSyncCount={pendingSyncCount}
+        syncing={syncing}
         showLockButton={pinRequired}
         onGoHome={() => setView({ kind: 'departments' })}
         onOpenStats={() => setView({ kind: 'stats', scope: 'all' })}
         onSwitchDepartment={(dept) => setView({ kind: 'directory', department: dept })}
+        onSyncNow={
+          storageMode === 'cloud' && cloudUser
+            ? () => void syncCloudData(cloudUser.uid, true)
+            : undefined
+        }
         onOpenSettings={() => setSettingsOpen(true)}
         onLock={handleLock}
       />
@@ -1015,12 +1142,19 @@ export default function App() {
         storageMode={storageMode}
         cloudAvailable={cloudAvailable}
         cloudUser={cloudUser}
+        pendingSyncCount={pendingSyncCount}
+        syncing={syncing}
         snapshot={snapshot}
         hasSampleData={hasSampleData}
         backupVersion={backupVersion}
         onClose={() => setSettingsOpen(false)}
+        onSyncNow={
+          storageMode === 'cloud' && cloudUser
+            ? () => syncCloudData(cloudUser.uid, true)
+            : undefined
+        }
         onSignOut={handleSignOut}
-        onSwitchToCloudAuth={handleSwitchToCloudAuth}
+        onSwitchToCloudAuth={() => void handleSwitchToCloudAuth()}
         onPinUpdated={() => setPinConfigVersion((v) => v + 1)}
         onLoadSampleData={handleLoadSampleData}
         onClearSampleData={handleClearSampleData}

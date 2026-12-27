@@ -183,7 +183,7 @@ export interface QuickImportResult {
   createdCompany: boolean;
 }
 
-export type StorageMode = 'local' | 'firebase';
+export type StorageMode = 'local' | 'cloud';
 
 export type BackupReason = 'auto' | 'manual' | 'pre-restore' | 'pre-import';
 

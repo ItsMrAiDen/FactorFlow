@@ -30,8 +30,7 @@ function offlineServiceWorker(): Plugin {
       const bundled = Object.keys(bundle)
         .filter((fileName) => PRECACHE_PATTERN.test(fileName) && !fileName.endsWith('.map'))
         .map((fileName) => `/${fileName}`);
-      // Large lazy chunks (Firebase / Gemini scanner) stay network-only; they
-      // need internet anyway and should not slow down the first offline install.
+      // Lazy chunks (Gemini scanner) stay network-only so first offline install stays fast.
       const entryAndShell = bundled.filter((url) => {
         const file = bundle[url.slice(1)];
         // Keep styles/icons/fonts and static chunks; drop lazy dynamic-import chunks.
@@ -74,6 +73,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

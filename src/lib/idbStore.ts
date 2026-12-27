@@ -10,7 +10,7 @@ import type {
 } from '../types';
 
 const DB_NAME = 'factorflow_db_v1';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORES = {
   companies: 'companies',
@@ -19,7 +19,29 @@ const STORES = {
   receipts: 'receipts',
   backups: 'backups',
   backupData: 'backupData',
+  cloudSnapshots: 'cloudSnapshots',
+  syncOutbox: 'syncOutbox',
+  cloudReceipts: 'cloudReceipts',
 } as const;
+
+export interface CloudSnapshotCache extends StoreSnapshot {
+  uid: string;
+  updatedAt: string;
+}
+
+export interface OutboxEntry {
+  id: string;
+  uid: string;
+  createdAt: string;
+  op: Record<string, unknown>;
+}
+
+export interface CloudReceiptEntry {
+  key: string; // `${uid}:${factorId}`
+  uid: string;
+  factorId: string;
+  receipt: ReceiptImage;
+}
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -53,6 +75,17 @@ function openDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORES.backupData)) {
         db.createObjectStore(STORES.backupData, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORES.cloudSnapshots)) {
+        db.createObjectStore(STORES.cloudSnapshots, { keyPath: 'uid' });
+      }
+      if (!db.objectStoreNames.contains(STORES.syncOutbox)) {
+        const s = db.createObjectStore(STORES.syncOutbox, { keyPath: 'id' });
+        s.createIndex('uid', 'uid', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORES.cloudReceipts)) {
+        const s = db.createObjectStore(STORES.cloudReceipts, { keyPath: 'key' });
+        s.createIndex('uid', 'uid', { unique: false });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -285,6 +318,103 @@ export const idbStore = {
     await runTx([STORES.backups, STORES.backupData], 'readwrite', (tx) => {
       tx.objectStore(STORES.backups).delete(id);
       tx.objectStore(STORES.backupData).delete(id);
+    });
+  },
+
+  // ---- Cloud offline cache & sync outbox (per-uid) ----
+
+  async getCloudSnapshot(uid: string): Promise<CloudSnapshotCache | null> {
+    const db = await openDB();
+    const tx = db.transaction([STORES.cloudSnapshots], 'readonly');
+    const item = await reqToPromise<CloudSnapshotCache | undefined>(
+      tx.objectStore(STORES.cloudSnapshots).get(uid)
+    );
+    return item ?? null;
+  },
+
+  async putCloudSnapshot(uid: string, snapshot: StoreSnapshot): Promise<void> {
+    const record: CloudSnapshotCache = {
+      uid,
+      companies: snapshot.companies,
+      factors: snapshot.factors,
+      payments: snapshot.payments,
+      updatedAt: new Date().toISOString(),
+    };
+    await runTx([STORES.cloudSnapshots], 'readwrite', (tx) => {
+      tx.objectStore(STORES.cloudSnapshots).put(record);
+    });
+  },
+
+  async listOutbox(uid: string): Promise<OutboxEntry[]> {
+    const db = await openDB();
+    const tx = db.transaction([STORES.syncOutbox], 'readonly');
+    const index = tx.objectStore(STORES.syncOutbox).index('uid');
+    const list = await reqToPromise<OutboxEntry[]>(index.getAll(uid));
+    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  },
+
+  async enqueueOutbox(entry: OutboxEntry): Promise<void> {
+    await runTx([STORES.syncOutbox], 'readwrite', (tx) => {
+      tx.objectStore(STORES.syncOutbox).put(entry);
+    });
+  },
+
+  async removeOutboxEntries(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await runTx([STORES.syncOutbox], 'readwrite', (tx) => {
+      const store = tx.objectStore(STORES.syncOutbox);
+      for (const id of ids) store.delete(id);
+    });
+  },
+
+  async getCloudReceipt(uid: string, factorId: string): Promise<ReceiptImage | null> {
+    const db = await openDB();
+    const tx = db.transaction([STORES.cloudReceipts], 'readonly');
+    const item = await reqToPromise<CloudReceiptEntry | undefined>(
+      tx.objectStore(STORES.cloudReceipts).get(`${uid}:${factorId}`)
+    );
+    return item?.receipt ?? null;
+  },
+
+  async putCloudReceipt(uid: string, receipt: ReceiptImage): Promise<void> {
+    const entry: CloudReceiptEntry = {
+      key: `${uid}:${receipt.id}`,
+      uid,
+      factorId: receipt.id,
+      receipt,
+    };
+    await runTx([STORES.cloudReceipts], 'readwrite', (tx) => {
+      tx.objectStore(STORES.cloudReceipts).put(entry);
+    });
+  },
+
+  async deleteCloudReceipt(uid: string, factorId: string): Promise<void> {
+    await runTx([STORES.cloudReceipts], 'readwrite', (tx) => {
+      tx.objectStore(STORES.cloudReceipts).delete(`${uid}:${factorId}`);
+    });
+  },
+
+  async getAllCloudReceipts(uid: string): Promise<ReceiptImage[]> {
+    const db = await openDB();
+    const tx = db.transaction([STORES.cloudReceipts], 'readonly');
+    const index = tx.objectStore(STORES.cloudReceipts).index('uid');
+    const entries = await reqToPromise<CloudReceiptEntry[]>(index.getAll(uid));
+    return entries.map((e) => e.receipt);
+  },
+
+  async replaceCloudReceipts(uid: string, receipts: ReceiptImage[]): Promise<void> {
+    const existing = await this.getAllCloudReceipts(uid);
+    await runTx([STORES.cloudReceipts], 'readwrite', (tx) => {
+      const store = tx.objectStore(STORES.cloudReceipts);
+      for (const r of existing) store.delete(`${uid}:${r.id}`);
+      for (const r of receipts) {
+        store.put({
+          key: `${uid}:${r.id}`,
+          uid,
+          factorId: r.id,
+          receipt: r,
+        } satisfies CloudReceiptEntry);
+      }
     });
   },
 };

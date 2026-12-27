@@ -32,7 +32,7 @@ import {
   savePin,
   verifyPin,
 } from '../lib/auth';
-import { changeAccountPassword, describeAuthError, type CloudUser } from '../lib/firebaseAuth';
+import { changeAccountPassword, describeAuthError, type CloudUser } from '../lib/cloudAuth';
 import { getRawLocalGeminiKey, isGeminiKeyFromEnv, saveGeminiKey } from '../lib/scanner';
 import { exportCsv, exportJsonBackup, parseImportBundle } from '../lib/storage';
 import { MAX_AUTO_BACKUPS, MAX_PROTECTED_BACKUPS, downloadBackup, listBackups } from '../lib/backups';
@@ -53,10 +53,13 @@ interface SettingsModalProps {
   storageMode: StorageMode;
   cloudAvailable: boolean;
   cloudUser: CloudUser | null;
+  pendingSyncCount?: number;
+  syncing?: boolean;
   snapshot: StoreSnapshot;
   hasSampleData: boolean;
   backupVersion: number;
   onClose: () => void;
+  onSyncNow?: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onSwitchToCloudAuth: () => void;
   onPinUpdated: () => void;
@@ -72,10 +75,13 @@ export function SettingsModal({
   storageMode,
   cloudAvailable,
   cloudUser,
+  pendingSyncCount = 0,
+  syncing = false,
   snapshot,
   hasSampleData,
   backupVersion,
   onClose,
+  onSyncNow,
   onSignOut,
   onSwitchToCloudAuth,
   onPinUpdated,
@@ -124,7 +130,7 @@ export function SettingsModal({
 
   const envPin = isUsingEnvPin();
   const envGemini = isGeminiKeyFromEnv();
-  const ownerId = cloudUser && storageMode === 'firebase' ? cloudUser.uid : 'local';
+  const ownerId = cloudUser && storageMode === 'cloud' ? cloudUser.uid : 'local';
 
   useEffect(() => {
     if (!open) return;
@@ -434,7 +440,7 @@ export function SettingsModal({
         {activeTab === 'security' && (
           <>
             {/* Account / Storage Mode Card */}
-            {storageMode === 'firebase' && cloudUser ? (
+            {storageMode === 'cloud' && cloudUser ? (
               <section className="rounded-xl border border-teal-200 bg-teal-50/50 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
@@ -449,19 +455,34 @@ export function SettingsModal({
                         {cloudUser.email}
                       </div>
                       <p className="mt-0.5 text-teal-800">
-                        همگام‌سازی خصوصی بین گوشی و لپ‌تاپ فعال است (آفلاین و آنلاین).
+                        {pendingSyncCount > 0
+                          ? `${formatNumber(pendingSyncCount)} تغییر آفلاین در انتظار همگام‌سازی است.`
+                          : 'همگام‌سازی خصوصی بین گوشی و لپ‌تاپ فعال است (آفلاین و آنلاین).'}
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={accountBusy}
-                    onClick={() => void onSignOut()}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>خروج از حساب</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onSyncNow && (
+                      <button
+                        type="button"
+                        disabled={syncing || accountBusy}
+                        onClick={() => void onSyncNow()}
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50"
+                      >
+                        <RotateCcw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                        <span>{syncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی الان'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={accountBusy}
+                      onClick={() => void onSignOut()}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>خروج از حساب</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Change Account Password */}

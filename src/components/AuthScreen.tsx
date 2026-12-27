@@ -11,20 +11,32 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
+  confirmPasswordReset,
   describeAuthError,
   registerWithEmail,
   sendPasswordReset,
   signInWithEmail,
-} from '../lib/firebaseAuth';
+  type CloudUser,
+} from '../lib/cloudAuth';
 
 interface AuthScreenProps {
+  emailResetEnabled: boolean;
+  initialResetToken?: string | null;
+  onAuthenticated: (user: CloudUser) => void;
   onUseLocalMode: () => void;
+  onClearResetToken?: () => void;
 }
 
-type AuthMode = 'login' | 'register' | 'reset';
+type AuthMode = 'login' | 'register' | 'reset' | 'confirm_reset';
 
-export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
-  const [mode, setMode] = useState<AuthMode>('login');
+export function AuthScreen({
+  emailResetEnabled,
+  initialResetToken,
+  onAuthenticated,
+  onUseLocalMode,
+  onClearResetToken,
+}: AuthScreenProps) {
+  const [mode, setMode] = useState<AuthMode>(initialResetToken ? 'confirm_reset' : 'login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +50,9 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
     setMode(next);
     setError('');
     setInfo('');
+    if (next !== 'confirm_reset') {
+      onClearResetToken?.();
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -45,6 +60,31 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
     if (busy) return;
     setError('');
     setInfo('');
+
+    if (mode === 'confirm_reset') {
+      if (password.length < 6) {
+        setError('رمز عبور جدید باید حداقل ۶ کاراکتر باشد.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('رمز عبور و تکرار آن یکسان نیستند.');
+        return;
+      }
+      setBusy(true);
+      try {
+        await confirmPasswordReset(initialResetToken ?? '', password);
+        setPassword('');
+        setConfirmPassword('');
+        onClearResetToken?.();
+        setMode('login');
+        setInfo('رمز عبور با موفقیت تغییر یافت. اکنون با رمز جدید وارد شوید.');
+      } catch (err) {
+        setError(describeAuthError(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
@@ -56,7 +96,7 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
       setBusy(true);
       try {
         await sendPasswordReset(cleanEmail);
-        setInfo('ایمیل بازیابی رمز عبور ارسال شد. صندوق ورودی (و پوشه Spam) خود را بررسی کنید.');
+        setInfo('اگر حسابی با این ایمیل ثبت شده باشد، لینک بازیابی ارسال شد.');
       } catch (err) {
         setError(describeAuthError(err));
       } finally {
@@ -77,11 +117,11 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
 
     setBusy(true);
     try {
-      if (mode === 'login') {
-        await signInWithEmail(cleanEmail, password);
-      } else {
-        await registerWithEmail(cleanEmail, password, displayName);
-      }
+      const user =
+        mode === 'login'
+          ? await signInWithEmail(cleanEmail, password)
+          : await registerWithEmail(cleanEmail, password, displayName);
+      onAuthenticated(user);
     } catch (err) {
       setError(describeAuthError(err));
     } finally {
@@ -103,17 +143,21 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
               ? 'ورود به حساب کاربری'
               : mode === 'register'
                 ? 'ساخت حساب جدید'
-                : 'بازیابی رمز عبور'}
+                : mode === 'confirm_reset'
+                  ? 'تنظیم رمز عبور جدید'
+                  : 'بازیابی رمز عبور'}
           </h1>
           <p className="mt-1.5 text-xs leading-6 text-slate-600">
             {mode === 'reset'
-              ? 'ایمیل خود را وارد کنید تا لینک تغییر رمز عبور برای شما ارسال شود.'
-              : 'با حساب شخصی خود، فاکتورها و پرداخت‌ها به‌صورت خصوصی بین گوشی و لپ‌تاپ همگام می‌شوند و به‌صورت آفلاین نیز در دسترس‌اند.'}
+              ? 'ایمیل خود را وارد کنید تا لینک تغییر رمز عبور برایتان ارسال شود.'
+              : mode === 'confirm_reset'
+                ? 'رمز عبور جدید حساب خود را وارد کنید.'
+                : 'با حساب شخصی خود، فاکتورها و پرداخت‌ها به‌صورت خصوصی بین گوشی و لپ‌تاپ همگام می‌شوند و به‌صورت آفلاین نیز در دسترس‌اند.'}
           </p>
         </div>
 
         {/* Mode Tabs */}
-        {mode !== 'reset' && (
+        {(mode === 'login' || mode === 'register') && (
           <div
             role="tablist"
             aria-label="حالت ورود یا ثبت‌نام"
@@ -170,29 +214,39 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
             </div>
           )}
 
-          <div>
-            <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-slate-700">
-              ایمیل <span className="text-red-600">*</span>
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              dir="ltr"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              disabled={busy}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
-            />
-          </div>
+          {mode !== 'confirm_reset' && (
+            <div>
+              <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-slate-700">
+                ایمیل <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                dir="ltr"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                disabled={busy}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-end text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+              />
+            </div>
+          )}
+
+          {mode === 'reset' && !emailResetEnabled && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
+              ارسال ایمیل بازیابی در این سرور تنظیم نشده است (`RESEND_API_KEY`). در صورت ورود به
+              حساب می‌توانید رمز خود را از «تنظیمات ← حساب و امنیت» تغییر دهید.
+            </div>
+          )}
 
           {mode !== 'reset' && (
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label htmlFor="auth-password" className="text-xs font-semibold text-slate-700">
-                  رمز عبور <span className="text-red-600">*</span>
+                  {mode === 'confirm_reset' ? 'رمز عبور جدید' : 'رمز عبور'}{' '}
+                  <span className="text-red-600">*</span>
                 </label>
                 {mode === 'login' && (
                   <button
@@ -230,7 +284,7 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
             </div>
           )}
 
-          {mode === 'register' && (
+          {(mode === 'register' || mode === 'confirm_reset') && (
             <div>
               <label
                 htmlFor="auth-confirm-password"
@@ -274,7 +328,7 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
 
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || (mode === 'reset' && !emailResetEnabled)}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
           >
             {busy ? (
@@ -291,11 +345,13 @@ export function AuthScreen({ onUseLocalMode }: AuthScreenProps) {
                   ? 'ورود به FactorFlow'
                   : mode === 'register'
                     ? 'ساخت حساب و شروع'
-                    : 'ارسال لینک بازیابی'}
+                    : mode === 'confirm_reset'
+                      ? 'ذخیره رمز عبور جدید'
+                      : 'ارسال لینک بازیابی'}
             </span>
           </button>
 
-          {mode === 'reset' && (
+          {(mode === 'reset' || mode === 'confirm_reset') && (
             <button
               type="button"
               onClick={() => switchMode('login')}

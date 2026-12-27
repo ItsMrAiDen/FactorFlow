@@ -2,10 +2,12 @@ import {
   ArrowLeftRight,
   ChartColumn,
   Cloud,
+  CloudOff,
   HardDrive,
   Lock,
   Pill,
   Receipt,
+  RefreshCw,
   Settings,
   Sparkles,
 } from 'lucide-react';
@@ -16,10 +18,13 @@ interface HeaderProps {
   statsActive: boolean;
   storageMode: StorageMode;
   accountLabel?: string | null;
+  pendingSyncCount?: number;
+  syncing?: boolean;
   showLockButton: boolean;
   onGoHome: () => void;
   onOpenStats: () => void;
   onSwitchDepartment: (target: DepartmentId) => void;
+  onSyncNow?: () => void;
   onOpenSettings: () => void;
   onLock: () => void;
 }
@@ -29,10 +34,13 @@ export function Header({
   statsActive,
   storageMode,
   accountLabel,
+  pendingSyncCount = 0,
+  syncing = false,
   showLockButton,
   onGoHome,
   onOpenStats,
   onSwitchDepartment,
+  onSyncNow,
   onOpenSettings,
   onLock,
 }: HeaderProps) {
@@ -104,26 +112,46 @@ export function Header({
             </button>
           )}
 
-          <span
-            className="hidden max-w-[160px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 md:inline-flex"
-            title={
-              storageMode === 'firebase'
-                ? `حساب ابری فعال: ${accountLabel || 'همگام‌سازی‌شده'}`
-                : 'ذخیره‌شده به‌صورت محلی در IndexedDB مرورگر'
-            }
-          >
-            {storageMode === 'firebase' ? (
-              <>
+          {storageMode === 'cloud' ? (
+            <button
+              type="button"
+              onClick={onSyncNow}
+              disabled={syncing}
+              className={`hidden max-w-[175px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium md:inline-flex ${
+                pendingSyncCount > 0
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+              title={
+                pendingSyncCount > 0
+                  ? `${pendingSyncCount} تغییر در انتظار همگام‌سازی — برای همگام‌سازی کلیک کنید`
+                  : `حساب ابری همگام‌سازی‌شده: ${accountLabel || ''} — برای به‌روزرسانی کلیک کنید`
+              }
+            >
+              {syncing ? (
+                <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin text-teal-700" />
+              ) : pendingSyncCount > 0 ? (
+                <CloudOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+              ) : (
                 <Cloud className="h-3.5 w-3.5 shrink-0 text-teal-700" />
-                <span className="truncate">{accountLabel || 'ابری'}</span>
-              </>
-            ) : (
-              <>
-                <HardDrive className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                <span>محلی</span>
-              </>
-            )}
-          </span>
+              )}
+              <span className="truncate">
+                {syncing
+                  ? 'در حال همگام‌سازی...'
+                  : pendingSyncCount > 0
+                    ? 'در صف همگام‌سازی'
+                    : accountLabel || 'ابری'}
+              </span>
+            </button>
+          ) : (
+            <span
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 md:inline-flex"
+              title="ذخیره‌شده به‌صورت محلی در IndexedDB مرورگر"
+            >
+              <HardDrive className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span>محلی</span>
+            </span>
+          )}
 
           <button
             type="button"

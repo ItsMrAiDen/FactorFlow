@@ -13,8 +13,7 @@ import {
   type StoreSnapshot,
 } from '../types';
 import { idbStore } from './idbStore';
-import { firestoreStore } from './firestoreStore';
-import { hasFirebaseEnv } from './firebaseClient';
+import { cloudStore, setCloudUserScope } from './cloudStore';
 import {
   TOMAN_TO_RIAL,
   csvEscape,
@@ -27,20 +26,17 @@ import { normalizeFactorSerials } from './serials';
 
 let currentMode: StorageMode = 'local';
 
-export function setStorageMode(mode: StorageMode): void {
+export function setStorageMode(mode: StorageMode, uid?: string | null): void {
   currentMode = mode;
+  setCloudUserScope(mode === 'cloud' ? uid ?? null : null);
 }
 
 export function getStorageMode(): StorageMode {
   return currentMode;
 }
 
-export function canUseCloudSync(): boolean {
-  return hasFirebaseEnv();
-}
-
 function activeStore() {
-  return currentMode === 'firebase' ? firestoreStore : idbStore;
+  return currentMode === 'cloud' ? cloudStore : idbStore;
 }
 
 export const storage = {
@@ -50,8 +46,6 @@ export const storage = {
 
   async loadAll(): Promise<StoreSnapshot> {
     const snap = await activeStore().loadAll();
-    // One-time upgrade for stores created before sequential factor numbers existed:
-    // give legacy factors stable numbers and save them back.
     const { factors, updated } = normalizeFactorSerials(snap.factors);
     if (updated.length > 0) {
       try {
@@ -61,15 +55,6 @@ export const storage = {
       }
     }
     return { ...snap, factors };
-  },
-
-  subscribeIfCloud(
-    uid: string | null,
-    onUpdate: (snapshot: StoreSnapshot) => void,
-    onError: (err: Error) => void
-  ): Promise<(() => void) | null> {
-    if (currentMode !== 'firebase' || !uid) return Promise.resolve(null);
-    return firestoreStore.subscribeAll(uid, onUpdate, onError);
   },
 
   saveCompany(company: Company): Promise<void> {
