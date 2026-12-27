@@ -4,7 +4,7 @@
 1. Pre-set a shared store PIN
 2. Enable **Smart Photo Scanning** with a free Gemini API key
 3. Turn on **Phone + Laptop Cloud Sync** with free Firebase Firestore
-4. Deploy FactorFlow online for free (Vercel or Netlify) so your slow laptop just opens a bookmark
+4. Deploy FactorFlow online for free (Vercel or Netlify) so any laptop or phone can open and install it from a link
 
 ---
 
@@ -112,13 +112,13 @@ VITE_FIREBASE_APP_ID=1:1234567890:web:abcdef
 
 6. Restart or redeploy FactorFlow. The header badge will switch from **Local** to **Cloud**.
 
-> **Note:** Compressed receipt photos are stored in a separate `receipts` subcollection (each kept under ~120 KB) so loading company and factor tables stays instant even on older hardware.
+> **Note:** Compressed receipt photos are stored in a separate `receipts` subcollection (each kept under ~120 KB) so loading company and factor tables remains fast and responsive on any device.
 
 ---
 
 ## 5. Free Deployment (Vercel or Netlify)
 
-Deploying online lets your slow store laptop open a bookmarked link—no code or Node.js needed on the laptop, and your phone can access it from anywhere!
+Deploying online lets you open and install FactorFlow from a clean HTTPS link on any desktop or smartphone—no code or Node.js required on client devices.
 
 ### Deploy on Vercel (Free)
 1. Push this folder to a private GitHub repository.

@@ -1,87 +1,117 @@
 # FactorFlow
 
-**A fast, offline-first PWA for managing supplier invoices ("factors"), purchase histories, and installment settlements — built specifically for low-end laptops and mobile devices.**
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06b6d4?logo=tailwindcss&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-6-646cff?logo=vite&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-Offline--First-0f766e)
+![License: MIT](https://img.shields.io/badge/License-MIT-slate)
 
-FactorFlow starts completely empty with **zero pre-loaded personal or store data**, runs locally out of the box using browser `IndexedDB`, and optionally syncs across phone and desktop via Firebase Firestore. Its UI is designed in **Persian (RTL)** with full **Jalali (Persian) + Gregorian** calendar support and **Toman / Rial** dual-currency formatting.
+**An offline-first Progressive Web App (PWA) for managing supplier invoices ("factors"), purchase histories, and installment settlements across desktop and mobile.**
 
----
+FactorFlow works immediately out of the box with zero backend required — starting completely empty so anyone can launch it locally or install it as a standalone app and enter their own data privately. For teams and multi-device workflows, optional Firebase integration enables seamless offline-capable synchronization between phone and desktop.
 
-## Key Features
-
-- **Two Isolated Departments:** Manage **Medicine & Pharmaceuticals** and **Cosmetics, Beauty & Personal Care** separately, each with its own supplier directory, totals, and settlement progress, plus a combined store overview.
-- **Per-Factor Installment Settlements:** Log partial or full payments (`Cash`, `Bank Transfer`, `Card`, `Check`, `Other`), use the one-click **Settle Remaining** helper, and automatically track overpayments (switching direction state to receivable/payable).
-- **Permanent Sequential Factor Numbers:** Auto-assigned `#1, #2, #3...` serial numbers alongside printed invoice numbers for instant search and filing.
-- **Smart Invoice Input (Photo, Text & AI):**
-  - **Camera / Photo Scan:** Client-side HTML5 Canvas resizing (`1200px` scan + `<120 KB` compressed receipt attachment) with optional **Gemini (`gemini-2.5-flash`)** JSON extraction.
-  - **Messy Text Parser + AI:** Paste raw invoice messages from SMS, WhatsApp, or OCR apps — Gemini (or the built-in Persian/English heuristic parser offline) extracts supplier, department, date, total amount (converting Rials to Tomans), and product summaries for review before saving.
-- **Analytics & Monthly Drill-Downs:** Pure-CSS bar charts and KPI cards tracking monthly spending by Jalali month, top suppliers, unpaid debt rankings, payment method breakdowns, and per-company analytics.
-- **Privacy PIN Lock:** Touch- and keyboard-friendly 4–6 digit PIN screen (salted SHA-256 hash in `localStorage`, unlocked state scoped to `sessionStorage`).
-- **Automatic Local Self-Backups & Exports:** Versioned `IndexedDB` snapshots with one-click restore, manual JSON export/import (with optional receipt photos), and UTF-8 Excel-ready CSV exports.
-- **Offline-Ready Installable PWA:** Custom Vite service worker precaches the app shell and `Vazirmatn` font so it installs on desktop or mobile and works with no internet connection.
+> **Localization:** FactorFlow features a **Persian (RTL)** interface with native **Jalali + Gregorian** dual calendar support, **Toman / Rial** dual-currency formatting, and bundled `Vazirmatn` typography for crisp offline rendering.
 
 ---
 
-## Engineering & Performance Highlights
+## Key Capabilities
 
-- **Feather-Light Footprint:** Built with React 19, TypeScript, Tailwind CSS v4, and Lucide icons — **no** heavy charting libraries (Recharts/Chart.js/D3), **no** animation frameworks, **no** client-side OCR bundles, and **no** GPU-heavy `backdrop-blur` effects.
-- **Lazy Dynamic Chunks:** `@google/genai` and `firebase/firestore` are dynamically imported *only* when used, keeping the initial Local Mode bundle tiny and fast on older hardware.
-- **Separated Receipt Blob Storage:** Compressed receipt photos live in a dedicated `receipts` store/subcollection and are fetched lazily only when opened in the preview modal.
+- **Department-Scoped Accounting:** Separate supplier directories, invoice ledgers, and settlement bars for two distinct departments alongside a unified store-wide summary.
+- **Installment & Overpayment Tracking:** Record partial or full settlements (`Cash`, `Bank Transfer`, `Card`, `Check`, `Other`), settle balances in one click, and automatically track overpayments when payments exceed an invoice total.
+- **Permanent Sequential Serials:** Every invoice receives an immutable `#1, #2, #3...` serial number alongside printed vendor invoice numbers for instant search and auditing.
+- **Smart Invoice Capture (Photo, Text & Optional AI):**
+  - **Receipt Photo Scanner:** Compresses photos client-side via HTML5 Canvas (`1200px` scan payload + `<120 KB` archived receipt copy) with optional **Google Gemini (`gemini-2.5-flash`)** structured JSON extraction.
+  - **Unstructured Text Parser:** Paste raw invoice notifications from messaging apps or OCR tools; extracts supplier, department, date, total amount (including automatic Rial-to-Toman conversion), and product summaries via Gemini AI or the built-in offline heuristic parser.
+- **Analytics & Monthly Drill-Downs:** Pure-CSS visualizations tracking monthly spending trends (6- and 12-month Jalali views), top suppliers, open debt rankings, payment method breakdowns, and per-company analytics.
+- **Automatic Local Backups & Exports:** Maintains rolling versioned `IndexedDB` snapshots (including receipts) with one-click restore, manual JSON export/import, and UTF-8 Excel-ready CSV exports.
+- **PIN Lock Screen:** Touch- and keyboard-friendly 4–6 digit PIN gate using salted SHA-256 hashing in `localStorage` and session-scoped unlocking in `sessionStorage`.
 
 ---
 
-## Quick Start (Run Locally with Your Own Data)
+## Architecture & Engineering Highlights
 
-Every fresh installation starts with an empty database so you can enter your own suppliers and invoices immediately.
+- **Zero-Bloat UI Architecture:** Built strictly with React 19, TypeScript, Tailwind CSS v4, and Lucide icons — charts, progress bars, and animations use pure CSS without heavy third-party visualization or animation runtimes.
+- **Code-Split Optional Integrations:** `@google/genai` and `firebase/firestore` are dynamically imported only when invoked or configured, keeping initial bundle payloads minimal.
+- **Decoupled Binary Storage:** Compressed receipt images reside in a dedicated `receipts` store/subcollection and are fetched lazily on preview so directory and ledger views remain instantaneous at scale.
+- **Installable Offline-First PWA:** A custom Vite build plugin emits `sw.js`, precaching the application shell and local fonts for reliable offline execution on desktop and mobile browsers.
+
+---
+
+## Project Structure
+
+```text
+├── public/                 # PWA manifest, SVG favicon, and app icons
+├── src/
+│   ├── components/         # Accessible RTL views, pure-CSS charts, and shared ModalShell
+│   ├── lib/
+│   │   ├── idbStore.ts     # Native IndexedDB repository (companies, factors, payments, receipts, backups)
+│   │   ├── firestoreStore.ts # Lazy-loaded Firestore repository with persistentLocalCache
+│   │   ├── scanner.ts      # HTML5 Canvas image compression & Gemini structured extraction
+│   │   ├── factorTextParser.ts # Offline Persian/English heuristic invoice parser
+│   │   ├── analytics.ts    # Monthly Jalali aggregations, debt rankings, and KPIs
+│   │   ├── backups.ts      # Deduplicated rolling snapshot engine & restore helpers
+│   │   ├── jalali.ts       # Jalali <-> Gregorian date conversion utilities
+│   │   └── auth.ts         # Salted SHA-256 PIN verification and session locking
+│   ├── App.tsx             # Application state, routing, and storage orchestration
+│   └── types.ts            # Strict domain models and localization maps
+├── .env.example            # Optional environment configuration template
+├── SETUP.md                # Detailed setup guide (Firebase sync, Gemini key, Vercel/Netlify)
+└── vite.config.ts          # Vite configuration + offline PWA service worker generator
+```
+
+---
+
+## Getting Started
+
+Every fresh installation begins with an empty database so you can start entering your own suppliers and invoices immediately.
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (v18 or newer)
+- [Node.js](https://nodejs.org/) v18+
 
-### 1. Clone & Install
+### Run Locally
 ```bash
 git clone https://github.com/ItsMrAiDen/FactorFlow.git
 cd FactorFlow
 npm install
-```
-
-### 2. Run in Development Mode
-```bash
 npm run dev
 ```
-Open **http://localhost:5173** in your browser. On first launch, create a 4–6 digit PIN to enter.
+Open **http://localhost:5173** in your browser and create your 4–6 digit PIN on first launch.
 
-### 3. Run the Production / Offline PWA Build (Recommended for Daily Use)
+### Production / Installable Offline PWA Build
 ```bash
 npm run build
 npm run serve
 ```
-Open **http://localhost:4173** in Chrome or Edge, then use the browser's **Install App** icon in the address bar to install FactorFlow to your desktop.
+Open **http://localhost:4173** in Chrome or Edge and click the **Install** icon in the address bar to install FactorFlow as a standalone desktop application.
 
-> Want to explore the UI before entering real records? Open **Settings → Sample Data** (`تنظیمات ← داده‌های نمونه`) to load realistic sample suppliers and invoices, and clear them anytime with one click.
+> **Try with Demo Data:** Open **Settings → Sample Data** at any time to load realistic sample suppliers, multi-month factors, and installment payments — and remove them in one click without affecting real entries.
 
 ---
 
 ## Optional Configuration (`.env`)
 
-Copy `.env.example` to `.env` if you want to customize environment-level settings (never commit `.env` to Git):
+Copy `.env.example` to `.env` for environment-level customization (never commit `.env`):
 
-- **Fixed Staff PIN:** Set `VITE_APP_PIN=1234` (otherwise users set their own PIN on first run).
-- **Gemini AI Invoice Scanner:** Set `VITE_GEMINI_API_KEY=...` or paste a free key from [Google AI Studio](https://aistudio.google.com/apikey) directly inside **Settings → AI** on each device.
-- **Phone + Laptop Cloud Sync (Firebase Firestore):** Fill in the six `VITE_FIREBASE_*` keys in `.env` to switch automatically from Local `IndexedDB` mode to offline-cached Cloud Sync.
+| Variable(s) | Purpose |
+| --- | --- |
+| `VITE_APP_PIN` | Pre-configures a shared 4–6 digit PIN (if omitted, each user creates their own PIN on first run). |
+| `VITE_GEMINI_API_KEY` | Enables AI invoice scanning across devices (users can also enter a personal key locally in Settings). |
+| `VITE_FIREBASE_*` | Enables automatic offline-capable Cloud Sync (`persistentLocalCache`) across desktop and mobile. |
 
-See [SETUP.md](./SETUP.md) for detailed instructions on Firebase rules, LAN phone access, and free deployment to Vercel or Netlify.
+For step-by-step instructions on Firebase Firestore rules, phone + desktop sync, and free deployment to Vercel or Netlify, see **[SETUP.md](./SETUP.md)**.
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4
-- **Typography & Icons:** `@fontsource/vazirmatn`, `lucide-react`
-- **Local Persistence:** Native browser `IndexedDB` (`companies`, `factors`, `payments`, `receipts`, `backups`)
-- **Optional Cloud Sync:** Firebase Firestore (`persistentLocalCache`)
-- **Optional AI Extraction:** Google Gemini API (`@google/genai` — `gemini-2.5-flash`)
+- **Core:** React 19, TypeScript, Vite 6, Tailwind CSS v4
+- **UI & Typography:** Lucide React, `@fontsource/vazirmatn`
+- **Storage:** Browser `IndexedDB` (default) · Firebase Firestore (optional cloud sync)
+- **AI Extraction:** Google Gemini API (`@google/genai` — `gemini-2.5-flash`, optional)
 
 ---
 
 ## License
 
-Released under the [MIT License](./LICENSE).
+Licensed under the [MIT License](./LICENSE).
