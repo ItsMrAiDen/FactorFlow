@@ -9,7 +9,9 @@ import {
   ChevronUp,
   Clock,
   Package,
+  Pencil,
   ReceiptText,
+  StickyNote,
   TrendingDown,
   TrendingUp,
   Trophy,
@@ -58,6 +60,7 @@ interface CompanyAnalyticsProps {
   uiState?: AnalyticsUiState;
   onUiStateChange?: (next: AnalyticsUiState) => void;
   onSelectFactor?: (factorId: string, paymentId?: string) => void;
+  onEditFactor?: (factorId: string) => void;
 }
 
 /** Per-company analytics tab: multi-period trend, multi-bar filtering, settlement & payment mix, sortable factor list. */
@@ -67,6 +70,7 @@ export function CompanyAnalytics({
   uiState,
   onUiStateChange,
   onSelectFactor,
+  onEditFactor,
 }: CompanyAnalyticsProps) {
   const { lang, isFa, tr } = useLang();
   const [localUi, setLocalUi] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
@@ -356,6 +360,7 @@ export function CompanyAnalytics({
               sortMode={drilldownSort}
               onSortModeChange={(next) => setActiveUi({ ...activeUi, drilldownSort: next })}
               onSelectFactor={onSelectFactor ? (id) => onSelectFactor(id) : undefined}
+              onEditFactor={onEditFactor}
               onSelectSettlements={
                 onSelectFactor ? (id) => onSelectFactor(id) : undefined
               }
@@ -501,6 +506,12 @@ export function CompanyAnalytics({
                         <span className="truncate">{factor.items}</span>
                       </p>
                     )}
+                    {factor.notes && (
+                      <p className="mt-0.5 line-clamp-1 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        <StickyNote className="h-3 w-3 shrink-0 text-amber-500 dark:text-amber-400" />
+                        <span className="truncate">{factor.notes}</span>
+                      </p>
+                    )}
 
                     <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                       {isFa ? (
@@ -545,20 +556,36 @@ export function CompanyAnalytics({
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectFactor?.(factor.id);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
-                      >
-                        <Wallet className="h-2.5 w-2.5" />
-                        {tr(
-                          `تسویه‌ها (${formatNumber(factor.paymentCount)})`,
-                          `Settlements (${factor.paymentCount})`
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {onEditFactor && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditFactor(factor.id);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
+                            title={tr('ویرایش فاکتور', 'Edit factor')}
+                          >
+                            <Pencil className="h-2.5 w-2.5" />
+                            {tr('ویرایش', 'Edit')}
+                          </button>
                         )}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectFactor?.(factor.id);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
+                        >
+                          <Wallet className="h-2.5 w-2.5" />
+                          {tr(
+                            `تسویه‌ها (${formatNumber(factor.paymentCount)})`,
+                            `Settlements (${factor.paymentCount})`
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-teal-600 dark:text-slate-600 dark:group-hover:text-teal-400" />

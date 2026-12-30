@@ -521,6 +521,10 @@ export default function App() {
       ? activeCompanies.find((c) => c.id === view.companyId) ?? null
       : null;
 
+  const factorModalCompany: Company | null = factorModal.editing
+    ? snapshot.companies.find((c) => c.id === factorModal.editing?.companyId) ?? activeCompany
+    : activeCompany;
+
   const activeCompanyFactors = useMemo(() => {
     if (!activeCompany) return [];
     return computedFactors.filter(
@@ -598,6 +602,26 @@ export default function App() {
     }
   };
 
+  const handleUpdateCompanyNotes = async (company: Company, notes: string) => {
+    const updated: Company = {
+      ...company,
+      notes,
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      await storage.saveCompany(updated);
+      setSnapshot((prev) => ({
+        ...prev,
+        companies: prev.companies.map((c) => (c.id === updated.id ? updated : c)),
+      }));
+      await afterMutation();
+      showToast(tr('یادداشت شرکت ذخیره شد.', 'Company note saved.'));
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
+    }
+  };
+
   const handleSaveFactor = async (
     data: {
       factorNumber: string;
@@ -610,9 +634,12 @@ export default function App() {
     receipt: ReceiptImage | null,
     removeExistingReceipt: boolean
   ) => {
-    if (!activeCompany) return;
-    const now = new Date().toISOString();
     const editing = factorModal.editing;
+    const targetCompany = editing
+      ? snapshot.companies.find((c) => c.id === editing.companyId) ?? activeCompany
+      : activeCompany;
+    if (!targetCompany) return;
+    const now = new Date().toISOString();
     const factorId = editing?.id ?? generateId('fa');
 
     const finalReceipt = receipt ? { ...receipt, id: factorId } : null;
@@ -639,8 +666,8 @@ export default function App() {
         }
       : {
           id: factorId,
-          department: activeCompany.department,
-          companyId: activeCompany.id,
+          department: targetCompany.department,
+          companyId: targetCompany.id,
           serialNumber: getNextSerialNumber(snapshot.factors),
           ...data,
           totalAmount: roundCurrency(data.totalAmount),
@@ -667,6 +694,32 @@ export default function App() {
               `Factor #${formatNumber(factor.serialNumber)} saved.`
             )
       );
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else throw err;
+    }
+  };
+
+  const handleUpdateFactorText = async (
+    targetFactor: FactorComputed,
+    patch: { items: string; notes: string }
+  ) => {
+    const existing = snapshot.factors.find((f) => f.id === targetFactor.id);
+    if (!existing) return;
+    const updated: Factor = {
+      ...existing,
+      items: patch.items,
+      notes: patch.notes,
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      await storage.saveFactor(updated, null, false);
+      setSnapshot((prev) => ({
+        ...prev,
+        factors: prev.factors.map((f) => (f.id === updated.id ? updated : f)),
+      }));
+      await afterMutation();
+      showToast(tr('توضیحات و یادداشت فاکتور ذخیره شد.', 'Factor details updated.'));
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
@@ -1157,6 +1210,12 @@ export default function App() {
               navigateTo({ kind: 'company', department, companyId });
             }}
             onSelectFactor={(factorId, paymentId) => setDetailModal({ factorId, paymentId })}
+            onEditFactor={(factorId) => {
+              const match = computedFactors.find((f) => f.id === factorId);
+              if (match) {
+                setFactorModal({ open: true, editing: match, autoScan: false, autoText: false });
+              }
+            }}
             onLoadSampleData={() => void handleLoadSampleData()}
           />
         ) : view.kind === 'directory' ? (
@@ -1194,6 +1253,7 @@ export default function App() {
                 editing: activeCompany,
               })
             }
+            onSaveCompanyNotes={handleUpdateCompanyNotes}
             onAddFactor={(mode) =>
               setFactorModal({
                 open: true,
@@ -1205,6 +1265,7 @@ export default function App() {
             onEditFactor={(factor) =>
               setFactorModal({ open: true, editing: factor, autoScan: false, autoText: false })
             }
+            onSaveFactorText={handleUpdateFactorText}
             onDeleteFactor={(factor) => setConfirmState({ kind: 'delete_factor', factor })}
             onViewReceipt={(factor) => setPreviewFactor(factor)}
             onOpenFactorModal={(factor, paymentId) =>
@@ -1225,26 +1286,6 @@ export default function App() {
         onSave={handleSaveCompany}
       />
 
-      {activeCompany && (
-        <FactorModal
-          open={factorModal.open}
-          department={activeCompany.department}
-          companyName={activeCompany.name}
-          editingFactor={factorModal.editing}
-          serialNumber={
-            factorModal.editing ? factorModal.editing.serialNumber : getNextSerialNumber(snapshot.factors)
-          }
-          autoOpenScan={factorModal.autoScan}
-          autoOpenText={factorModal.autoText}
-          onClose={() => setFactorModal((prev) => ({ ...prev, open: false }))}
-          onOpenSettings={() => {
-            setFactorModal((prev) => ({ ...prev, open: false }));
-            setSettingsOpen(true);
-          }}
-          onSave={handleSaveFactor}
-        />
-      )}
-
       <QuickImportModal
         open={quickImport.open}
         initialMode={quickImport.mode}
@@ -1260,8 +1301,6 @@ export default function App() {
         }}
       />
 
-      <ReceiptPreviewModal factor={previewFactor} onClose={() => setPreviewFactor(null)} />
-
       <FactorDetailModal
         factor={detailModal ? computedFactors.find((f) => f.id === detailModal.factorId) ?? null : null}
         company={
@@ -1273,16 +1312,12 @@ export default function App() {
             : null
         }
         highlightedPaymentId={detailModal?.paymentId}
+        childModalOpen={factorModal.open || Boolean(previewFactor)}
         onClose={() => setDetailModal(null)}
-        onEditFactor={(factor) => {
-          setDetailModal(null);
-          navigateTo({
-            kind: 'company',
-            department: factor.department,
-            companyId: factor.companyId,
-          });
-          setFactorModal({ open: true, editing: factor, autoScan: false, autoText: false });
-        }}
+        onEditFactor={(factor) =>
+          setFactorModal({ open: true, editing: factor, autoScan: false, autoText: false })
+        }
+        onSaveFactorText={handleUpdateFactorText}
         onViewReceipt={(factor) => setPreviewFactor(factor)}
         onOpenCompanyLedger={(factor, section) => {
           const paymentId = detailModal?.paymentId;
@@ -1302,6 +1337,29 @@ export default function App() {
         onSavePayment={handleSavePayment}
         onDeletePayment={(payment) => setConfirmState({ kind: 'delete_payment', payment })}
       />
+
+      {factorModalCompany && (
+        <FactorModal
+          open={factorModal.open}
+          department={factorModalCompany.department}
+          companyName={factorModalCompany.name}
+          editingFactor={factorModal.editing}
+          serialNumber={
+            factorModal.editing ? factorModal.editing.serialNumber : getNextSerialNumber(snapshot.factors)
+          }
+          autoOpenScan={factorModal.autoScan}
+          autoOpenText={factorModal.autoText}
+          onClose={() => setFactorModal((prev) => ({ ...prev, open: false }))}
+          onOpenSettings={() => {
+            setFactorModal((prev) => ({ ...prev, open: false }));
+            setDetailModal(null);
+            setSettingsOpen(true);
+          }}
+          onSave={handleSaveFactor}
+        />
+      )}
+
+      <ReceiptPreviewModal factor={previewFactor} onClose={() => setPreviewFactor(null)} />
 
       <SettingsModal
         open={settingsOpen}

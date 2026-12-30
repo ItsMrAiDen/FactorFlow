@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Package, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package, Pencil, StickyNote, Wallet } from 'lucide-react';
 import {
   type FactorBalanceState,
   type FactorSortMode,
@@ -24,6 +24,8 @@ interface MonthFactorListProps {
   onSortModeChange?: (mode: FactorSortMode) => void;
   /** Called when clicking a factor card to inspect full details/products/settlements. */
   onSelectFactor?: (factorId: string) => void;
+  /** Called when clicking the factor Edit button to edit fields & descriptions directly in place. */
+  onEditFactor?: (factorId: string) => void;
   /** Called when clicking a factor's settlements pill directly. */
   onSelectSettlements?: (factorId: string) => void;
 }
@@ -40,6 +42,7 @@ export function MonthFactorList({
   sortMode,
   onSortModeChange,
   onSelectFactor,
+  onEditFactor,
   onSelectSettlements,
 }: MonthFactorListProps) {
   const { lang, isFa, tr } = useLang();
@@ -140,6 +143,12 @@ export function MonthFactorList({
                     <span className="truncate">{factor.items}</span>
                   </p>
                 )}
+                {factor.notes && (
+                  <p className="mt-0.5 line-clamp-1 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <StickyNote className="h-3 w-3 shrink-0 text-amber-500 dark:text-amber-400" />
+                    <span className="truncate">{factor.notes}</span>
+                  </p>
+                )}
 
                 <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
                   {isFa ? (
@@ -199,21 +208,39 @@ export function MonthFactorList({
                     )}
                   </div>
 
-                  {onSelectSettlements && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectSettlements(factor.id);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
-                    >
-                      <Wallet className="h-2.5 w-2.5" />
-                      {tr(
-                        `تسویه‌ها (${formatNumber(factor.paymentCount)})`,
-                        `Settlements (${factor.paymentCount})`
+                  {(onEditFactor || onSelectSettlements) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {onEditFactor && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditFactor(factor.id);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
+                          title={tr('ویرایش فاکتور', 'Edit factor')}
+                        >
+                          <Pencil className="h-2.5 w-2.5" />
+                          {tr('ویرایش', 'Edit')}
+                        </button>
                       )}
-                    </button>
+                      {onSelectSettlements && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectSettlements(factor.id);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
+                        >
+                          <Wallet className="h-2.5 w-2.5" />
+                          {tr(
+                            `تسویه‌ها (${formatNumber(factor.paymentCount)})`,
+                            `Settlements (${factor.paymentCount})`
+                          )}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

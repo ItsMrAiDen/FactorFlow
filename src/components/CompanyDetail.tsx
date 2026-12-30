@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownUp,
   ArrowLeft,
   ArrowRight,
   Camera,
   ChartColumn,
+  Check,
   ChevronDown,
   ChevronUp,
   FileText,
@@ -18,6 +19,7 @@ import {
   StickyNote,
   Trash2,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   type CompanyComputed,
@@ -47,6 +49,7 @@ import {
 } from '../lib/i18n';
 import { Money } from './Money';
 import { CompanyAnalytics } from './CompanyAnalytics';
+import { EditableFactorTextCards } from './EditableFactorTextCards';
 import { SettlementsPanel } from './SettlementsPanel';
 import { defaultAnalyticsUiState, type AnalyticsUiState } from '../lib/analytics';
 
@@ -63,8 +66,13 @@ interface CompanyDetailProps {
   focusTarget?: CompanyFocusTarget | null;
   onBack: () => void;
   onEditCompany: () => void;
+  onSaveCompanyNotes: (company: CompanyComputed, notes: string) => Promise<void>;
   onAddFactor: (mode: 'manual' | 'scan' | 'text') => void;
   onEditFactor: (factor: FactorComputed) => void;
+  onSaveFactorText: (
+    factor: FactorComputed,
+    patch: { items: string; notes: string }
+  ) => Promise<void>;
   onDeleteFactor: (factor: FactorComputed) => void;
   onViewReceipt: (factor: FactorComputed) => void;
   onOpenFactorModal?: (factor: FactorComputed, paymentId?: string) => void;
@@ -112,6 +120,10 @@ interface ExpandedFactorDrawerProps {
   idPrefix: string;
   highlightedPaymentId?: string;
   onEditFactor: (factor: FactorComputed) => void;
+  onSaveFactorText: (
+    factor: FactorComputed,
+    patch: { items: string; notes: string }
+  ) => Promise<void>;
   onViewReceipt: (factor: FactorComputed) => void;
   onSavePayment: CompanyDetailProps['onSavePayment'];
   onDeletePayment: (payment: Payment) => void;
@@ -123,6 +135,7 @@ function ExpandedFactorDrawer({
   idPrefix,
   highlightedPaymentId,
   onEditFactor,
+  onSaveFactorText,
   onViewReceipt,
   onSavePayment,
   onDeletePayment,
@@ -130,9 +143,9 @@ function ExpandedFactorDrawer({
   const { tr } = useLang();
   return (
     <div className="space-y-3 border-t border-slate-200 bg-slate-50/90 p-3 dark:border-slate-800 dark:bg-slate-800/50 sm:p-4">
-      {/* Full Untruncated Description / Products / Notes */}
+      {/* Inline-Editable Full Products / Items & Notes */}
       <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-700 dark:bg-slate-900">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
             <Package className="h-4 w-4 text-teal-600 dark:text-teal-400" />
             <span>{tr('شرح کامل محصولات و توضیحات فاکتور', 'Full Products, Items & Factor Details')}</span>
@@ -154,31 +167,17 @@ function ExpandedFactorDrawer({
               className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Pencil className="h-3.5 w-3.5" />
-              {tr('ویرایش فاکتور', 'Edit Factor')}
+              {tr('ویرایش کامل فاکتور', 'Edit Full Factor')}
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="mb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {tr('اقلام و محصولات:', 'Products / Items:')}
-            </div>
-            <p className="whitespace-pre-wrap break-words text-xs leading-6 text-slate-800 dark:text-slate-100">
-              {factor.items || tr('شرحی ثبت نشده است.', 'No products or items description recorded.')}
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              <StickyNote className="h-3 w-3" />
-              {tr('توضیحات و یادداشت:', 'Notes:')}
-            </div>
-            <p className="whitespace-pre-wrap break-words text-xs leading-6 text-slate-700 dark:text-slate-200">
-              {factor.notes || tr('یادداشتی ثبت نشده است.', 'No notes recorded.')}
-            </p>
-          </div>
-        </div>
+        <EditableFactorTextCards
+          factor={factor}
+          variant="drawer"
+          idPrefix={idPrefix}
+          onSaveFactorText={onSaveFactorText}
+        />
       </div>
 
       {/* Settlement Payments Panel */}
@@ -200,8 +199,10 @@ export function CompanyDetail({
   focusTarget,
   onBack,
   onEditCompany,
+  onSaveCompanyNotes,
   onAddFactor,
   onEditFactor,
+  onSaveFactorText,
   onDeleteFactor,
   onViewReceipt,
   onOpenFactorModal,
@@ -216,6 +217,51 @@ export function CompanyDetail({
   const [tab, setTab] = useState<'factors' | 'analytics'>('factors');
   const [returnTab, setReturnTab] = useState<'analytics' | null>(null);
   const [analyticsUi, setAnalyticsUi] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
+  const [editingCompanyNote, setEditingCompanyNote] = useState(false);
+  const [companyNoteDraft, setCompanyNoteDraft] = useState('');
+  const [savingCompanyNote, setSavingCompanyNote] = useState(false);
+  const [companyNoteError, setCompanyNoteError] = useState('');
+  const companyNoteInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    setEditingCompanyNote(false);
+    setCompanyNoteDraft('');
+    setCompanyNoteError('');
+  }, [company.id]);
+
+  useEffect(() => {
+    if (!editingCompanyNote) return;
+    const t = setTimeout(() => {
+      const el = companyNoteInputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    }, 20);
+    return () => clearTimeout(t);
+  }, [editingCompanyNote]);
+
+  const commitCompanyNote = async () => {
+    if (savingCompanyNote) return;
+    const nextNotes = companyNoteDraft.trim();
+    if (nextNotes === company.notes) {
+      setEditingCompanyNote(false);
+      setCompanyNoteError('');
+      return;
+    }
+    setSavingCompanyNote(true);
+    setCompanyNoteError('');
+    try {
+      await onSaveCompanyNotes(company, nextNotes);
+      setEditingCompanyNote(false);
+    } catch (err) {
+      setCompanyNoteError(
+        err instanceof Error ? err.message : tr('ذخیره یادداشت ناموفق بود.', 'Failed to save note.')
+      );
+    } finally {
+      setSavingCompanyNote(false);
+    }
+  };
 
   useEffect(() => {
     if (!focusTarget) return;
@@ -343,7 +389,82 @@ export function CompanyDetail({
                   {company.phone}
                 </span>
               )}
-              {company.notes && <span>· {company.notes}</span>}
+            </div>
+
+            {/* Inline Supplier Notes Editor */}
+            <div className="mt-2">
+              {editingCompanyNote ? (
+                <div className="max-w-xl space-y-2 rounded-xl border border-teal-500/70 bg-white p-2.5 dark:border-teal-600/80 dark:bg-slate-900">
+                  <textarea
+                    ref={companyNoteInputRef}
+                    id="company-inline-note-input"
+                    rows={2}
+                    value={companyNoteDraft}
+                    onChange={(e) => setCompanyNoteDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setEditingCompanyNote(false);
+                        setCompanyNoteError('');
+                      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        void commitCompanyNote();
+                      }
+                    }}
+                    placeholder={tr(
+                      'شرایط پرداخت، نام ویزیتور، روز تحویل...',
+                      'Payment terms, sales rep name, delivery days...'
+                    )}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                  {companyNoteError && (
+                    <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                      {companyNoteError}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCompanyNote(false);
+                        setCompanyNoteError('');
+                      }}
+                      disabled={savingCompanyNote}
+                      className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      {tr('انصراف', 'Cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      id="company-inline-note-save"
+                      onClick={() => void commitCompanyNote()}
+                      disabled={savingCompanyNote}
+                      className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {savingCompanyNote ? tr('در حال ذخیره...', 'Saving...') : tr('ذخیره یادداشت', 'Save Note')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  id="company-inline-note-edit"
+                  onClick={() => {
+                    setCompanyNoteDraft(company.notes);
+                    setCompanyNoteError('');
+                    setEditingCompanyNote(true);
+                  }}
+                  className="inline-flex max-w-xl items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white/80 px-2.5 py-1 text-start text-xs text-slate-600 transition-colors hover:border-teal-300 hover:bg-teal-50/70 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:border-teal-700 dark:hover:bg-teal-950/40 dark:hover:text-slate-100"
+                >
+                  <StickyNote className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
+                  <span className="line-clamp-2 break-words">
+                    {company.notes || tr('افزودن یادداشت شرکت...', 'Add supplier note...')}
+                  </span>
+                  <Pencil className="h-3 w-3 shrink-0 opacity-60" />
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -539,6 +660,10 @@ export function CompanyDetail({
           factors={factors}
           uiState={analyticsUi}
           onUiStateChange={setAnalyticsUi}
+          onEditFactor={(factorId) => {
+            const match = factors.find((f) => f.id === factorId);
+            if (match) onEditFactor(match);
+          }}
           onSelectFactor={(factorId, paymentId) => {
             const match = factors.find((f) => f.id === factorId);
             if (match && onOpenFactorModal) {
@@ -839,6 +964,7 @@ export function CompanyDetail({
                                 expandedFactorId === f.id ? highlightedPaymentId : undefined
                               }
                               onEditFactor={onEditFactor}
+                              onSaveFactorText={onSaveFactorText}
                               onViewReceipt={onViewReceipt}
                               onSavePayment={onSavePayment}
                               onDeletePayment={onDeletePayment}
@@ -1003,6 +1129,7 @@ export function CompanyDetail({
                         expandedFactorId === f.id ? highlightedPaymentId : undefined
                       }
                       onEditFactor={onEditFactor}
+                      onSaveFactorText={onSaveFactorText}
                       onViewReceipt={onViewReceipt}
                       onSavePayment={onSavePayment}
                       onDeletePayment={onDeletePayment}

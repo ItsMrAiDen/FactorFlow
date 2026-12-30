@@ -900,9 +900,9 @@ export function FactorModal({
             <label htmlFor="fa-notes" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
               {tr('یادداشت (اختیاری)', 'Notes (optional)')}
             </label>
-            <input
+            <textarea
               id="fa-notes"
-              type="text"
+              rows={2}
               value={notes}
               onChange={(e) => {
                 setNotes(e.target.value);

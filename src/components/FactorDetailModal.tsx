@@ -1,15 +1,14 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Building2,
   CalendarDays,
   Image as ImageIcon,
-  Package,
   Pencil,
   Pill,
   Receipt,
   Sparkles,
-  StickyNote,
 } from 'lucide-react';
 import {
   type Company,
@@ -26,6 +25,7 @@ import {
 } from '../lib/format';
 import { getDepartmentMeta, getStatusLabel, useLang } from '../lib/i18n';
 import { BalanceStatePill } from './charts';
+import { EditableFactorTextCards } from './EditableFactorTextCards';
 import { ModalShell } from './ModalShell';
 import { Money } from './Money';
 import { SettlementsPanel } from './SettlementsPanel';
@@ -34,8 +34,13 @@ interface FactorDetailModalProps {
   factor: FactorComputed | null;
   company: Company | null;
   highlightedPaymentId?: string;
+  childModalOpen?: boolean;
   onClose: () => void;
   onEditFactor: (factor: FactorComputed) => void;
+  onSaveFactorText: (
+    factor: FactorComputed,
+    patch: { items: string; notes: string }
+  ) => Promise<void>;
   onViewReceipt: (factor: FactorComputed) => void;
   onOpenCompanyLedger: (factor: FactorComputed, section?: 'details' | 'settlements') => void;
   onSavePayment: (
@@ -56,14 +61,21 @@ export function FactorDetailModal({
   factor,
   company,
   highlightedPaymentId,
+  childModalOpen = false,
   onClose,
   onEditFactor,
+  onSaveFactorText,
   onViewReceipt,
   onOpenCompanyLedger,
   onSavePayment,
   onDeletePayment,
 }: FactorDetailModalProps) {
   const { lang, isFa, tr } = useLang();
+  const [editingText, setEditingText] = useState(false);
+
+  useEffect(() => {
+    if (!factor) setEditingText(false);
+  }, [factor]);
 
   if (!factor) return null;
 
@@ -97,6 +109,7 @@ export function FactorDetailModal({
           : meta.name
       }
       maxWidthClass="max-w-3xl"
+      disableEscape={editingText || childModalOpen}
       onClose={onClose}
       icon={
         <div
@@ -229,28 +242,14 @@ export function FactorDetailModal({
           </div>
         </div>
 
-        {/* Full Products / Items & Full Notes */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-              <Package className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-              {tr('شرح کامل محصولات و اقلام', 'Full Products & Items Description')}
-            </div>
-            <p className="whitespace-pre-wrap break-words text-xs leading-6 text-slate-700 dark:text-slate-200">
-              {factor.items || tr('شرحی ثبت نشده است.', 'No items description recorded.')}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-              <StickyNote className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              {tr('توضیحات و یادداشت فاکتور', 'Factor Notes & Memo')}
-            </div>
-            <p className="whitespace-pre-wrap break-words text-xs leading-6 text-slate-700 dark:text-slate-200">
-              {factor.notes || tr('یادداشتی ثبت نشده است.', 'No additional notes recorded.')}
-            </p>
-          </div>
-        </div>
+        {/* Inline-Editable Full Products / Items & Factor Notes */}
+        <EditableFactorTextCards
+          factor={factor}
+          variant="modal"
+          idPrefix="detail-modal-"
+          onSaveFactorText={onSaveFactorText}
+          onEditingChange={setEditingText}
+        />
 
         {/* Interactive Settlement Payments */}
         <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">

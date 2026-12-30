@@ -10,6 +10,7 @@ interface ModalShellProps {
   icon?: ReactNode;
   maxWidthClass?: string;
   busy?: boolean;
+  disableEscape?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -26,6 +27,7 @@ export function ModalShell({
   icon,
   maxWidthClass = 'max-w-lg',
   busy = false,
+  disableEscape = false,
   onClose,
   children,
 }: ModalShellProps) {
@@ -33,11 +35,11 @@ export function ModalShell({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
+      if (e.key === 'Escape' && !busy && !disableEscape) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, busy, onClose]);
+  }, [open, busy, disableEscape, onClose]);
 
   if (!open) return null;
 
