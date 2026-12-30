@@ -485,6 +485,8 @@ export function MonthlyBarChart({
             const cosmeticsPx = Math.max(0, totalPx - medicinePx);
             const factorWord = tr('فاکتور', point.factorCount === 1 ? 'factor' : 'factors');
 
+            const hasSubLabel = Boolean(point.subLabel);
+
             return (
               <button
                 key={point.key}
@@ -493,7 +495,9 @@ export function MonthlyBarChart({
                 aria-pressed={selected}
                 aria-label={`${point.label}: ${formatMoney(point.totalBilled)} ${tr('در', 'across')} ${formatNumber(point.factorCount)} ${factorWord}`}
                 title={`${point.label}: ${formatMoney(point.totalBilled)} · ${formatNumber(point.factorCount)} ${factorWord}`}
-                className={`group flex min-w-[34px] flex-1 flex-col items-center gap-1.5 rounded-xl px-0.5 pb-1.5 pt-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                className={`group flex flex-1 flex-col items-center gap-1.5 rounded-xl px-1 pb-1.5 pt-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                  hasSubLabel ? 'min-w-[58px] sm:min-w-[70px]' : 'min-w-[34px]'
+                } ${
                   selected
                     ? 'bg-slate-100/90 ring-1 ring-slate-300 dark:bg-slate-800/90 dark:ring-slate-600'
                     : dimmed
@@ -538,13 +542,20 @@ export function MonthlyBarChart({
                   )}
                 </div>
                 <span
-                  className={`max-w-full truncate text-[10px] sm:text-[11px] ${
+                  className={`block max-w-full text-center text-[10px] leading-tight sm:text-[11px] ${
+                    hasSubLabel ? 'whitespace-nowrap' : 'truncate'
+                  } ${
                     selected
                       ? 'font-bold text-slate-900 dark:text-slate-100'
                       : 'font-medium text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200'
                   }`}
                 >
-                  {point.name}
+                  <span>{point.name}</span>
+                  {point.subLabel && (
+                    <span className="mt-0.5 block text-[9px] font-normal opacity-80 sm:text-[10px]">
+                      {point.subLabel}
+                    </span>
+                  )}
                 </span>
               </button>
             );

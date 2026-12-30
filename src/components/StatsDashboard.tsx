@@ -26,17 +26,16 @@ import {
 import {
   type AnalyticsPeriod,
   type Company,
-  type CustomDateRange,
   type DepartmentId,
   type FactorComputed,
-  type FactorSortMode,
   type StatsScope,
 } from '../types';
 import {
   computeAnalytics,
-  defaultCustomRange,
+  defaultAnalyticsUiState,
   getAnalyticsPeriodLabel,
   sortFactorRows,
+  type AnalyticsUiState,
   type CompanyStatRow,
 } from '../lib/analytics';
 import {
@@ -73,6 +72,8 @@ interface StatsDashboardProps {
   scope: StatsScope;
   companies: Company[];
   factors: FactorComputed[];
+  uiState?: AnalyticsUiState;
+  onUiStateChange?: (next: AnalyticsUiState) => void;
   onScopeChange: (scope: StatsScope) => void;
   onBack: () => void;
   onSelectCompany: (department: DepartmentId, companyId: string) => void;
@@ -271,6 +272,8 @@ export function StatsDashboard({
   scope,
   companies,
   factors,
+  uiState,
+  onUiStateChange,
   onScopeChange,
   onBack,
   onSelectCompany,
@@ -278,10 +281,10 @@ export function StatsDashboard({
   onLoadSampleData,
 }: StatsDashboardProps) {
   const { lang, isFa, tr } = useLang();
-  const [period, setPeriod] = useState<AnalyticsPeriod>('6m');
-  const [customRange, setCustomRange] = useState<CustomDateRange>(() => defaultCustomRange());
-  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-  const [factorSort, setFactorSort] = useState<FactorSortMode>('amount_desc');
+  const [localUi, setLocalUi] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
+  const activeUi = uiState ?? localUi;
+  const setActiveUi = onUiStateChange ?? setLocalUi;
+  const { period, customRange, selectedKeys, factorSort, drilldownSort } = activeUi;
   const [showAllSuppliers, setShowAllSuppliers] = useState(false);
   const [showAllDebtors, setShowAllDebtors] = useState(false);
   const [showAllFactors, setShowAllFactors] = useState(false);
@@ -343,14 +346,16 @@ export function StatsDashboard({
   };
 
   const handlePeriodChange = (next: AnalyticsPeriod) => {
-    setPeriod(next);
-    setSelectedKeys([]);
+    setActiveUi({ ...activeUi, period: next, selectedKeys: [] });
   };
 
   const handleToggleKey = (key: string) => {
-    setSelectedKeys((prev) =>
-      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
-    );
+    setActiveUi({
+      ...activeUi,
+      selectedKeys: selectedKeys.includes(key)
+        ? selectedKeys.filter((item) => item !== key)
+        : [...selectedKeys, key],
+    });
   };
 
   const styleMeta = SCOPE_STYLES[scope];
@@ -392,8 +397,8 @@ export function StatsDashboard({
             type="button"
             onClick={onBack}
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            aria-label={tr('بازگشت به بخش‌ها', 'Back to departments')}
-            title={tr('بازگشت به بخش‌ها', 'Back to departments')}
+            aria-label={tr('بازگشت', 'Back')}
+            title={tr('بازگشت', 'Back')}
           >
             <BackArrow className="h-4 w-4" />
           </button>
@@ -435,7 +440,7 @@ export function StatsDashboard({
                 aria-selected={active}
                 onClick={() => {
                   onScopeChange(item);
-                  setSelectedKeys([]);
+                  setActiveUi({ ...activeUi, selectedKeys: [] });
                 }}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap sm:flex-none sm:px-4 sm:text-sm ${
                   active
@@ -505,8 +510,7 @@ export function StatsDashboard({
               customRange={customRange}
               onPeriodChange={handlePeriodChange}
               onCustomRangeChange={(next) => {
-                setCustomRange(next);
-                setSelectedKeys([]);
+                setActiveUi({ ...activeUi, customRange: next, selectedKeys: [] });
               }}
             />
           </div>
@@ -733,7 +737,7 @@ export function StatsDashboard({
                 series={stats.monthlySeries}
                 selectedKeys={selectedKeys}
                 onToggleKey={handleToggleKey}
-                onClearSelection={() => setSelectedKeys([])}
+                onClearSelection={() => setActiveUi({ ...activeUi, selectedKeys: [] })}
                 accent={scope === 'medicine' ? 'teal' : scope === 'cosmetics' ? 'rose' : 'indigo'}
                 split={scope === 'all'}
               />
@@ -847,6 +851,8 @@ export function StatsDashboard({
                     rows={stats.topFactors}
                     showCompany
                     showDepartment={scope === 'all'}
+                    sortMode={drilldownSort}
+                    onSortModeChange={(next) => setActiveUi({ ...activeUi, drilldownSort: next })}
                     onSelectFactor={(factorId) => onSelectFactor(factorId)}
                     onSelectSettlements={(factorId) => onSelectFactor(factorId)}
                   />
@@ -1102,7 +1108,12 @@ export function StatsDashboard({
                 'مرتب‌سازی بر اساس مبلغ یا تاریخ · برای جزئیات و تسویه کلیک کنید',
                 'Sort by amount or date · Click any factor for full items & settlements'
               )}
-              action={<FactorSortControl value={factorSort} onChange={setFactorSort} />}
+              action={
+                <FactorSortControl
+                  value={factorSort}
+                  onChange={(nextSort) => setActiveUi({ ...activeUi, factorSort: nextSort })}
+                />
+              }
             >
               {visibleFactors.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">

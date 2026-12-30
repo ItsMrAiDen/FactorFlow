@@ -48,6 +48,7 @@ import {
 import { Money } from './Money';
 import { CompanyAnalytics } from './CompanyAnalytics';
 import { SettlementsPanel } from './SettlementsPanel';
+import { defaultAnalyticsUiState, type AnalyticsUiState } from '../lib/analytics';
 
 export interface CompanyFocusTarget {
   factorId: string;
@@ -213,10 +214,17 @@ export function CompanyDetail({
   const [expandedFactorId, setExpandedFactorId] = useState<string | null>(null);
   const [highlightedPaymentId, setHighlightedPaymentId] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<'factors' | 'analytics'>('factors');
+  const [returnTab, setReturnTab] = useState<'analytics' | null>(null);
+  const [analyticsUi, setAnalyticsUi] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
 
   useEffect(() => {
     if (!focusTarget) return;
-    setTab('factors');
+    setTab((currentTab) => {
+      if (currentTab === 'analytics') {
+        setReturnTab('analytics');
+      }
+      return 'factors';
+    });
     setSearch('');
     setExpandedFactorId(focusTarget.factorId);
     setHighlightedPaymentId(focusTarget.paymentId);
@@ -232,6 +240,17 @@ export function CompanyDetail({
     }, 90);
     return () => clearTimeout(timer);
   }, [focusTarget]);
+
+  const handleBackClick = () => {
+    if (returnTab) {
+      setTab(returnTab);
+      setReturnTab(null);
+      setExpandedFactorId(null);
+      setHighlightedPaymentId(undefined);
+      return;
+    }
+    onBack();
+  };
 
   const isMed = company.department === 'medicine';
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
@@ -294,9 +313,10 @@ export function CompanyDetail({
         <div className="flex items-start gap-3">
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBackClick}
             className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            aria-label={tr('بازگشت به فهرست', 'Back to directory')}
+            aria-label={tr('بازگشت', 'Back')}
+            title={tr('بازگشت', 'Back')}
           >
             <BackArrow className="h-4 w-4" />
           </button>
@@ -470,7 +490,10 @@ export function CompanyDetail({
           type="button"
           role="tab"
           aria-selected={tab === 'factors'}
-          onClick={() => setTab('factors')}
+          onClick={() => {
+            setTab('factors');
+            setReturnTab(null);
+          }}
           className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold sm:flex-none sm:text-sm ${
             tab === 'factors'
               ? isMed
@@ -493,7 +516,10 @@ export function CompanyDetail({
           type="button"
           role="tab"
           aria-selected={tab === 'analytics'}
-          onClick={() => setTab('analytics')}
+          onClick={() => {
+            setTab('analytics');
+            setReturnTab(null);
+          }}
           className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold sm:flex-none sm:text-sm ${
             tab === 'analytics'
               ? isMed
@@ -511,12 +537,15 @@ export function CompanyDetail({
         <CompanyAnalytics
           company={company}
           factors={factors}
+          uiState={analyticsUi}
+          onUiStateChange={setAnalyticsUi}
           onSelectFactor={(factorId, paymentId) => {
             const match = factors.find((f) => f.id === factorId);
             if (match && onOpenFactorModal) {
               onOpenFactorModal(match, paymentId);
               return;
             }
+            setReturnTab('analytics');
             setTab('factors');
             setExpandedFactorId(factorId);
             setHighlightedPaymentId(paymentId);

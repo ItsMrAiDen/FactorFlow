@@ -49,6 +49,7 @@ import {
   storage,
 } from './lib/storage';
 import { createBackup, getBackupBundle, listBackups } from './lib/backups';
+import { defaultAnalyticsUiState, type AnalyticsUiState } from './lib/analytics';
 import { buildSampleData } from './lib/sampleData';
 import { tr as tStatic, useLang } from './lib/i18n';
 import {
@@ -85,6 +86,8 @@ export default function App() {
   const { tr } = useLang();
   const [unlocked, setUnlocked] = useState<boolean>(() => isSessionUnlocked());
   const [view, setView] = useState<AppView>({ kind: 'departments' });
+  const [viewHistory, setViewHistory] = useState<AppView[]>([]);
+  const [statsUiState, setStatsUiState] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
   const [snapshot, setSnapshot] = useState<StoreSnapshot>(EMPTY_SNAPSHOT);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -831,6 +834,9 @@ export default function App() {
         if (view.kind === 'company' && view.companyId === companyId) {
           setView({ kind: 'directory', department: view.department });
         }
+        setViewHistory((prev) =>
+          prev.filter((item) => item.kind !== 'company' || item.companyId !== companyId)
+        );
         await afterMutation();
         showToast(tr(`«${confirmState.company.name}» حذف شد.`, `Deleted "${confirmState.company.name}".`));
       } else if (confirmState.kind === 'delete_factor') {
@@ -872,6 +878,7 @@ export default function App() {
         setDetailModal(null);
         setPreviewFactor(null);
         setFocusTarget(null);
+        setViewHistory([]);
         setView({ kind: 'departments' });
         await afterMutation();
         setBackupVersion((v) => v + 1);
@@ -1034,6 +1041,40 @@ export default function App() {
     );
   }
 
+  const isSameRoute = (a: AppView, b: AppView): boolean => {
+    if (a.kind !== b.kind) return false;
+    if (a.kind === 'directory' && b.kind === 'directory') return a.department === b.department;
+    if (a.kind === 'company' && b.kind === 'company') {
+      return a.department === b.department && a.companyId === b.companyId;
+    }
+    if (a.kind === 'stats' && b.kind === 'stats') return a.scope === b.scope;
+    return true;
+  };
+
+  const navigateTo = (nextView: AppView) => {
+    if (isSameRoute(view, nextView)) {
+      setView(nextView);
+      return;
+    }
+    setViewHistory((prev) => [...prev, view]);
+    setView(nextView);
+  };
+
+  const navigateBack = () => {
+    setFocusTarget(null);
+    if (viewHistory.length > 0) {
+      const previous = viewHistory[viewHistory.length - 1];
+      setViewHistory((prev) => prev.slice(0, -1));
+      setView(previous);
+      return;
+    }
+    if (view.kind === 'company') {
+      setView({ kind: 'directory', department: view.department });
+      return;
+    }
+    setView({ kind: 'departments' });
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <a
@@ -1050,9 +1091,13 @@ export default function App() {
         pendingSyncCount={pendingSyncCount}
         syncing={syncing}
         showLockButton={pinRequired}
-        onGoHome={() => setView({ kind: 'departments' })}
-        onOpenStats={() => setView({ kind: 'stats', scope: 'all' })}
-        onSwitchDepartment={(dept) => setView({ kind: 'directory', department: dept })}
+        onGoHome={() => {
+          setFocusTarget(null);
+          setViewHistory([]);
+          setView({ kind: 'departments' });
+        }}
+        onOpenStats={() => navigateTo({ kind: 'stats', scope: 'all' })}
+        onSwitchDepartment={(dept) => navigateTo({ kind: 'directory', department: dept })}
         onSyncNow={
           storageMode === 'cloud' && cloudUser
             ? () => void syncCloudData(cloudUser.uid, true)
@@ -1090,8 +1135,8 @@ export default function App() {
             cosmeticsSummary={cosmeticsSummary}
             hasAnyData={hasAnyData}
             hasSampleData={hasSampleData}
-            onSelect={(department) => setView({ kind: 'directory', department })}
-            onOpenStats={() => setView({ kind: 'stats', scope: 'all' })}
+            onSelect={(department) => navigateTo({ kind: 'directory', department })}
+            onOpenStats={() => navigateTo({ kind: 'stats', scope: 'all' })}
             onLoadSampleData={() => void handleLoadSampleData()}
             onClearSampleData={handleClearSampleData}
             onRequestResetStore={() => setConfirmState({ kind: 'reset_store' })}
@@ -1103,11 +1148,14 @@ export default function App() {
             scope={view.scope}
             companies={snapshot.companies}
             factors={computedFactors}
+            uiState={statsUiState}
+            onUiStateChange={setStatsUiState}
             onScopeChange={(scope) => setView({ kind: 'stats', scope })}
-            onBack={() => setView({ kind: 'departments' })}
-            onSelectCompany={(department, companyId) =>
-              setView({ kind: 'company', department, companyId })
-            }
+            onBack={navigateBack}
+            onSelectCompany={(department, companyId) => {
+              setFocusTarget(null);
+              navigateTo({ kind: 'company', department, companyId });
+            }}
             onSelectFactor={(factorId, paymentId) => setDetailModal({ factorId, paymentId })}
             onLoadSampleData={() => void handleLoadSampleData()}
           />
@@ -1116,11 +1164,12 @@ export default function App() {
             department={view.department}
             summary={view.department === 'medicine' ? medicineSummary : cosmeticsSummary}
             companies={activeCompanies}
-            onBack={() => setView({ kind: 'departments' })}
-            onOpenStats={() => setView({ kind: 'stats', scope: view.department })}
-            onSelectCompany={(companyId) =>
-              setView({ kind: 'company', department: view.department, companyId })
-            }
+            onBack={navigateBack}
+            onOpenStats={() => navigateTo({ kind: 'stats', scope: view.department })}
+            onSelectCompany={(companyId) => {
+              setFocusTarget(null);
+              navigateTo({ kind: 'company', department: view.department, companyId });
+            }}
             onAddCompany={() =>
               setCompanyModal({ open: true, department: view.department, editing: null })
             }
@@ -1137,10 +1186,7 @@ export default function App() {
             company={activeCompany}
             factors={activeCompanyFactors}
             focusTarget={focusTarget}
-            onBack={() => {
-              setFocusTarget(null);
-              setView({ kind: 'directory', department: activeCompany.department });
-            }}
+            onBack={navigateBack}
             onEditCompany={() =>
               setCompanyModal({
                 open: true,
@@ -1209,7 +1255,8 @@ export default function App() {
         onImport={handleQuickImportSave}
         onViewCompany={(department, companyId) => {
           setQuickImport((prev) => ({ ...prev, open: false }));
-          setView({ kind: 'company', department, companyId });
+          setFocusTarget(null);
+          navigateTo({ kind: 'company', department, companyId });
         }}
       />
 
@@ -1229,7 +1276,7 @@ export default function App() {
         onClose={() => setDetailModal(null)}
         onEditFactor={(factor) => {
           setDetailModal(null);
-          setView({
+          navigateTo({
             kind: 'company',
             department: factor.department,
             companyId: factor.companyId,
@@ -1246,7 +1293,7 @@ export default function App() {
             paymentId,
             nonce: Date.now(),
           });
-          setView({
+          navigateTo({
             kind: 'company',
             department: factor.department,
             companyId: factor.companyId,

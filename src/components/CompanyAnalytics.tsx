@@ -18,15 +18,14 @@ import {
 import {
   type AnalyticsPeriod,
   type CompanyComputed,
-  type CustomDateRange,
   type FactorComputed,
-  type FactorSortMode,
 } from '../types';
 import {
   computeCompanyAnalytics,
-  defaultCustomRange,
+  defaultAnalyticsUiState,
   getAnalyticsPeriodLabel,
   sortFactorRows,
+  type AnalyticsUiState,
 } from '../lib/analytics';
 import {
   formatDateGregorian,
@@ -56,6 +55,8 @@ import {
 interface CompanyAnalyticsProps {
   company: CompanyComputed;
   factors: FactorComputed[];
+  uiState?: AnalyticsUiState;
+  onUiStateChange?: (next: AnalyticsUiState) => void;
   onSelectFactor?: (factorId: string, paymentId?: string) => void;
 }
 
@@ -63,13 +64,15 @@ interface CompanyAnalyticsProps {
 export function CompanyAnalytics({
   company,
   factors,
+  uiState,
+  onUiStateChange,
   onSelectFactor,
 }: CompanyAnalyticsProps) {
   const { lang, isFa, tr } = useLang();
-  const [period, setPeriod] = useState<AnalyticsPeriod>('6m');
-  const [customRange, setCustomRange] = useState<CustomDateRange>(() => defaultCustomRange());
-  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-  const [factorSort, setFactorSort] = useState<FactorSortMode>('amount_desc');
+  const [localUi, setLocalUi] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
+  const activeUi = uiState ?? localUi;
+  const setActiveUi = onUiStateChange ?? setLocalUi;
+  const { period, customRange, selectedKeys, factorSort, drilldownSort } = activeUi;
   const [showAllFactors, setShowAllFactors] = useState(false);
 
   const analytics = useMemo(
@@ -112,14 +115,16 @@ export function CompanyAnalytics({
   }
 
   const handlePeriodChange = (next: AnalyticsPeriod) => {
-    setPeriod(next);
-    setSelectedKeys([]);
+    setActiveUi({ ...activeUi, period: next, selectedKeys: [] });
   };
 
   const handleToggleKey = (key: string) => {
-    setSelectedKeys((prev) =>
-      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
-    );
+    setActiveUi({
+      ...activeUi,
+      selectedKeys: selectedKeys.includes(key)
+        ? selectedKeys.filter((item) => item !== key)
+        : [...selectedKeys, key],
+    });
   };
 
   const summary = analytics.activeBucketSummary;
@@ -160,8 +165,7 @@ export function CompanyAnalytics({
           customRange={customRange}
           onPeriodChange={handlePeriodChange}
           onCustomRangeChange={(next) => {
-            setCustomRange(next);
-            setSelectedKeys([]);
+            setActiveUi({ ...activeUi, customRange: next, selectedKeys: [] });
           }}
         />
       </div>
@@ -244,7 +248,7 @@ export function CompanyAnalytics({
           series={analytics.monthlySeries}
           selectedKeys={selectedKeys}
           onToggleKey={handleToggleKey}
-          onClearSelection={() => setSelectedKeys([])}
+          onClearSelection={() => setActiveUi({ ...activeUi, selectedKeys: [] })}
           accent={isMed ? 'teal' : 'rose'}
         />
 
@@ -349,6 +353,8 @@ export function CompanyAnalytics({
             </h3>
             <MonthFactorList
               rows={analytics.topFactors}
+              sortMode={drilldownSort}
+              onSortModeChange={(next) => setActiveUi({ ...activeUi, drilldownSort: next })}
               onSelectFactor={onSelectFactor ? (id) => onSelectFactor(id) : undefined}
               onSelectSettlements={
                 onSelectFactor ? (id) => onSelectFactor(id) : undefined
@@ -433,7 +439,12 @@ export function CompanyAnalytics({
           'مرتب‌سازی بر اساس مبلغ یا تاریخ · برای دیدن اقلام و تسویه کلیک کنید',
           'Sort by amount, date, or balance · Click any factor to view full details & payments'
         )}
-        action={<FactorSortControl value={factorSort} onChange={setFactorSort} />}
+        action={
+          <FactorSortControl
+            value={factorSort}
+            onChange={(nextSort) => setActiveUi({ ...activeUi, factorSort: nextSort })}
+          />
+        }
       >
         {visibleFactors.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">

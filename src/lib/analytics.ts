@@ -121,6 +121,24 @@ export function defaultCustomRange(): CustomDateRange {
   };
 }
 
+export interface AnalyticsUiState {
+  period: AnalyticsPeriod;
+  customRange: CustomDateRange;
+  selectedKeys: string[];
+  factorSort: FactorSortMode;
+  drilldownSort: FactorSortMode;
+}
+
+export function defaultAnalyticsUiState(): AnalyticsUiState {
+  return {
+    period: '6m',
+    customRange: defaultCustomRange(),
+    selectedKeys: [],
+    factorSort: 'amount_desc',
+    drilldownSort: 'date_desc',
+  };
+}
+
 function jalaliFromDate(date: Date): YearMonth | null {
   const parts = jalaliMonthFormatter.formatToParts(date);
   let year = 0;
@@ -234,6 +252,7 @@ export interface MonthlyPoint {
   year: number;
   month: number;
   name: string;
+  subLabel?: string;
   label: string;
   startDate?: string;
   endDate?: string;
@@ -254,12 +273,20 @@ interface BucketBuilderMeta {
   point: ChartBucket;
 }
 
-function makeEmptyBucket(key: string, name: string, label: string, year = 0, month = 0): ChartBucket {
+function makeEmptyBucket(
+  key: string,
+  name: string,
+  label: string,
+  year = 0,
+  month = 0,
+  subLabel?: string
+): ChartBucket {
   return {
     key,
     year,
     month,
     name,
+    subLabel,
     label,
     totalBilled: 0,
     totalPaid: 0,
@@ -300,13 +327,12 @@ function buildWeeklyRangeBuckets(
   while (cursor <= toISO && index <= 24) {
     const rawEnd = addDaysISO(cursor, 6);
     const end = rawEnd > toISO ? toISO : rawEnd;
-    const name =
-      lang === 'en' ? shortDayLabel(cursor, 'en') : `${shortDayLabel(cursor, 'fa')}`;
-    const label =
-      lang === 'en'
-        ? `${shortDayLabel(cursor, 'en')} – ${shortDayLabel(end, 'en')}`
-        : `${shortDayLabel(cursor, 'fa')} تا ${shortDayLabel(end, 'fa')}`;
-    const point = makeEmptyBucket(`w:${cursor}:${end}`, name, label);
+    const startText = shortDayLabel(cursor, lang);
+    const endText = shortDayLabel(end, lang);
+    const name = startText;
+    const subLabel = lang === 'en' ? `– ${endText}` : `تا ${endText}`;
+    const label = lang === 'en' ? `${startText} – ${endText}` : `${startText} تا ${endText}`;
+    const point = makeEmptyBucket(`w:${cursor}:${end}`, name, label, 0, 0, subLabel);
     point.startDate = cursor;
     point.endDate = end;
     metas.push({ kind: 'range', point });
@@ -360,17 +386,26 @@ export function buildPeriodSeries(
     const from = addDaysISO(today, -13);
     metas = buildDailyRangeBuckets(from, today, lang);
     granularity = 'day';
-    rangeLabel = tr('۱۴ روز اخیر', 'Last 14 Days', lang);
+    rangeLabel =
+      lang === 'en'
+        ? `Last 14 Days (${shortDayLabel(from, 'en')} – ${shortDayLabel(today, 'en')})`
+        : `۱۴ روز اخیر (${shortDayLabel(from, 'fa')} تا ${shortDayLabel(today, 'fa')})`;
   } else if (period === 'weekly') {
     const from = addDaysISO(today, -55);
     metas = buildWeeklyRangeBuckets(from, today, lang);
     granularity = 'week';
-    rangeLabel = tr('۸ هفته اخیر', 'Last 8 Weeks', lang);
+    rangeLabel =
+      lang === 'en'
+        ? `Last 8 Weeks (${shortDayLabel(from, 'en')} – ${shortDayLabel(today, 'en')})`
+        : `۸ هفته اخیر (${shortDayLabel(from, 'fa')} تا ${shortDayLabel(today, 'fa')})`;
   } else if (period === '1m') {
     const from = addDaysISO(today, -29);
     metas = buildDailyRangeBuckets(from, today, lang);
     granularity = 'day';
-    rangeLabel = tr('۳۰ روز اخیر', 'Last 30 Days', lang);
+    rangeLabel =
+      lang === 'en'
+        ? `Last 30 Days (${shortDayLabel(from, 'en')} – ${shortDayLabel(today, 'en')})`
+        : `۳۰ روز اخیر (${shortDayLabel(from, 'fa')} تا ${shortDayLabel(today, 'fa')})`;
   } else if (period === '3m' || period === '6m' || period === '9m' || period === '12m') {
     const count = period === '3m' ? 3 : period === '6m' ? 6 : period === '9m' ? 9 : 12;
     metas = buildMonthSpanBuckets(recentCalendarMonths(count, lang, nowDate), lang);

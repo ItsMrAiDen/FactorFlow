@@ -19,6 +19,9 @@ interface MonthFactorListProps {
   showDepartment?: boolean;
   /** Show inline sort controls above the factor list. */
   showSort?: boolean;
+  /** Optional controlled sort mode so parent views can preserve selection across navigation. */
+  sortMode?: FactorSortMode;
+  onSortModeChange?: (mode: FactorSortMode) => void;
   /** Called when clicking a factor card to inspect full details/products/settlements. */
   onSelectFactor?: (factorId: string) => void;
   /** Called when clicking a factor's settlements pill directly. */
@@ -34,12 +37,16 @@ export function MonthFactorList({
   showCompany = false,
   showDepartment = false,
   showSort = true,
+  sortMode,
+  onSortModeChange,
   onSelectFactor,
   onSelectSettlements,
 }: MonthFactorListProps) {
   const { lang, isFa, tr } = useLang();
-  const [sortMode, setSortMode] = useState<FactorSortMode>('date_desc');
-  const sortedRows = useMemo(() => sortFactorRows(rows, sortMode), [rows, sortMode]);
+  const [localSortMode, setLocalSortMode] = useState<FactorSortMode>('date_desc');
+  const activeSortMode = sortMode ?? localSortMode;
+  const setActiveSortMode = onSortModeChange ?? setLocalSortMode;
+  const sortedRows = useMemo(() => sortFactorRows(rows, activeSortMode), [rows, activeSortMode]);
 
   if (rows.length === 0) {
     return (
@@ -56,7 +63,7 @@ export function MonthFactorList({
           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             {tr(`${formatNumber(rows.length)} فاکتور`, `${rows.length} factors`)}
           </span>
-          <FactorSortControl value={sortMode} onChange={setSortMode} />
+          <FactorSortControl value={activeSortMode} onChange={setActiveSortMode} />
         </div>
       )}
 
