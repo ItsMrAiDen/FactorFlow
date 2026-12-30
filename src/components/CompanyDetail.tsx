@@ -1,26 +1,28 @@
-import { Fragment, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowDownUp,
   ArrowLeft,
   ArrowRight,
   Camera,
   ChartColumn,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   FileText,
   Image as ImageIcon,
+  Package,
   Pencil,
   Phone,
   Plus,
   Receipt,
   Search,
+  StickyNote,
   Trash2,
   Wallet,
 } from 'lucide-react';
 import {
-  PAYMENT_METHODS,
   type CompanyComputed,
   type FactorComputed,
+  type FactorSortMode,
   type Payment,
   type PaymentMethod,
 } from '../types';
@@ -33,32 +35,38 @@ import {
   formatMoney,
   formatNumber,
   formatPercent,
-  formatRial,
   formatToman,
   normalizeDigits,
   roundCurrency,
-  todayISO,
 } from '../lib/format';
 import {
-  getBalanceStateLabel,
   getCompanyRoleLabel,
   getDepartmentMeta,
-  getPaymentMethodLabel,
   getStatusLabel,
   useLang,
 } from '../lib/i18n';
 import { Money } from './Money';
 import { CompanyAnalytics } from './CompanyAnalytics';
+import { SettlementsPanel } from './SettlementsPanel';
+
+export interface CompanyFocusTarget {
+  factorId: string;
+  section?: 'details' | 'settlements';
+  paymentId?: string;
+  nonce: number;
+}
 
 interface CompanyDetailProps {
   company: CompanyComputed;
   factors: FactorComputed[];
+  focusTarget?: CompanyFocusTarget | null;
   onBack: () => void;
   onEditCompany: () => void;
   onAddFactor: (mode: 'manual' | 'scan' | 'text') => void;
   onEditFactor: (factor: FactorComputed) => void;
   onDeleteFactor: (factor: FactorComputed) => void;
   onViewReceipt: (factor: FactorComputed) => void;
+  onOpenFactorModal?: (factor: FactorComputed, paymentId?: string) => void;
   onSavePayment: (
     factor: FactorComputed,
     data: {
@@ -97,345 +105,90 @@ function StatusBadge({ status }: { status: FactorComputed['status'] }) {
   );
 }
 
-interface SettlementsPanelProps {
+interface ExpandedFactorDrawerProps {
   factor: FactorComputed;
   isMed: boolean;
+  idPrefix: string;
+  highlightedPaymentId?: string;
+  onEditFactor: (factor: FactorComputed) => void;
+  onViewReceipt: (factor: FactorComputed) => void;
   onSavePayment: CompanyDetailProps['onSavePayment'];
   onDeletePayment: (payment: Payment) => void;
 }
 
-function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: SettlementsPanelProps) {
-  const { lang, isFa, tr } = useLang();
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [datePaid, setDatePaid] = useState(todayISO());
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<PaymentMethod>('Cash');
-  const [reference, setReference] = useState('');
-  const [notes, setNotes] = useState('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const resetForm = () => {
-    setEditingId(null);
-    setDatePaid(todayISO());
-    setAmount('');
-    setMethod('Cash');
-    setReference('');
-    setNotes('');
-    setError('');
-  };
-
-  const startEdit = (p: Payment) => {
-    setEditingId(p.id);
-    setDatePaid(p.datePaid);
-    setAmount(p.amount.toFixed(0));
-    setMethod(p.method);
-    setReference(p.reference);
-    setNotes(p.notes);
-    setError('');
-  };
-
-  const handleSettleRemaining = () => {
-    setEditingId(null);
-    setDatePaid(todayISO());
-    setAmount(factor.remainingAmount.toFixed(0));
-    setError('');
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const numeric = roundCurrency(Number(amount));
-    if (!Number.isFinite(numeric) || numeric <= 0) {
-      setError(
-        tr(
-          `مبلغ پرداخت معتبری بزرگ‌تر از ${formatToman(0)} وارد کنید.`,
-          `Enter a valid payment amount greater than ${formatToman(0)}.`
-        )
-      );
-      return;
-    }
-    if (!datePaid) {
-      setError(tr('تاریخ پرداخت را انتخاب کنید.', 'Select a payment date.'));
-      return;
-    }
-    setSaving(true);
-    setError('');
-    try {
-      await onSavePayment(factor, {
-        id: editingId ?? undefined,
-        datePaid,
-        amount: numeric,
-        method,
-        reference: reference.trim(),
-        notes: notes.trim(),
-      });
-      resetForm();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : tr('ذخیره پرداخت ناموفق بود.', 'Failed to save payment.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const amountNumber = Number(amount);
-  const balanceState = getFactorBalanceState(factor);
-  const isOverpaid = factor.overpaidAmount > 0.005;
-
+function ExpandedFactorDrawer({
+  factor,
+  isMed,
+  idPrefix,
+  highlightedPaymentId,
+  onEditFactor,
+  onViewReceipt,
+  onSavePayment,
+  onDeletePayment,
+}: ExpandedFactorDrawerProps) {
+  const { tr } = useLang();
   return (
-    <div className="border-t border-slate-200 bg-slate-50/90 p-3 dark:border-slate-800 dark:bg-slate-800/50 sm:p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <Wallet className="h-4 w-4 text-slate-600 dark:text-slate-300" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            {tr('پرداخت‌های تسویه', 'Settlement Payments')} ({formatNumber(factor.payments.length)})
-          </h3>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {tr('فاکتور شماره', 'Factor #')} {formatNumber(factor.serialNumber)}
-            {factor.factorNumber ? ` · ${factor.factorNumber}` : ''}
-          </span>
-        </div>
-
-        {factor.remainingAmount > 0.005 && (
-          <button
-            type="button"
-            onClick={handleSettleRemaining}
-            className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>
-              {tr('تسویه باقیمانده', 'Settle Remaining')} ({formatToman(factor.remainingAmount)})
-            </span>
-          </button>
-        )}
-      </div>
-
-      {isOverpaid && (
-        <div
-          className={`mt-3 rounded-lg border px-3 py-2 text-xs leading-5 ${
-            balanceState === 'overpaid_we_are_owed'
-              ? 'border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-indigo-800/80 dark:bg-indigo-950/50 dark:text-indigo-200'
-              : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-200'
-          }`}
-        >
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-bold">
-              {balanceState === 'overpaid_we_are_owed'
-                ? tr('تسویه‌شده — طلبکاریم', 'Settled — Overpaid (They Owe Us)')
-                : tr('تسویه‌شده — ما بدهکاریم', 'Settled — Overpaid (We Owe Them)')}
-            </span>
-            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold dark:bg-slate-900/80">
-              {getBalanceStateLabel(balanceState, lang)}
-            </span>
-            <Money
-              amount={factor.overpaidAmount}
-              className="font-bold"
-            />
+    <div className="space-y-3 border-t border-slate-200 bg-slate-50/90 p-3 dark:border-slate-800 dark:bg-slate-800/50 sm:p-4">
+      {/* Full Untruncated Description / Products / Notes */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+            <Package className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+            <span>{tr('شرح کامل محصولات و توضیحات فاکتور', 'Full Products, Items & Factor Details')}</span>
           </div>
-          <p className="mt-1">
-            {balanceState === 'overpaid_we_are_owed'
-              ? tr(
-                  'مبلغ پرداختی از مبلغ کل فاکتور بیشتر است؛ مبلغ اضافه به‌عنوان طلب شما از تأمین‌کننده در نظر گرفته می‌شود.',
-                  'Payments exceed the total factor amount; the surplus is recorded as owed back to your store.'
-                )
-              : tr(
-                  'مبلغ پرداختی به این تأمین‌کننده از مبلغ کل فاکتور بیشتر است؛ مبلغ اضافه به‌عنوان بدهی شما به تأمین‌کننده در نظر گرفته می‌شود.',
-                  'Received amount exceeds the total factor amount; the surplus is owed back to the supplier.'
-                )}
-          </p>
-        </div>
-      )}
-
-      {/* Recorded Payments List */}
-      <div className="mt-3">
-        {factor.payments.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-            {tr(
-              'هنوز پرداختی برای این فاکتور ثبت نشده است. برای ثبت تسویه جزئی یا کامل از فرم زیر استفاده کنید.',
-              'No payments recorded for this factor yet. Use the form below to log a partial or full payment.'
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {factor.payments.map((p) => (
-              <div
-                key={p.id}
-                className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between"
+          <div className="flex flex-wrap items-center gap-1.5">
+            {factor.hasReceipt && (
+              <button
+                type="button"
+                onClick={() => onViewReceipt(factor)}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
               >
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                  <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                    {formatDateShort(p.datePaid)}
-                  </span>
-                  <Money
-                    amount={p.amount}
-                    className="font-bold text-emerald-700 dark:text-emerald-400"
-                    rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
-                  />
-                  <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                    {getPaymentMethodLabel(p.method, lang)}
-                  </span>
-                  {p.reference && (
-                    <span className="text-slate-600 dark:text-slate-300">
-                      {tr('مرجع:', 'Ref:')} {p.reference}
-                    </span>
-                  )}
-                  {p.notes && <span className="text-slate-500 dark:text-slate-400">{p.notes}</span>}
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => startEdit(p)}
-                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                    title={tr('ویرایش پرداخت', 'Edit payment')}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeletePayment(p)}
-                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
-                    title={tr('حذف پرداخت', 'Delete payment')}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Add / Edit Payment Form */}
-      <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className="mt-3 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
-      >
-        <div className="mb-2 flex items-center justify-between">
-          <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-            {editingId ? tr('ویرایش پرداخت', 'Edit Payment') : tr('+ ثبت پرداخت', '+ Record Payment')}
-          </div>
-          {editingId && (
+                <ImageIcon className="h-3.5 w-3.5" />
+                {tr('مشاهده عکس رسید', 'View Receipt')}
+              </button>
+            )}
             <button
               type="button"
-              onClick={resetForm}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              onClick={() => onEditFactor(factor)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              {tr('لغو ویرایش', 'Cancel Edit')}
+              <Pencil className="h-3.5 w-3.5" />
+              {tr('ویرایش فاکتور', 'Edit Factor')}
             </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          <div>
-            <label htmlFor={`pay-date-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              {tr('تاریخ پرداخت', 'Date Paid')}
-            </label>
-            <input
-              id={`pay-date-${factor.id}`}
-              type="date"
-              required
-              value={datePaid}
-              onChange={(e) => setDatePaid(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
-            />
-            {isFa && datePaid && (
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                شمسی: {formatDateJalali(datePaid)}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor={`pay-amount-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              {tr('مبلغ (تومان)', 'Amount (Toman)')}
-            </label>
-            <input
-              id={`pay-amount-${factor.id}`}
-              type="number"
-              step="1"
-              min="1"
-              required
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={
-                factor.remainingAmount > 0
-                  ? formatNumber(Math.round(factor.remainingAmount))
-                  : '0'
-              }
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
-            />
-            {Number.isFinite(amountNumber) && amountNumber > 0 && (
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(amountNumber)}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor={`pay-method-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              {tr('روش پرداخت', 'Method')}
-            </label>
-            <select
-              id={`pay-method-${factor.id}`}
-              value={method}
-              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
-            >
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {getPaymentMethodLabel(m, lang)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor={`pay-ref-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              {tr('شماره پیگیری', 'Reference #')}
-            </label>
-            <input
-              id={`pay-ref-${factor.id}`}
-              type="text"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder={tr('شماره تراکنش / چک', 'Transaction or check #')}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
-            />
-          </div>
-
-          <div>
-            <label htmlFor={`pay-notes-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              {tr('یادداشت', 'Notes')}
-            </label>
-            <input
-              id={`pay-notes-${factor.id}`}
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={tr('یادداشت اختیاری', 'Optional note')}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
-            />
           </div>
         </div>
 
-        {error && <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="mb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              {tr('اقلام و محصولات:', 'Products / Items:')}
+            </div>
+            <p className="whitespace-pre-wrap break-words text-xs leading-6 text-slate-800 dark:text-slate-100">
+              {factor.items || tr('شرحی ثبت نشده است.', 'No products or items description recorded.')}
+            </p>
+          </div>
 
-        <div className="mt-2.5 flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 ${
-              isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
-            }`}
-          >
-            {saving
-              ? tr('در حال ذخیره...', 'Saving...')
-              : editingId
-                ? tr('به‌روزرسانی پرداخت', 'Update Payment')
-                : tr('ثبت پرداخت', 'Save Payment')}
-          </button>
+          <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <StickyNote className="h-3 w-3" />
+              {tr('توضیحات و یادداشت:', 'Notes:')}
+            </div>
+            <p className="whitespace-pre-wrap break-words text-xs leading-6 text-slate-700 dark:text-slate-200">
+              {factor.notes || tr('یادداشتی ثبت نشده است.', 'No notes recorded.')}
+            </p>
+          </div>
         </div>
-      </form>
+      </div>
+
+      {/* Settlement Payments Panel */}
+      <SettlementsPanel
+        factor={factor}
+        isMed={isMed}
+        idPrefix={idPrefix}
+        highlightedPaymentId={highlightedPaymentId}
+        onSavePayment={onSavePayment}
+        onDeletePayment={onDeletePayment}
+      />
     </div>
   );
 }
@@ -443,19 +196,42 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
 export function CompanyDetail({
   company,
   factors,
+  focusTarget,
   onBack,
   onEditCompany,
   onAddFactor,
   onEditFactor,
   onDeleteFactor,
   onViewReceipt,
+  onOpenFactorModal,
   onSavePayment,
   onDeletePayment,
 }: CompanyDetailProps) {
   const { lang, isFa, tr } = useLang();
   const [search, setSearch] = useState('');
+  const [sortMode, setSortMode] = useState<FactorSortMode>('date_desc');
   const [expandedFactorId, setExpandedFactorId] = useState<string | null>(null);
+  const [highlightedPaymentId, setHighlightedPaymentId] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<'factors' | 'analytics'>('factors');
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    setTab('factors');
+    setSearch('');
+    setExpandedFactorId(focusTarget.factorId);
+    setHighlightedPaymentId(focusTarget.paymentId);
+    const timer = setTimeout(() => {
+      const prefix =
+        typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'detail-dt-' : 'detail-mob-';
+      const targetEl =
+        focusTarget.section === 'settlements'
+          ? document.getElementById(`${prefix}settlements-panel-${focusTarget.factorId}`) ??
+            document.getElementById(`${prefix}factor-${focusTarget.factorId}`)
+          : document.getElementById(`${prefix}factor-${focusTarget.factorId}`);
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 90);
+    return () => clearTimeout(timer);
+  }, [focusTarget]);
 
   const isMed = company.department === 'medicine';
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
@@ -475,10 +251,20 @@ export function CompanyDetail({
         return haystack.includes(q);
       })
       .sort((a, b) => {
+        if (sortMode === 'date_asc') {
+          const cmp = a.date.localeCompare(b.date);
+          return cmp !== 0 ? cmp : a.serialNumber - b.serialNumber;
+        }
+        if (sortMode === 'amount_desc') {
+          return b.totalAmount - a.totalAmount || b.date.localeCompare(a.date);
+        }
+        if (sortMode === 'remaining_desc') {
+          return b.remainingAmount - a.remainingAmount || b.date.localeCompare(a.date);
+        }
         const cmp = b.date.localeCompare(a.date);
         return cmp !== 0 ? cmp : b.createdAt.localeCompare(a.createdAt);
       });
-  }, [factors, search]);
+  }, [factors, search, sortMode]);
 
   const paidPct =
     company.totalBilled > 0
@@ -722,28 +508,58 @@ export function CompanyDetail({
       </div>
 
       {tab === 'analytics' ? (
-        <CompanyAnalytics company={company} factors={factors} />
+        <CompanyAnalytics
+          company={company}
+          factors={factors}
+          onSelectFactor={(factorId, paymentId) => {
+            const match = factors.find((f) => f.id === factorId);
+            if (match && onOpenFactorModal) {
+              onOpenFactorModal(match, paymentId);
+              return;
+            }
+            setTab('factors');
+            setExpandedFactorId(factorId);
+            setHighlightedPaymentId(paymentId);
+          }}
+        />
       ) : (
         <>
-      {/* Search Bar */}
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={tr(
-              'جستجوی شماره ترتیبی، شماره فاکتور یا نام کالا...',
-              'Search serial #, factor #, or items...'
-            )}
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 ps-9 pe-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500"
-          />
+      {/* Search + Sort Bar */}
+      <div className="mt-4 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={tr(
+                'جستجوی شماره ترتیبی، شماره فاکتور یا نام کالا...',
+                'Search serial #, factor #, or items...'
+              )}
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 ps-9 pe-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <ArrowDownUp className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+            <select
+              aria-label={tr('مرتب‌سازی فاکتورها', 'Sort factors')}
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as FactorSortMode)}
+              className="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-teal-500"
+            >
+              <option value="date_desc">{tr('جدیدترین تاریخ', 'Newest Date')}</option>
+              <option value="date_asc">{tr('قدیمی‌ترین تاریخ', 'Oldest Date')}</option>
+              <option value="amount_desc">{tr('بیشترین مبلغ', 'Highest Total')}</option>
+              <option value="remaining_desc">{tr('بیشترین باقیمانده', 'Highest Remaining')}</option>
+            </select>
+          </div>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           {tr(
-            'برای مشاهده جزئیات تسویه، روی هر ردیف فاکتور کلیک کنید.',
-            'Click any factor row to view or record payment settlements.'
+            'برای دیدن شرح کامل اقلام و ثبت پرداخت تسویه، روی هر ردیف کلیک کنید.',
+            'Click any factor row to view full items & manage settlement payments.'
           )}
         </p>
       </div>
@@ -825,6 +641,7 @@ export function CompanyDetail({
                   return (
                     <Fragment key={f.id}>
                       <tr
+                        id={`detail-dt-factor-${f.id}`}
                         onClick={() => toggleExpand(f.id)}
                         className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
                           expanded ? 'bg-slate-50 dark:bg-slate-800/60' : 'bg-white dark:bg-slate-900'
@@ -894,8 +711,29 @@ export function CompanyDetail({
                         <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
                           <Money amount={f.totalAmount} />
                         </td>
-                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-emerald-700 tabular-nums dark:text-emerald-400">
-                          <Money amount={f.paidAmount} rialClassName="text-emerald-600/70 dark:text-emerald-400/75" />
+                        <td
+                          className="px-3 py-3 text-end font-semibold whitespace-nowrap text-emerald-700 tabular-nums dark:text-emerald-400"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedFactorId(f.id);
+                            setTimeout(() => {
+                              document
+                                .getElementById(`detail-dt-settlements-panel-${f.id}`)
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            }, 60);
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="inline-flex flex-col items-end rounded-md px-1.5 py-0.5 text-end transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                            title={tr('رفتن به پرداخت‌های تسویه', 'Jump to settlement payments')}
+                          >
+                            <Money amount={f.paidAmount} rialClassName="text-emerald-600/70 dark:text-emerald-400/75" />
+                            <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                              <Wallet className="h-2.5 w-2.5" />
+                              {formatNumber(f.payments.length)} {tr('پرداخت', 'paid')}
+                            </span>
+                          </button>
                         </td>
                         <td
                           className={`px-3 py-3 text-end font-bold whitespace-nowrap tabular-nums ${
@@ -964,9 +802,15 @@ export function CompanyDetail({
                       {expanded && (
                         <tr>
                           <td colSpan={11} className="p-0">
-                            <SettlementsPanel
+                            <ExpandedFactorDrawer
                               factor={f}
                               isMed={isMed}
+                              idPrefix="detail-dt-"
+                              highlightedPaymentId={
+                                expandedFactorId === f.id ? highlightedPaymentId : undefined
+                              }
+                              onEditFactor={onEditFactor}
+                              onViewReceipt={onViewReceipt}
                               onSavePayment={onSavePayment}
                               onDeletePayment={onDeletePayment}
                             />
@@ -987,6 +831,7 @@ export function CompanyDetail({
               return (
                 <div
                   key={f.id}
+                  id={`detail-mob-factor-${f.id}`}
                   className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div className="p-4">
@@ -1121,9 +966,15 @@ export function CompanyDetail({
                   </div>
 
                   {expanded && (
-                    <SettlementsPanel
+                    <ExpandedFactorDrawer
                       factor={f}
                       isMed={isMed}
+                      idPrefix="detail-mob-"
+                      highlightedPaymentId={
+                        expandedFactorId === f.id ? highlightedPaymentId : undefined
+                      }
+                      onEditFactor={onEditFactor}
+                      onViewReceipt={onViewReceipt}
                       onSavePayment={onSavePayment}
                       onDeletePayment={onDeletePayment}
                     />

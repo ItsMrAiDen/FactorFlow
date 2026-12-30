@@ -62,8 +62,9 @@ import { PinLockScreen } from './components/PinLockScreen';
 import { Header } from './components/Header';
 import { DepartmentSelector } from './components/DepartmentSelector';
 import { CompanyDirectory } from './components/CompanyDirectory';
-import { CompanyDetail } from './components/CompanyDetail';
+import { CompanyDetail, type CompanyFocusTarget } from './components/CompanyDetail';
 import { CompanyModal } from './components/CompanyModal';
+import { FactorDetailModal } from './components/FactorDetailModal';
 import { FactorModal } from './components/FactorModal';
 import { QuickImportModal } from './components/QuickImportModal';
 import { ReceiptPreviewModal } from './components/ReceiptPreviewModal';
@@ -75,6 +76,7 @@ type ConfirmState =
   | { kind: 'delete_company'; company: CompanyComputed }
   | { kind: 'delete_factor'; factor: FactorComputed }
   | { kind: 'delete_payment'; payment: Payment }
+  | { kind: 'reset_store' }
   | null;
 
 const EMPTY_SNAPSHOT: StoreSnapshot = { companies: [], factors: [], payments: [] };
@@ -111,6 +113,11 @@ export default function App() {
   }>({ open: false, mode: 'text', department: 'medicine' });
 
   const [previewFactor, setPreviewFactor] = useState<FactorComputed | null>(null);
+  const [detailModal, setDetailModal] = useState<{
+    factorId: string;
+    paymentId?: string;
+  } | null>(null);
+  const [focusTarget, setFocusTarget] = useState<CompanyFocusTarget | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
@@ -850,6 +857,30 @@ export default function App() {
         }));
         await afterMutation();
         showToast(tr('پرداخت حذف شد.', 'Payment deleted.'));
+      } else if (confirmState.kind === 'reset_store') {
+        try {
+          await createBackup(snapshot, 'pre-restore', {
+            ownerId: backupOwnerId,
+            force: true,
+            getReceipts: () => storage.getAllReceipts(),
+          });
+        } catch (err) {
+          console.warn('Pre-reset safety backup failed:', err);
+        }
+        await storage.replaceAll(EMPTY_SNAPSHOT, []);
+        setSnapshot(EMPTY_SNAPSHOT);
+        setDetailModal(null);
+        setPreviewFactor(null);
+        setFocusTarget(null);
+        setView({ kind: 'departments' });
+        await afterMutation();
+        setBackupVersion((v) => v + 1);
+        showToast(
+          tr(
+            'تمام داده‌ها پاک شد و برنامه به حالت خالی و پیش‌فرض برگشت.',
+            'All data removed and app reset to clean default.'
+          )
+        );
       }
       setConfirmState(null);
     } catch (err) {
@@ -1058,9 +1089,12 @@ export default function App() {
             medicineSummary={medicineSummary}
             cosmeticsSummary={cosmeticsSummary}
             hasAnyData={hasAnyData}
+            hasSampleData={hasSampleData}
             onSelect={(department) => setView({ kind: 'directory', department })}
             onOpenStats={() => setView({ kind: 'stats', scope: 'all' })}
             onLoadSampleData={() => void handleLoadSampleData()}
+            onClearSampleData={handleClearSampleData}
+            onRequestResetStore={() => setConfirmState({ kind: 'reset_store' })}
             onCreateBackup={handleCreateBackup}
             onDownloadBackup={handleDownloadBackupFile}
           />
@@ -1074,6 +1108,7 @@ export default function App() {
             onSelectCompany={(department, companyId) =>
               setView({ kind: 'company', department, companyId })
             }
+            onSelectFactor={(factorId, paymentId) => setDetailModal({ factorId, paymentId })}
             onLoadSampleData={() => void handleLoadSampleData()}
           />
         ) : view.kind === 'directory' ? (
@@ -1101,7 +1136,11 @@ export default function App() {
           <CompanyDetail
             company={activeCompany}
             factors={activeCompanyFactors}
-            onBack={() => setView({ kind: 'directory', department: activeCompany.department })}
+            focusTarget={focusTarget}
+            onBack={() => {
+              setFocusTarget(null);
+              setView({ kind: 'directory', department: activeCompany.department });
+            }}
             onEditCompany={() =>
               setCompanyModal({
                 open: true,
@@ -1122,6 +1161,9 @@ export default function App() {
             }
             onDeleteFactor={(factor) => setConfirmState({ kind: 'delete_factor', factor })}
             onViewReceipt={(factor) => setPreviewFactor(factor)}
+            onOpenFactorModal={(factor, paymentId) =>
+              setDetailModal({ factorId: factor.id, paymentId })
+            }
             onSavePayment={handleSavePayment}
             onDeletePayment={(payment) => setConfirmState({ kind: 'delete_payment', payment })}
           />
@@ -1173,6 +1215,47 @@ export default function App() {
 
       <ReceiptPreviewModal factor={previewFactor} onClose={() => setPreviewFactor(null)} />
 
+      <FactorDetailModal
+        factor={detailModal ? computedFactors.find((f) => f.id === detailModal.factorId) ?? null : null}
+        company={
+          detailModal
+            ? (() => {
+                const f = computedFactors.find((item) => item.id === detailModal.factorId);
+                return f ? snapshot.companies.find((c) => c.id === f.companyId) ?? null : null;
+              })()
+            : null
+        }
+        highlightedPaymentId={detailModal?.paymentId}
+        onClose={() => setDetailModal(null)}
+        onEditFactor={(factor) => {
+          setDetailModal(null);
+          setView({
+            kind: 'company',
+            department: factor.department,
+            companyId: factor.companyId,
+          });
+          setFactorModal({ open: true, editing: factor, autoScan: false, autoText: false });
+        }}
+        onViewReceipt={(factor) => setPreviewFactor(factor)}
+        onOpenCompanyLedger={(factor, section) => {
+          const paymentId = detailModal?.paymentId;
+          setDetailModal(null);
+          setFocusTarget({
+            factorId: factor.id,
+            section: section ?? 'settlements',
+            paymentId,
+            nonce: Date.now(),
+          });
+          setView({
+            kind: 'company',
+            department: factor.department,
+            companyId: factor.companyId,
+          });
+        }}
+        onSavePayment={handleSavePayment}
+        onDeletePayment={(payment) => setConfirmState({ kind: 'delete_payment', payment })}
+      />
+
       <SettingsModal
         open={settingsOpen}
         storageMode={storageMode}
@@ -1182,6 +1265,7 @@ export default function App() {
         syncing={syncing}
         snapshot={snapshot}
         hasSampleData={hasSampleData}
+        hasAnyData={hasAnyData}
         backupVersion={backupVersion}
         onClose={() => setSettingsOpen(false)}
         onSyncNow={
@@ -1194,6 +1278,7 @@ export default function App() {
         onPinUpdated={() => setPinConfigVersion((v) => v + 1)}
         onLoadSampleData={handleLoadSampleData}
         onClearSampleData={handleClearSampleData}
+        onRequestResetStore={() => setConfirmState({ kind: 'reset_store' })}
         onImportBundle={handleImportBundle}
         onCreateBackup={handleCreateBackup}
         onRestoreBackup={handleRestoreBackup}
@@ -1209,7 +1294,12 @@ export default function App() {
                   `فاکتور شماره ${formatNumber(confirmState.factor.serialNumber)} حذف شود؟`,
                   `Delete Factor #${formatNumber(confirmState.factor.serialNumber)}?`
                 )
-              : tr('پرداخت حذف شود؟', 'Delete payment?')
+              : confirmState?.kind === 'reset_store'
+                ? tr(
+                    'همه داده‌ها حذف و برنامه به حالت پیش‌فرض بازگردد؟',
+                    'Remove all data and reset app to clean default?'
+                  )
+                : tr('پرداخت حذف شود؟', 'Delete payment?')
         }
         message={
           confirmState?.kind === 'delete_company'
@@ -1222,14 +1312,23 @@ export default function App() {
                   `این فاکتور، ${formatNumber(confirmState.factor.payments.length)} پرداخت ثبت‌شده آن و هر عکس رسید پیوست‌شده به‌طور دائمی حذف می‌شود.`,
                   `This permanently deletes the factor, its ${formatNumber(confirmState.factor.payments.length)} recorded payments, and any attached receipt photo.`
                 )
-              : confirmState?.kind === 'delete_payment'
+              : confirmState?.kind === 'reset_store'
                 ? tr(
-                    'این پرداخت حذف می‌شود و باقیمانده فاکتور بلافاصله دوباره محاسبه می‌شود.',
-                    'This payment will be deleted and the factor balance will recalculate immediately.'
+                    'تمام شرکت‌ها، فاکتورها، پرداخت‌ها و عکس‌های رسید فعلی حذف می‌شوند و برنامه تمیز و خالی می‌شود. پیش از پاکسازی، یک نسخه پشتیبان احتیاطی درون مرورگر ذخیره می‌گردد.',
+                    'All current companies, factors, payments, and receipt photos will be deleted so the app starts clean and empty. An automatic safety backup will be saved inside your browser first.'
                   )
-                : ''
+                : confirmState?.kind === 'delete_payment'
+                  ? tr(
+                      'این پرداخت حذف می‌شود و باقیمانده فاکتور بلافاصله دوباره محاسبه می‌شود.',
+                      'This payment will be deleted and the factor balance will recalculate immediately.'
+                    )
+                  : ''
         }
-        confirmLabel={tr('حذف', 'Delete')}
+        confirmLabel={
+          confirmState?.kind === 'reset_store'
+            ? tr('پاکسازی و بازنشانی', 'Reset to Clean Default')
+            : tr('حذف', 'Delete')
+        }
         busy={confirmBusy}
         onCancel={() => setConfirmState(null)}
         onConfirm={() => void handleConfirmDelete()}

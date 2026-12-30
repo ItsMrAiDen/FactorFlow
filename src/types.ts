@@ -215,11 +215,36 @@ export type BackupSummary = Omit<BackupRecord, 'bundle'>;
 /** Scope for the analytics dashboard: one department or everything. */
 export type StatsScope = 'all' | DepartmentId;
 
+export type AnalyticsPeriod =
+  | 'daily'
+  | 'weekly'
+  | '1m'
+  | '3m'
+  | '6m'
+  | '9m'
+  | '12m'
+  | 'all'
+  | 'custom';
+
+export interface CustomDateRange {
+  from: string; // YYYY-MM-DD
+  to: string;   // YYYY-MM-DD
+}
+
+export type FactorSortMode = 'date_desc' | 'date_asc' | 'amount_desc' | 'remaining_desc';
+
 export type AppView =
   | { kind: 'departments' }
   | { kind: 'stats'; scope: StatsScope }
   | { kind: 'directory'; department: DepartmentId }
-  | { kind: 'company'; department: DepartmentId; companyId: string };
+  | {
+      kind: 'company';
+      department: DepartmentId;
+      companyId: string;
+      focusFactorId?: string;
+      focusSection?: 'details' | 'settlements';
+      focusPaymentId?: string;
+    };
 
 export const DEPARTMENTS: Record<DepartmentId, DepartmentMeta> = {
   medicine: {

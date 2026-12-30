@@ -61,6 +61,7 @@ interface SettingsModalProps {
   syncing?: boolean;
   snapshot: StoreSnapshot;
   hasSampleData: boolean;
+  hasAnyData: boolean;
   backupVersion: number;
   onClose: () => void;
   onSyncNow?: () => Promise<void>;
@@ -69,6 +70,7 @@ interface SettingsModalProps {
   onPinUpdated: () => void;
   onLoadSampleData: () => Promise<void>;
   onClearSampleData: () => Promise<void>;
+  onRequestResetStore: () => void;
   onImportBundle: (rawJson: string, replaceExisting: boolean) => Promise<void>;
   onCreateBackup: () => Promise<BackupSummary>;
   onRestoreBackup: (id: string) => Promise<void>;
@@ -83,6 +85,7 @@ export function SettingsModal({
   syncing = false,
   snapshot,
   hasSampleData,
+  hasAnyData,
   backupVersion,
   onClose,
   onSyncNow,
@@ -91,6 +94,7 @@ export function SettingsModal({
   onPinUpdated,
   onLoadSampleData,
   onClearSampleData,
+  onRequestResetStore,
   onImportBundle,
   onCreateBackup,
   onRestoreBackup,
@@ -443,7 +447,7 @@ export function SettingsModal({
     { id: 'security', label: tr('حساب و امنیت', 'Account & Security'), icon: KeyRound },
     { id: 'ai', label: tr('هوش مصنوعی', 'AI Scanner'), icon: Sparkles },
     { id: 'backups', label: tr('پشتیبان و خروجی', 'Backups & Export'), icon: Database },
-    { id: 'sample', label: tr('داده‌های نمونه', 'Sample Data'), icon: ShieldCheck },
+    { id: 'sample', label: tr('داده‌های آزمایشی و بازنشانی', 'Test Data & Reset'), icon: ShieldCheck },
   ];
 
   return (
@@ -1169,46 +1173,75 @@ export function SettingsModal({
         )}
 
         {activeTab === 'sample' && (
-          <section className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                {tr('داده‌های نمونه داروخانه', 'Sample Drugstore Data')}
-              </h3>
-              <p className="mt-1 text-xs leading-6 text-slate-600">
-                {hasSampleData
-                  ? tr(
-                      'تأمین‌کنندگان و فاکتورهای نمایشی هم‌اکنون بارگذاری شده‌اند. هر زمان بخواهید می‌توانید بدون تأثیر روی اطلاعات واقعی آن‌ها را حذف کنید.',
-                      'Sample suppliers and factors are loaded. Clear them anytime without affecting your own entries.'
-                    )
-                  : tr(
-                      'تأمین‌کنندگان، فاکتورها و تسویه‌های نمونه واقعی بخش دارو و آرایشی را بارگذاری کنید تا FactorFlow را آزمایش کنید.',
-                      'Load realistic suppliers, factors, and payments across Medicine and Cosmetics to test FactorFlow right away.'
-                    )}
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleToggleSample()}
-              className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50 ${
-                hasSampleData
-                  ? 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-900/60'
-                  : 'border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/60'
-              }`}
-            >
-              {hasSampleData ? (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  {tr('پاک کردن داده‌های نمونه', 'Clear Sample Data')}
-                </>
-              ) : (
-                <>
-                  <Database className="h-3.5 w-3.5" />
-                  {tr('بارگذاری داده‌های نمونه', 'Load Sample Data')}
-                </>
-              )}
-            </button>
-          </section>
+          <div className="space-y-4">
+            <section className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {tr('داده‌های نمونه داروخانه', 'Sample Drugstore Data')}
+                </h3>
+                <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
+                  {hasSampleData
+                    ? tr(
+                        'تأمین‌کنندگان و فاکتورهای نمایشی هم‌اکنون بارگذاری شده‌اند. هر زمان بخواهید می‌توانید بدون تأثیر روی اطلاعات واقعی آن‌ها را حذف کنید.',
+                        'Sample suppliers and factors are loaded. Clear them anytime without affecting your own entries.'
+                      )
+                    : tr(
+                        'تأمین‌کنندگان، فاکتورها و تسویه‌های نمونه واقعی بخش دارو و آرایشی را بارگذاری کنید تا FactorFlow را آزمایش کنید.',
+                        'Load realistic suppliers, factors, and payments across Medicine and Cosmetics to test FactorFlow right away.'
+                      )}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleToggleSample()}
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50 ${
+                  hasSampleData
+                    ? 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-900/60'
+                    : 'border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/60'
+                }`}
+              >
+                {hasSampleData ? (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {tr('پاک کردن داده‌های نمونه', 'Clear Sample Data')}
+                  </>
+                ) : (
+                  <>
+                    <Database className="h-3.5 w-3.5" />
+                    {tr('بارگذاری داده‌های نمونه', 'Load Sample Data')}
+                  </>
+                )}
+              </button>
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/40 p-4 dark:border-red-900/70 dark:bg-red-950/25 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {tr('بازنشانی کامل و بازگشت به حالت خالی', 'Reset App to Clean Default')}
+                </h3>
+                <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">
+                  {tr(
+                    'همه شرکت‌ها، فاکتورها، پرداخت‌ها و عکس‌های رسید (شامل داده‌های آزمایشی دستی) را پاک می‌کند تا برنامه دوباره تمیز و آماده ثبت واقعی شود. پیش از پاکسازی یک نسخه پشتیبان خودکار ذخیره می‌شود.',
+                    'Removes all companies, factors, payments, and receipts (including manual test entries) so the app starts clean and empty again. An automatic safety snapshot is saved first.'
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                id="settings-reset-store-btn"
+                disabled={busy || !hasAnyData}
+                onClick={() => {
+                  onClose();
+                  onRequestResetStore();
+                }}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-45"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                {tr('حذف همه داده‌ها (پیش‌فرض)', 'Reset Store Data')}
+              </button>
+            </section>
+          </div>
         )}
 
         {dataMsg && (

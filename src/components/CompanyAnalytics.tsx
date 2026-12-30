@@ -4,8 +4,11 @@ import {
   ChartColumn,
   ChartPie,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock,
+  Package,
   ReceiptText,
   TrendingDown,
   TrendingUp,
@@ -13,10 +16,18 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
+  type AnalyticsPeriod,
   type CompanyComputed,
+  type CustomDateRange,
   type FactorComputed,
+  type FactorSortMode,
 } from '../types';
-import { computeCompanyAnalytics, factorRowsInMonth } from '../lib/analytics';
+import {
+  computeCompanyAnalytics,
+  defaultCustomRange,
+  getAnalyticsPeriodLabel,
+  sortFactorRows,
+} from '../lib/analytics';
 import {
   formatDateGregorian,
   formatDateJalali,
@@ -28,11 +39,12 @@ import { getStatusLabel, useLang } from '../lib/i18n';
 import { Money } from './Money';
 import { MonthFactorList } from './MonthFactorList';
 import {
+  FactorSortControl,
+  InteractivePaymentMethods,
   KpiCard,
   MonthlyBarChart,
-  PAYMENT_METHOD_STYLES,
   Panel,
-  PeriodToggle,
+  PeriodSelector,
   RankBadge,
   STATUS_BAR_COLORS,
   STATUS_DOT_COLORS,
@@ -44,21 +56,40 @@ import {
 interface CompanyAnalyticsProps {
   company: CompanyComputed;
   factors: FactorComputed[];
+  onSelectFactor?: (factorId: string, paymentId?: string) => void;
 }
 
-/** Per-company analytics tab: totals, monthly trend, settlement & payment mix, factor ranking. */
-export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
+/** Per-company analytics tab: multi-period trend, multi-bar filtering, settlement & payment mix, sortable factor list. */
+export function CompanyAnalytics({
+  company,
+  factors,
+  onSelectFactor,
+}: CompanyAnalyticsProps) {
   const { lang, isFa, tr } = useLang();
-  const [monthsCount, setMonthsCount] = useState<6 | 12>(6);
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
+  const [period, setPeriod] = useState<AnalyticsPeriod>('6m');
+  const [customRange, setCustomRange] = useState<CustomDateRange>(() => defaultCustomRange());
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [factorSort, setFactorSort] = useState<FactorSortMode>('amount_desc');
   const [showAllFactors, setShowAllFactors] = useState(false);
 
   const analytics = useMemo(
-    () => computeCompanyAnalytics(company, factors, monthsCount, lang),
-    [company, factors, monthsCount, lang]
+    () =>
+      computeCompanyAnalytics(company, factors, {
+        period,
+        customRange,
+        selectedKeys,
+        lang,
+      }),
+    [company, factors, period, customRange, selectedKeys, lang]
+  );
+
+  const sortedTopFactors = useMemo(
+    () => sortFactorRows(analytics.topFactors, factorSort),
+    [analytics.topFactors, factorSort]
   );
 
   const isMed = company.department === 'medicine';
+  const RowChevron = isFa ? ChevronLeft : ChevronRight;
 
   if (factors.length === 0) {
     return (
@@ -72,40 +103,69 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
         </h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {tr(
-            'بعد از افزودن فاکتور، خلاصه خرید، روند ماهانه و وضعیت تسویه اینجا نمایش داده می‌شود.',
-            'Purchase summaries, monthly trends, and settlement breakdowns will appear after adding factors.'
+            'بعد از افزودن فاکتور، خلاصه خرید، روند دوره‌ای و وضعیت تسویه اینجا نمایش داده می‌شود.',
+            'Purchase summaries, period trends, and settlement breakdowns will appear after adding factors.'
           )}
         </p>
       </div>
     );
   }
 
-  const latestWithData = [...analytics.monthlySeries].reverse().find((point) => point.factorCount > 0);
-  const selectedMonth =
-    analytics.monthlySeries.find((point) => point.key === selectedMonthKey) ??
-    latestWithData ??
-    analytics.monthlySeries[analytics.monthlySeries.length - 1];
-  const latestMonthKey = analytics.monthlySeries[analytics.monthlySeries.length - 1]?.key;
-  const hasTrend = analytics.monthlySeries.some(
-    (point) => point.totalBilled > 0 || point.factorCount > 0
-  );
-  const selectedMonthFactors = selectedMonth
-    ? factorRowsInMonth(analytics.topFactors, selectedMonth.key, lang)
-    : [];
-  const selectedMonthSharePct =
-    analytics.totalBilled > 0 && selectedMonth
-      ? (selectedMonth.totalBilled / analytics.totalBilled) * 100
-      : 0;
+  const handlePeriodChange = (next: AnalyticsPeriod) => {
+    setPeriod(next);
+    setSelectedKeys([]);
+  };
+
+  const handleToggleKey = (key: string) => {
+    setSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
+
+  const summary = analytics.activeBucketSummary;
+  const hasSelection = summary.selectedBuckets.length > 0;
+  const summaryHeading = hasSelection
+    ? summary.selectedBuckets.length === 1
+      ? summary.selectedBuckets[0].label
+      : tr(
+          `${formatNumber(summary.selectedBuckets.length)} بازه انتخاب‌شده`,
+          `${summary.selectedBuckets.length} Selected Periods`
+        )
+    : `${tr('نمای کلی دوره', 'Overall Period')} · ${analytics.rangeLabel}`;
 
   const largest = analytics.largestFactor;
-  const visibleFactors = showAllFactors
-    ? analytics.topFactors
-    : analytics.topFactors.slice(0, 5);
-
+  const visibleFactors = showAllFactors ? sortedTopFactors : sortedTopFactors.slice(0, 5);
   const fmtDate = (iso: string) => (isFa ? formatDateJalali(iso) : formatDateGregorian(iso));
+  const avgBucketLabel =
+    analytics.granularity === 'day'
+      ? tr('میانگین روزانه', 'Daily Average')
+      : analytics.granularity === 'week'
+        ? tr('میانگین هفتگی', 'Weekly Average')
+        : tr('میانگین ماهانه', 'Monthly Average');
 
   return (
     <div className="mt-4 space-y-4">
+      {/* Interactive Period Selector */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+            {tr('بازه زمانی تحلیل:', 'Analytics Timeframe:')}
+          </span>
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            {getAnalyticsPeriodLabel(period, lang)} · {analytics.rangeLabel}
+          </span>
+        </div>
+        <PeriodSelector
+          period={period}
+          customRange={customRange}
+          onPeriodChange={handlePeriodChange}
+          onCustomRangeChange={(next) => {
+            setCustomRange(next);
+            setSelectedKeys([]);
+          }}
+        />
+      </div>
+
       {/* KPI Row */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
@@ -113,12 +173,13 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
           tint="bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
           title={tr('میانگین هر فاکتور', 'Average Factor')}
           sub={tr(
-            `از ${formatNumber(analytics.factorCount)} فاکتور ثبت‌شده`,
-            `Across ${formatNumber(analytics.factorCount)} recorded ${analytics.factorCount === 1 ? 'factor' : 'factors'}`
+            `از ${formatNumber(analytics.factorCount)} فاکتور در این نما`,
+            `Across ${formatNumber(analytics.factorCount)} ${analytics.factorCount === 1 ? 'factor' : 'factors'} in view`
           )}
         >
           <Money amount={analytics.avgFactor} className="text-base font-bold text-slate-900 dark:text-slate-100" />
         </KpiCard>
+
         <KpiCard
           icon={Trophy}
           tint="bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
@@ -136,21 +197,23 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
             className="text-base font-bold text-slate-900 dark:text-slate-100"
           />
         </KpiCard>
+
         <KpiCard
           icon={CalendarDays}
           tint="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-          title={tr('میانگین خرید ماهانه', 'Monthly Average')}
+          title={avgBucketLabel}
           sub={tr(
-            `بر اساس ${formatNumber(monthsCount)} ماه اخیر`,
-            `Based on the last ${monthsCount} months`
+            `بر اساس ${formatNumber(analytics.monthsCount)} ستون در ${getAnalyticsPeriodLabel(period, lang)}`,
+            `Across ${analytics.monthsCount} intervals in ${getAnalyticsPeriodLabel(period, lang)}`
           )}
         >
           <Money amount={analytics.avgMonthly} className="text-base font-bold text-slate-900 dark:text-slate-100" />
         </KpiCard>
+
         <KpiCard
           icon={Clock}
           tint="bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300"
-          title={tr('آخرین خرید', 'Latest Purchase')}
+          title={tr('آخرین خرید', 'Latest Factor')}
           sub={
             analytics.firstFactorDate
               ? `${tr('اولین خرید:', 'First purchase:')} ${fmtDate(analytics.firstFactorDate)}`
@@ -168,127 +231,134 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
         </KpiCard>
       </div>
 
-      {/* Monthly Trend */}
+      {/* Period Trend + Drill-down */}
       <Panel
         icon={<ChartColumn className="h-4 w-4" />}
-        title={tr('روند خرید ماهانه', 'Monthly Purchasing Trend')}
+        title={tr('روند خرید و تحلیل بازه‌ای', 'Purchasing Trend & Breakdown')}
         subtitle={tr(
-          `مبالغ فاکتورهای ${company.name} به تفکیک ماه شمسی در ${formatNumber(monthsCount)} ماه اخیر`,
-          `Monthly invoice totals for ${company.name} over the last ${monthsCount} months`
+          `نمودار ${getAnalyticsPeriodLabel(period, lang)} برای ${company.name}`,
+          `${getAnalyticsPeriodLabel(period, lang)} purchasing chart for ${company.name}`
         )}
-        action={<PeriodToggle value={monthsCount} onChange={setMonthsCount} />}
       >
         <MonthlyBarChart
           series={analytics.monthlySeries}
-          selectedKey={selectedMonth?.key ?? ''}
-          onSelect={setSelectedMonthKey}
+          selectedKeys={selectedKeys}
+          onToggleKey={handleToggleKey}
+          onClearSelection={() => setSelectedKeys([])}
           accent={isMed ? 'teal' : 'rose'}
         />
 
-        {hasTrend && selectedMonth && (
-          <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{selectedMonth.label}</span>
-                {selectedMonth.key === latestMonthKey && (
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
-                    {tr('جدیدترین ماه', 'Latest Month')}
-                  </span>
-                )}
-                {analytics.momChangePct !== null && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      analytics.momChangePct >= 0
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                    }`}
-                  >
-                    {analytics.momChangePct >= 0 ? (
-                      <TrendingUp className="h-3 w-3" />
-                    ) : (
-                      <TrendingDown className="h-3 w-3" />
-                    )}
-                    {analytics.momChangePct === 0
-                      ? tr('بدون تغییر نسبت به ماه قبل', 'No change vs previous month')
-                      : tr(
-                          `${formatPercentWhole(Math.abs(analytics.momChangePct))} ${
-                            analytics.momChangePct > 0 ? 'رشد' : 'کاهش'
-                          } نسبت به ماه قبل`,
-                          `${formatPercentWhole(Math.abs(analytics.momChangePct))} ${
-                            analytics.momChangePct > 0 ? 'increase' : 'decrease'
-                          } vs previous month`
-                        )}
-                  </span>
-                )}
-              </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                {formatNumber(selectedMonth.factorCount)}{' '}
-                {tr(
-                  'فاکتور در این ماه',
-                  selectedMonth.factorCount === 1 ? 'factor this month' : 'factors this month'
-                )}
+        <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {summaryHeading}
               </span>
+              {!hasSelection && analytics.momChangePct !== null && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    analytics.momChangePct >= 0
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                  }`}
+                >
+                  {analytics.momChangePct >= 0 ? (
+                    <TrendingUp className="h-3 w-3" />
+                  ) : (
+                    <TrendingDown className="h-3 w-3" />
+                  )}
+                  {analytics.momChangePct === 0
+                    ? tr('بدون تغییر نسبت به بازه قبل', 'No change vs previous interval')
+                    : tr(
+                        `${formatPercentWhole(Math.abs(analytics.momChangePct))} ${
+                          analytics.momChangePct > 0 ? 'رشد' : 'کاهش'
+                        } نسبت به بازه قبل`,
+                        `${formatPercentWhole(Math.abs(analytics.momChangePct))} ${
+                          analytics.momChangePct > 0 ? 'increase' : 'decrease'
+                        } vs previous interval`
+                      )}
+                </span>
+              )}
             </div>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {formatNumber(summary.factorCount)}{' '}
+              {tr('فاکتور', summary.factorCount === 1 ? 'factor' : 'factors')}
+            </span>
+          </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('خرید این ماه', 'Monthly Total')}</div>
-                <div className="mt-0.5">
-                  <Money
-                    amount={selectedMonth.totalBilled}
-                    className="text-sm font-bold text-slate-900 dark:text-slate-100"
-                  />
-                </div>
+          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {tr('جمع خرید', 'Total Billed')}
               </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('پرداخت‌شده', 'Paid')}</div>
-                <div className="mt-0.5">
-                  <Money
-                    amount={selectedMonth.totalPaid}
-                    className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
-                    rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
-                  />
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('باقیمانده', 'Remaining')}</div>
-                <div className="mt-0.5">
-                  <Money
-                    amount={selectedMonth.totalRemaining}
-                    className={`text-sm font-bold ${
-                      selectedMonth.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
-                    }`}
-                    rialClassName={
-                      selectedMonth.totalRemaining > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'
-                    }
-                  />
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {tr('سهم از کل خرید شرکت', 'Share of Company Total')}
-                </div>
-                <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
-                  {formatPercentWhole(selectedMonthSharePct)}
-                </div>
+              <div className="mt-0.5">
+                <Money
+                  amount={summary.totalBilled}
+                  className="text-sm font-bold text-slate-900 dark:text-slate-100"
+                />
               </div>
             </div>
-
-            {/* Month drill-down: this company's factors in the selected month */}
-            <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-slate-700">
-              <h3 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
-                {tr(
-                  `فاکتورهای ${company.name} در ${selectedMonth.label}`,
-                  `Factors from ${company.name} in ${selectedMonth.label}`
-                )}
-              </h3>
-              <MonthFactorList rows={selectedMonthFactors} />
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('پرداخت‌شده', 'Paid')}</div>
+              <div className="mt-0.5">
+                <Money
+                  amount={summary.totalPaid}
+                  className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
+                  rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
+                />
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('باقیمانده', 'Remaining')}</div>
+              <div className="mt-0.5">
+                <Money
+                  amount={summary.totalRemaining}
+                  className={`text-sm font-bold ${
+                    summary.totalRemaining > 0
+                      ? 'text-red-700 dark:text-red-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                  }`}
+                  rialClassName={
+                    summary.totalRemaining > 0
+                      ? 'text-red-400 dark:text-red-400/80'
+                      : 'text-emerald-600/70 dark:text-emerald-400/75'
+                  }
+                />
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {hasSelection
+                  ? tr('سهم از کل این دوره', 'Share of Period')
+                  : tr('درصد تسویه', 'Settled Share')}
+              </div>
+              <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                {hasSelection
+                  ? formatPercentWhole(summary.sharePct)
+                  : formatPercentWhole(analytics.paidPct)}
+              </div>
             </div>
           </div>
-        )}
+
+          {/* Drill-down factor list */}
+          <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-slate-700">
+            <h3 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+              {hasSelection
+                ? tr('فاکتورهای بازه انتخاب‌شده (برای جزئیات کامل کلیک کنید)', 'Factors in Selected Period(s) (click for details & settlements)')
+                : tr(`همه فاکتورهای ${company.name} در این دوره`, `All ${company.name} Factors in This Period`)}
+            </h3>
+            <MonthFactorList
+              rows={analytics.topFactors}
+              onSelectFactor={onSelectFactor ? (id) => onSelectFactor(id) : undefined}
+              onSelectSettlements={
+                onSelectFactor ? (id) => onSelectFactor(id) : undefined
+              }
+            />
+          </div>
+        </div>
       </Panel>
 
-      {/* Status + Payment Methods */}
+      {/* Status + Interactive Payment Methods */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel
           icon={<ChartPie className="h-4 w-4" />}
@@ -313,7 +383,9 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                     className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">{status.label}</div>
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {status.label}
+                    </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400">
                       {formatNumber(status.count)}{' '}
                       {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
@@ -322,7 +394,10 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                   </div>
                 </div>
                 <div className="shrink-0 text-end">
-                  <Money amount={status.amount} className="text-xs font-bold text-slate-800 dark:text-slate-100" />
+                  <Money
+                    amount={status.amount}
+                    className="text-xs font-bold text-slate-800 dark:text-slate-100"
+                  />
                 </div>
               </div>
             ))}
@@ -331,164 +406,158 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
 
         <Panel
           icon={<Wallet className="h-4 w-4" />}
-          title={tr('روش‌های پرداخت', 'Payment Methods')}
+          title={tr('روش‌های پرداخت و تسویه‌ها', 'Payment Methods & Settlements')}
           subtitle={tr(
-            `پرداخت‌های ثبت‌شده برای فاکتورهای ${company.name}`,
-            `Recorded payments for ${company.name}`
+            `روی هر روش پرداخت کلیک کنید تا رسیدهای پرداخت باز شوند`,
+            `Click any method to view individual payments and open factor settlements`
           )}
         >
-          {analytics.paymentMethods.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-              {tr(
-                'هنوز پرداختی برای فاکتورهای این شرکت ثبت نشده است.',
-                'No payments recorded for this company yet.'
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {tr(
-                    `مجموع پرداخت‌ها (${formatNumber(analytics.paymentCount)} مورد)`,
-                    `Total Payments (${formatNumber(analytics.paymentCount)})`
-                  )}
-                </span>
-                <Money
-                  amount={analytics.paymentTotal}
-                  className="text-sm font-bold text-emerald-700"
-                  rialClassName="text-emerald-600/70"
-                />
-              </div>
-              <div className="mt-3">
-                <ShareBar
-                  segments={analytics.paymentMethods.map((method) => ({
-                    value: method.amount,
-                    barClass: PAYMENT_METHOD_STYLES[method.method].bar,
-                    label: `${method.label}: ${formatToman(method.amount)}`,
-                  }))}
-                />
-              </div>
-              <div className="mt-3 space-y-2.5">
-                {analytics.paymentMethods.map((method) => (
-                  <div key={method.method} className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                          PAYMENT_METHOD_STYLES[method.method].badge
-                        }`}
-                      >
-                        {method.label}
-                      </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {formatNumber(method.count)}{' '}
-                        {tr('پرداخت', method.count === 1 ? 'payment' : 'payments')} ·{' '}
-                        {formatPercentWhole(method.sharePct)}
-                      </span>
-                    </div>
-                    <Money
-                      amount={method.amount}
-                      className="shrink-0 text-xs font-bold text-slate-800 dark:text-slate-100"
-                    />
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          <InteractivePaymentMethods
+            methods={analytics.paymentMethods}
+            paymentCount={analytics.paymentCount}
+            paymentTotal={analytics.paymentTotal}
+            emptyText={tr(
+              'در این بازه پرداختی برای فاکتورهای این شرکت ثبت نشده است.',
+              'No payments recorded for this company in this period.'
+            )}
+            onSelectPayment={(item) => onSelectFactor?.(item.factorId, item.id)}
+          />
         </Panel>
       </div>
 
-      {/* Factor Ranking */}
+      {/* Interactive & Sortable Factors Ranking (Picture 5) */}
       <Panel
         icon={<ReceiptText className="h-4 w-4" />}
-        title={tr('رتبه‌بندی فاکتورها بر اساس مبلغ', 'Top Factors by Amount')}
+        title={tr('فهرست و رتبه‌بندی فاکتورها', 'Factors Ranking & Timeline')}
         subtitle={tr(
-          'بزرگ‌ترین فاکتورهای این شرکت به همراه سهم هر فاکتور از کل خرید',
-          'Largest invoices for this company and their share of total purchases'
+          'مرتب‌سازی بر اساس مبلغ یا تاریخ · برای دیدن اقلام و تسویه کلیک کنید',
+          'Sort by amount, date, or balance · Click any factor to view full details & payments'
         )}
+        action={<FactorSortControl value={factorSort} onChange={setFactorSort} />}
       >
-        <div className="space-y-2">
-          {visibleFactors.map((factor, index) => (
-            <div
-              key={factor.id}
-              className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 transition-colors hover:border-slate-200 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:border-slate-700"
-            >
-              <div className="flex items-start gap-3">
-                <RankBadge rank={index + 1} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        #{formatNumber(factor.serialNumber)}
-                      </span>
-                      {factor.factorNumber && (
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          {factor.factorNumber}
+        {visibleFactors.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
+            {tr('فاکتوری در بازه انتخاب‌شده وجود ندارد.', 'No factors in the selected period.')}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {visibleFactors.map((factor, index) => (
+              <div
+                key={factor.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectFactor?.(factor.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectFactor?.(factor.id);
+                  }
+                }}
+                className="group cursor-pointer rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-start transition-colors hover:border-teal-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:border-teal-700 dark:hover:bg-slate-800"
+              >
+                <div className="flex items-start gap-3">
+                  <RankBadge rank={index + 1} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
+                          #{formatNumber(factor.serialNumber)}
                         </span>
-                      )}
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          STATUS_PILL_COLORS[factor.status]
-                        }`}
-                      >
-                        {getStatusLabel(factor.status, lang)}
-                      </span>
+                        {factor.factorNumber && (
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            {factor.factorNumber}
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            STATUS_PILL_COLORS[factor.status]
+                          }`}
+                        >
+                          {getStatusLabel(factor.status, lang)}
+                        </span>
+                      </div>
+                      <div className="shrink-0">
+                        <Money
+                          amount={factor.totalAmount}
+                          className="text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm"
+                        />
+                      </div>
                     </div>
-                    <div className="shrink-0">
-                      <Money
-                        amount={factor.totalAmount}
-                        className="text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm"
-                      />
-                    </div>
-                  </div>
 
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    {isFa ? (
-                      <>
-                        <span>{formatDateJalali(factor.date)}</span>
-                        <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                    {factor.items && (
+                      <p className="mt-1 line-clamp-1 flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
+                        <Package className="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-500" />
+                        <span className="truncate">{factor.items}</span>
+                      </p>
+                    )}
+
+                    <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {isFa ? (
+                        <>
+                          <span>{formatDateJalali(factor.date)}</span>
+                          <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                          <span>{formatDateGregorian(factor.date)}</span>
+                        </>
+                      ) : (
                         <span>{formatDateGregorian(factor.date)}</span>
-                      </>
-                    ) : (
-                      <span>{formatDateGregorian(factor.date)}</span>
-                    )}
-                  </div>
-
-                  <div className="mt-2 flex items-center gap-2">
-                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700">
-                      <div
-                        className={`h-full rounded-full ${isMed ? 'bg-teal-600' : 'bg-rose-500'}`}
-                        style={{ width: barWidth(factor.sharePct) }}
-                      />
+                      )}
                     </div>
-                    <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-                      {formatPercentWhole(factor.sharePct)}{' '}
-                      {tr('از کل خرید شرکت', 'of company total')}
-                    </span>
-                  </div>
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>
-                      {tr('پرداخت‌شده:', 'Paid:')}{' '}
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                        {formatToman(factor.paidAmount)}
+                    <div className="mt-2 flex items-center gap-2">
+                      <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700">
+                        <div
+                          className={`h-full rounded-full ${isMed ? 'bg-teal-600' : 'bg-rose-500'}`}
+                          style={{ width: barWidth(factor.sharePct) }}
+                        />
+                      </div>
+                      <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                        {formatPercentWhole(factor.sharePct)}{' '}
+                        {tr('از خرید دوره', 'of period')}
                       </span>
-                    </span>
-                    {factor.remainingAmount > 0 && (
-                      <span>
-                        {tr('باقیمانده:', 'Remaining:')}{' '}
-                        <span className="font-semibold text-red-700 dark:text-red-400">
-                          {formatToman(factor.remainingAmount)}
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <span>
+                          {tr('پرداخت‌شده:', 'Paid:')}{' '}
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                            {formatToman(factor.paidAmount)}
+                          </span>
                         </span>
-                      </span>
-                    )}
+                        {factor.remainingAmount > 0 && (
+                          <span>
+                            {tr('باقیمانده:', 'Remaining:')}{' '}
+                            <span className="font-semibold text-red-700 dark:text-red-400">
+                              {formatToman(factor.remainingAmount)}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectFactor?.(factor.id);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
+                      >
+                        <Wallet className="h-2.5 w-2.5" />
+                        {tr(
+                          `تسویه‌ها (${formatNumber(factor.paymentCount)})`,
+                          `Settlements (${factor.paymentCount})`
+                        )}
+                      </button>
+                    </div>
                   </div>
+                  <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-teal-600 dark:text-slate-600 dark:group-hover:text-teal-400" />
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
-        {analytics.topFactors.length > 5 && (
+        {sortedTopFactors.length > 5 && (
           <button
             type="button"
             onClick={() => setShowAllFactors((prev) => !prev)}
@@ -497,8 +566,8 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
             {showAllFactors
               ? tr('نمایش کمتر', 'Show Less')
               : tr(
-                  `نمایش همه (${formatNumber(analytics.topFactors.length)} مورد)`,
-                  `Show All (${analytics.topFactors.length})`
+                  `نمایش همه (${formatNumber(sortedTopFactors.length)} مورد)`,
+                  `Show All (${sortedTopFactors.length})`
                 )}
             {showAllFactors ? (
               <ChevronUp className="h-3.5 w-3.5" />

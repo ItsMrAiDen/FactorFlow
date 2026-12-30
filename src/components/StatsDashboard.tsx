@@ -14,6 +14,7 @@ import {
   Clock,
   HandCoins,
   Layers,
+  Package,
   Pill,
   ReceiptText,
   Sparkles,
@@ -23,14 +24,19 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
+  type AnalyticsPeriod,
   type Company,
+  type CustomDateRange,
   type DepartmentId,
   type FactorComputed,
+  type FactorSortMode,
   type StatsScope,
 } from '../types';
 import {
   computeAnalytics,
-  factorRowsInMonth,
+  defaultCustomRange,
+  getAnalyticsPeriodLabel,
+  sortFactorRows,
   type CompanyStatRow,
 } from '../lib/analytics';
 import {
@@ -49,11 +55,12 @@ import {
 import { Money } from './Money';
 import { MonthFactorList } from './MonthFactorList';
 import {
+  FactorSortControl,
+  InteractivePaymentMethods,
   KpiCard,
   MonthlyBarChart,
-  PAYMENT_METHOD_STYLES,
   Panel,
-  PeriodToggle,
+  PeriodSelector,
   RankBadge,
   STATUS_BAR_COLORS,
   STATUS_DOT_COLORS,
@@ -69,6 +76,7 @@ interface StatsDashboardProps {
   onScopeChange: (scope: StatsScope) => void;
   onBack: () => void;
   onSelectCompany: (department: DepartmentId, companyId: string) => void;
+  onSelectFactor: (factorId: string, paymentId?: string) => void;
   onLoadSampleData: () => void;
 }
 
@@ -114,7 +122,7 @@ function HeroStat({
     <div className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/10 p-2.5 sm:block sm:p-3">
       <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-white/80">
         {icon}
-        {label}
+        <span>{label}</span>
       </div>
       <div className="min-w-0 text-end sm:mt-1.5 sm:text-start">
         <div className="tabular-nums">{children}</div>
@@ -124,139 +132,114 @@ function HeroStat({
   );
 }
 
-interface SupplierRowProps {
-  row: CompanyStatRow;
-  rank: number;
+function SupplierRankList({
+  rows,
+  mode,
+  showDepartment,
+  onSelectCompany,
+}: {
+  rows: CompanyStatRow[];
+  mode: 'volume' | 'debt';
   showDepartment: boolean;
-  onSelect: () => void;
-}
-
-function SupplierRow({ row, rank, showDepartment, onSelect }: SupplierRowProps) {
+  onSelectCompany: (department: DepartmentId, companyId: string) => void;
+}) {
   const { lang, isFa, tr } = useLang();
   const RowChevron = isFa ? ChevronLeft : ChevronRight;
-  const fmtDate = (iso: string) => (isFa ? formatDateJalali(iso) : formatDateGregorian(iso));
+  const isDebt = mode === 'debt';
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
-    >
-      <RankBadge rank={rank} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <span className="truncate text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
-            {row.name}
-          </span>
-          <div className="shrink-0">
-            <Money amount={row.totalBilled} className="text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm" />
-          </div>
-        </div>
-        <div className="mt-1.5 flex items-center gap-2">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <div
-              className="h-full rounded-full bg-gradient-to-l from-teal-600 to-teal-400"
-              style={{ width: barWidth(row.sharePct) }}
-            />
-          </div>
-          <span className="w-9 shrink-0 text-end text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-            {formatPercentWhole(row.sharePct)}
-          </span>
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-          {showDepartment && (
-            <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                row.department === 'medicine'
-                  ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                  : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-              }`}
-            >
-              {getDepartmentMeta(row.department, lang).shortName}
-            </span>
-          )}
-          <span>{getCompanyRoleLabel(row.role, lang)}</span>
-          <span className="text-slate-300 dark:text-slate-600">·</span>
-          <span>
-            {formatNumber(row.factorCount)}{' '}
-            {tr('فاکتور', row.factorCount === 1 ? 'factor' : 'factors')}
-          </span>
-          {row.lastFactorDate && (
-            <>
-              <span className="text-slate-300 dark:text-slate-600">·</span>
-              <span>
-                {tr('آخرین خرید:', 'Latest:')} {fmtDate(row.lastFactorDate)}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
-    </button>
-  );
-}
-
-interface DebtRowProps {
-  row: CompanyStatRow;
-  rank: number;
-  showDepartment: boolean;
-  onSelect: () => void;
-}
-
-function DebtRow({ row, rank, showDepartment, onSelect }: DebtRowProps) {
-  const { lang, isFa, tr } = useLang();
-  const RowChevron = isFa ? ChevronLeft : ChevronRight;
-
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
-    >
-      <RankBadge rank={rank} tone="danger" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <span className="truncate text-sm font-bold text-slate-900 group-hover:text-red-700 dark:text-slate-100 dark:group-hover:text-red-400">
-            {row.name}
-          </span>
-          <div className="shrink-0">
-            <Money
-              amount={row.weOweRemaining}
-              className="text-xs font-bold text-red-700 dark:text-red-400 sm:text-sm"
-              rialClassName="text-red-400 dark:text-red-400/80"
-            />
-          </div>
-        </div>
-        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-          <div
-            className="h-full rounded-full bg-gradient-to-l from-red-600 to-rose-400"
-            style={{ width: barWidth(row.debtSharePct) }}
-          />
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-          {showDepartment && (
-            <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                row.department === 'medicine'
-                  ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                  : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-              }`}
-            >
-              {getDepartmentMeta(row.department, lang).shortName}
-            </span>
-          )}
-          <span>
-            {tr('سهم از کل بدهی:', 'Share of debt:')} {formatPercentWhole(row.debtSharePct)}
-          </span>
-          <span className="text-slate-300 dark:text-slate-600">·</span>
-          <span>
-            {formatPercentWhole(row.paidPct)}{' '}
-            {tr('از خرید این شرکت پرداخت شده', 'of supplier total paid')}
-          </span>
-        </div>
-      </div>
-      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
-    </button>
+    <div className="-mx-1 space-y-0.5">
+      {rows.map((row, index) => {
+        const value = isDebt ? row.weOweRemaining : row.totalBilled;
+        const pct = isDebt ? row.debtSharePct : row.sharePct;
+        return (
+          <button
+            key={row.companyId}
+            type="button"
+            onClick={() => onSelectCompany(row.department, row.companyId)}
+            className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
+          >
+            <RankBadge rank={index + 1} tone={isDebt ? 'danger' : 'gold'} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <span
+                  className={`truncate text-sm font-bold text-slate-900 dark:text-slate-100 ${
+                    isDebt
+                      ? 'group-hover:text-red-700 dark:group-hover:text-red-400'
+                      : 'group-hover:text-teal-700 dark:group-hover:text-teal-400'
+                  }`}
+                >
+                  {row.name}
+                </span>
+                <div className="shrink-0">
+                  <Money
+                    amount={value}
+                    className={`text-xs font-bold sm:text-sm ${
+                      isDebt
+                        ? 'text-red-700 dark:text-red-400'
+                        : 'text-slate-900 dark:text-slate-100'
+                    }`}
+                    rialClassName={isDebt ? 'text-red-400 dark:text-red-400/80' : undefined}
+                  />
+                </div>
+              </div>
+              <div className="mt-1.5 flex items-center gap-2">
+                <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className={`h-full rounded-full ${
+                      isDebt
+                        ? 'bg-gradient-to-l from-red-600 to-rose-400'
+                        : 'bg-gradient-to-l from-teal-600 to-teal-400'
+                    }`}
+                    style={{ width: barWidth(pct) }}
+                  />
+                </div>
+                <span className="w-9 shrink-0 text-end text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                  {formatPercentWhole(pct)}
+                </span>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                {showDepartment && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      row.department === 'medicine'
+                        ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                        : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                    }`}
+                  >
+                    {getDepartmentMeta(row.department, lang).shortName}
+                  </span>
+                )}
+                <span>{getCompanyRoleLabel(row.role, lang)}</span>
+                <span className="text-slate-300 dark:text-slate-600">·</span>
+                <span>
+                  {formatNumber(row.factorCount)}{' '}
+                  {tr('فاکتور', row.factorCount === 1 ? 'factor' : 'factors')}
+                </span>
+                {isDebt ? (
+                  <>
+                    <span className="text-slate-300 dark:text-slate-600">·</span>
+                    <span>
+                      {tr('کل خرید:', 'Total billed:')} {formatToman(row.totalBilled)}
+                    </span>
+                  </>
+                ) : (
+                  row.totalRemaining > 0 && (
+                    <>
+                      <span className="text-slate-300 dark:text-slate-600">·</span>
+                      <span className="font-medium text-red-700 dark:text-red-400">
+                        {tr('مانده:', 'Due:')} {formatToman(row.totalRemaining)}
+                      </span>
+                    </>
+                  )
+                )}
+              </div>
+            </div>
+            <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -274,7 +257,6 @@ function ShowMoreButton({
     <button
       type="button"
       onClick={onToggle}
-      aria-expanded={expanded}
       className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
     >
       {expanded
@@ -292,18 +274,37 @@ export function StatsDashboard({
   onScopeChange,
   onBack,
   onSelectCompany,
+  onSelectFactor,
   onLoadSampleData,
 }: StatsDashboardProps) {
   const { lang, isFa, tr } = useLang();
-  const [monthsCount, setMonthsCount] = useState<6 | 12>(6);
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
+  const [period, setPeriod] = useState<AnalyticsPeriod>('6m');
+  const [customRange, setCustomRange] = useState<CustomDateRange>(() => defaultCustomRange());
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [factorSort, setFactorSort] = useState<FactorSortMode>('amount_desc');
   const [showAllSuppliers, setShowAllSuppliers] = useState(false);
   const [showAllDebtors, setShowAllDebtors] = useState(false);
   const [showAllFactors, setShowAllFactors] = useState(false);
 
+  const hasAnyFactorsInScope = useMemo(
+    () => factors.some((f) => scope === 'all' || f.department === scope),
+    [factors, scope]
+  );
+
   const stats = useMemo(
-    () => computeAnalytics(companies, factors, scope, monthsCount, lang),
-    [companies, factors, scope, monthsCount, lang]
+    () =>
+      computeAnalytics(companies, factors, scope, {
+        period,
+        customRange,
+        selectedKeys,
+        lang,
+      }),
+    [companies, factors, scope, period, customRange, selectedKeys, lang]
+  );
+
+  const sortedTopFactors = useMemo(
+    () => sortFactorRows(stats.topFactors, factorSort),
+    [stats.topFactors, factorSort]
   );
 
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
@@ -316,8 +317,8 @@ export function StatsDashboard({
         tabLabel: tr('همه بخش‌ها', 'All Departments'),
         heroLabel: tr('هر دو بخش', 'Both Departments'),
         emptyDescription: tr(
-          'هنوز فاکتوری در هیچ‌کدام از بخش‌ها ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار خرید، بدهی‌ها و روند ماهانه اینجا نمایش داده می‌شود.',
-          'No factors recorded yet in either department. Add factors or load sample data to inspect purchases, balances, and monthly trends.'
+          'هنوز فاکتوری در هیچ‌کدام از بخش‌ها ثبت نشده است. با ثبت فاکتور یا بارگذاری داده‌های نمونه، آمار خرید، بدهی‌ها و روند دوره‌ای اینجا نمایش داده می‌شود.',
+          'No factors recorded yet in either department. Add factors or load sample data to inspect purchases, balances, and trends.'
         ),
       };
     }
@@ -341,35 +342,46 @@ export function StatsDashboard({
     };
   };
 
+  const handlePeriodChange = (next: AnalyticsPeriod) => {
+    setPeriod(next);
+    setSelectedKeys([]);
+  };
+
+  const handleToggleKey = (key: string) => {
+    setSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
+
   const styleMeta = SCOPE_STYLES[scope];
   const copyMeta = scopeText(scope);
   const ScopeIcon = styleMeta.icon;
 
-  const latestWithData = [...stats.monthlySeries].reverse().find((point) => point.factorCount > 0);
-  const selectedMonth =
-    stats.monthlySeries.find((point) => point.key === selectedMonthKey) ??
-    latestWithData ??
-    stats.monthlySeries[stats.monthlySeries.length - 1];
-  const latestMonthKey = stats.monthlySeries[stats.monthlySeries.length - 1]?.key;
-  const hasTrend = stats.monthlySeries.some(
-    (point) => point.totalBilled > 0 || point.factorCount > 0
-  );
-  const selectedMonthFactors = selectedMonth
-    ? factorRowsInMonth(stats.topFactors, selectedMonth.key, lang)
-    : [];
+  const summary = stats.activeBucketSummary;
+  const hasSelection = summary.selectedBuckets.length > 0;
+  const summaryHeading = hasSelection
+    ? summary.selectedBuckets.length === 1
+      ? summary.selectedBuckets[0].label
+      : tr(
+          `${formatNumber(summary.selectedBuckets.length)} بازه انتخاب‌شده`,
+          `${summary.selectedBuckets.length} Selected Periods`
+        )
+    : `${tr('نمای کلی دوره', 'Overall Period')} · ${stats.rangeLabel}`;
 
   const largest = stats.largestFactor;
   const scopedDepartment = scope === 'all' ? null : scope;
-  const selectedMonthSharePct =
-    stats.totalBilled > 0 && selectedMonth
-      ? (selectedMonth.totalBilled / stats.totalBilled) * 100
-      : 0;
+  const avgBucketLabel =
+    stats.granularity === 'day'
+      ? tr('میانگین خرید روزانه', 'Daily Average')
+      : stats.granularity === 'week'
+        ? tr('میانگین خرید هفتگی', 'Weekly Average')
+        : tr('میانگین خرید ماهانه', 'Monthly Average');
 
   const visibleSuppliers = showAllSuppliers
     ? stats.topSuppliers
     : stats.topSuppliers.slice(0, 5);
   const visibleDebtors = showAllDebtors ? stats.debtors : stats.debtors.slice(0, 5);
-  const visibleFactors = showAllFactors ? stats.topFactors : stats.topFactors.slice(0, 5);
+  const visibleFactors = showAllFactors ? sortedTopFactors : sortedTopFactors.slice(0, 5);
 
   return (
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-6">
@@ -395,8 +407,8 @@ export function StatsDashboard({
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                 {tr(
-                  'نمای کلی خرید، پرداخت‌ها، بدهی‌ها و روند خرید در طول زمان',
-                  'Overview of purchases, settlements, outstanding balances, and trends'
+                  'نمای کلی خرید، پرداخت‌ها، بدهی‌ها و روند تعاملی در طول زمان',
+                  'Interactive overview of purchases, settlements, balances, and multi-period trends'
                 )}
               </p>
             </div>
@@ -421,9 +433,14 @@ export function StatsDashboard({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => onScopeChange(item)}
+                onClick={() => {
+                  onScopeChange(item);
+                  setSelectedKeys([]);
+                }}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap sm:flex-none sm:px-4 sm:text-sm ${
-                  active ? itemStyle.tabActive : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+                  active
+                    ? itemStyle.tabActive
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -440,8 +457,8 @@ export function StatsDashboard({
         </p>
       </div>
 
-      {stats.factorCount === 0 ? (
-        /* Empty state */
+      {!hasAnyFactorsInScope ? (
+        /* Empty store/department state */
         <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
             <ChartColumn className="h-7 w-7" />
@@ -473,6 +490,27 @@ export function StatsDashboard({
         </div>
       ) : (
         <>
+          {/* Global Timeframe Controls */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                {tr('بازه زمانی گزارش:', 'Report Timeframe:')}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {getAnalyticsPeriodLabel(period, lang)} · {stats.rangeLabel}
+              </span>
+            </div>
+            <PeriodSelector
+              period={period}
+              customRange={customRange}
+              onPeriodChange={handlePeriodChange}
+              onCustomRangeChange={(next) => {
+                setCustomRange(next);
+                setSelectedKeys([]);
+              }}
+            />
+          </div>
+
           {/* Hero */}
           <section
             aria-label={tr('خلاصه آمار', 'Summary totals')}
@@ -484,6 +522,14 @@ export function StatsDashboard({
                   <span className="inline-flex items-center gap-1.5">
                     <ScopeIcon className="h-3.5 w-3.5" />
                     {tr(`مجموع خرید در ${copyMeta.heroLabel}`, `Total Billed (${copyMeta.heroLabel})`)}
+                  </span>
+                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white/90">
+                    {hasSelection
+                      ? tr(
+                          `فیلتر: ${formatNumber(summary.selectedBuckets.length)} ستون`,
+                          `Filtered: ${summary.selectedBuckets.length} selected`
+                        )
+                      : getAnalyticsPeriodLabel(period, lang)}
                   </span>
                   <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/80">
                     {formatNumber(stats.factorCount)}{' '}
@@ -527,7 +573,7 @@ export function StatsDashboard({
                     <span className="h-2 w-2 rounded-full bg-rose-400/80" />
                     {tr('باقیمانده', 'Remaining')}
                   </span>
-                  {stats.momChangePct !== null && (
+                  {!hasSelection && stats.momChangePct !== null && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-medium text-white/85">
                       {stats.momChangePct >= 0 ? (
                         <TrendingUp className="h-3 w-3" />
@@ -535,14 +581,14 @@ export function StatsDashboard({
                         <TrendingDown className="h-3 w-3" />
                       )}
                       {stats.momChangePct === 0
-                        ? tr('بدون تغییر نسبت به ماه قبل', 'No change vs previous month')
+                        ? tr('بدون تغییر نسبت به بازه قبل', 'No change vs previous interval')
                         : tr(
                             `${formatPercentWhole(Math.abs(stats.momChangePct))} ${
                               stats.momChangePct > 0 ? 'رشد' : 'کاهش'
-                            } نسبت به ماه قبل`,
+                            } نسبت به بازه قبل`,
                             `${formatPercentWhole(Math.abs(stats.momChangePct))} ${
                               stats.momChangePct > 0 ? 'up' : 'down'
-                            } vs previous month`
+                            } vs previous interval`
                           )}
                     </span>
                   )}
@@ -605,10 +651,10 @@ export function StatsDashboard({
             <KpiCard
               icon={CalendarDays}
               tint="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-              title={tr('میانگین خرید ماهانه', 'Monthly Average')}
+              title={avgBucketLabel}
               sub={tr(
-                `بر اساس ${formatNumber(monthsCount)} ماه اخیر`,
-                `Last ${monthsCount} months`
+                `بر اساس ${formatNumber(stats.monthsCount)} ستون در ${getAnalyticsPeriodLabel(period, lang)}`,
+                `Across ${stats.monthsCount} intervals in ${getAnalyticsPeriodLabel(period, lang)}`
               )}
             >
               <Money amount={stats.avgMonthly} className="text-base font-bold text-slate-900 dark:text-slate-100" />
@@ -677,138 +723,135 @@ export function StatsDashboard({
             <Panel
               className="lg:col-span-2"
               icon={<ChartColumn className="h-4 w-4" />}
-              title={tr('روند خرید ماهانه', 'Monthly Purchasing Trend')}
+              title={tr('روند خرید و تحلیل جزئیات', 'Purchasing Trend & Breakdown')}
               subtitle={tr(
-                `مجموع مبالغ فاکتورها به تفکیک ماه شمسی در ${formatNumber(monthsCount)} ماه اخیر`,
-                `Monthly factor totals over the last ${monthsCount} months`
+                `${getAnalyticsPeriodLabel(period, lang)} · ${stats.rangeLabel}`,
+                `${getAnalyticsPeriodLabel(period, lang)} · ${stats.rangeLabel}`
               )}
-              action={<PeriodToggle value={monthsCount} onChange={setMonthsCount} />}
             >
               <MonthlyBarChart
                 series={stats.monthlySeries}
-                selectedKey={selectedMonth?.key ?? ''}
-                onSelect={setSelectedMonthKey}
+                selectedKeys={selectedKeys}
+                onToggleKey={handleToggleKey}
+                onClearSelection={() => setSelectedKeys([])}
                 accent={scope === 'medicine' ? 'teal' : scope === 'cosmetics' ? 'rose' : 'indigo'}
                 split={scope === 'all'}
               />
 
-              {hasTrend && selectedMonth && (
-                <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{selectedMonth.label}</span>
-                      {selectedMonth.key === latestMonthKey && (
-                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
-                          {tr('جدیدترین ماه', 'Latest Month')}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {formatNumber(selectedMonth.factorCount)}{' '}
-                      {tr(
-                        'فاکتور در این ماه',
-                        selectedMonth.factorCount === 1 ? 'factor this month' : 'factors this month'
-                      )}
-                    </span>
-                  </div>
+              <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {summaryHeading}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {formatNumber(summary.factorCount)}{' '}
+                    {tr('فاکتور', summary.factorCount === 1 ? 'factor' : 'factors')}
+                  </span>
+                </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {tr('خرید این ماه', 'Monthly Total')}
-                      </div>
-                      <div className="mt-0.5">
-                        <Money
-                          amount={selectedMonth.totalBilled}
-                          className="text-sm font-bold text-slate-900 dark:text-slate-100"
-                        />
-                      </div>
+                <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
+                  <div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {tr('جمع خرید', 'Total Billed')}
                     </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('پرداخت‌شده', 'Paid')}</div>
-                      <div className="mt-0.5">
-                        <Money
-                          amount={selectedMonth.totalPaid}
-                          className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
-                          rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {tr('باقیمانده', 'Remaining')}
-                      </div>
-                      <div className="mt-0.5">
-                        <Money
-                          amount={selectedMonth.totalRemaining}
-                          className={`text-sm font-bold ${
-                            selectedMonth.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
-                          }`}
-                          rialClassName={
-                            selectedMonth.totalRemaining > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {scope === 'all'
-                          ? tr('ترکیب خرید این ماه', 'Department Mix')
-                          : tr('سهم از کل خرید', 'Share of Total')}
-                      </div>
-                      {scope === 'all' ? (
-                        <div className="mt-1 space-y-1 text-[11px]">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                              <span className="h-2 w-2 rounded-full bg-teal-600" />
-                              {getDepartmentMeta('medicine', lang).shortName}
-                            </span>
-                            <span className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">
-                              {formatToman(selectedMonth.medicineBilled)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                              <span className="h-2 w-2 rounded-full bg-rose-500" />
-                              {getDepartmentMeta('cosmetics', lang).shortName}
-                            </span>
-                            <span className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">
-                              {formatToman(selectedMonth.cosmeticsBilled)}
-                            </span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
-                          {formatPercentWhole(selectedMonthSharePct)}
-                        </div>
-                      )}
+                    <div className="mt-0.5">
+                      <Money
+                        amount={summary.totalBilled}
+                        className="text-sm font-bold text-slate-900 dark:text-slate-100"
+                      />
                     </div>
                   </div>
-
-                  {/* Month drill-down: the factors behind this month's totals */}
-                  <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-slate-700">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                        {tr(`فاکتورهای ${selectedMonth.label}`, `Factors in ${selectedMonth.label}`)}
-                      </h3>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {selectedMonthFactors.length > 0
-                          ? tr(
-                              'برای دیدن جزئیات و تسویه، روی هر فاکتور کلیک کنید',
-                              'Click any factor to open its company page'
-                            )
-                          : ''}
-                      </span>
+                  <div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('پرداخت‌شده', 'Paid')}</div>
+                    <div className="mt-0.5">
+                      <Money
+                        amount={summary.totalPaid}
+                        className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
+                        rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
+                      />
                     </div>
-                    <MonthFactorList
-                      rows={selectedMonthFactors}
-                      showCompany
-                      showDepartment={scope === 'all'}
-                      onSelectCompany={onSelectCompany}
-                    />
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {tr('باقیمانده', 'Remaining')}
+                    </div>
+                    <div className="mt-0.5">
+                      <Money
+                        amount={summary.totalRemaining}
+                        className={`text-sm font-bold ${
+                          summary.totalRemaining > 0
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                        rialClassName={
+                          summary.totalRemaining > 0
+                            ? 'text-red-400 dark:text-red-400/80'
+                            : 'text-emerald-600/70 dark:text-emerald-400/75'
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {scope === 'all'
+                        ? tr('ترکیب خرید', 'Department Mix')
+                        : tr('سهم از این دوره', 'Share of Period')}
+                    </div>
+                    {scope === 'all' ? (
+                      <div className="mt-1 space-y-1 text-[11px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                            <span className="h-2 w-2 rounded-full bg-teal-600" />
+                            {getDepartmentMeta('medicine', lang).shortName}
+                          </span>
+                          <span className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">
+                            {formatToman(summary.medicineBilled)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                            <span className="h-2 w-2 rounded-full bg-rose-500" />
+                            {getDepartmentMeta('cosmetics', lang).shortName}
+                          </span>
+                          <span className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">
+                            {formatToman(summary.cosmeticsBilled)}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                        {formatPercentWhole(summary.sharePct)}
+                      </div>
+                    )}
                   </div>
                 </div>
-              )}
+
+                {/* Drill-down factors */}
+                <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-slate-700">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      {hasSelection
+                        ? tr('فاکتورهای بازه انتخاب‌شده', 'Factors in Selected Period(s)')
+                        : tr('فاکتورهای این بازه', 'Factors in This Period')}
+                    </h3>
+                    {stats.topFactors.length > 0 && (
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {tr(
+                          'برای دیدن شرح کامل و تسویه روی فاکتور کلیک کنید',
+                          'Click any factor for full items & settlements'
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <MonthFactorList
+                    rows={stats.topFactors}
+                    showCompany
+                    showDepartment={scope === 'all'}
+                    onSelectFactor={(factorId) => onSelectFactor(factorId)}
+                    onSelectSettlements={(factorId) => onSelectFactor(factorId)}
+                  />
+                </div>
+              </div>
             </Panel>
 
             <Panel
@@ -895,7 +938,9 @@ export function StatsDashboard({
                         className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
                       />
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">{status.label}</div>
+                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          {status.label}
+                        </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400">
                           {formatNumber(status.count)}{' '}
                           {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
@@ -915,11 +960,11 @@ export function StatsDashboard({
           {/* Top Suppliers + Debt */}
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Panel
-              icon={<Trophy className="h-4 w-4 text-amber-600" />}
+              icon={<Trophy className="h-4 w-4 text-amber-600 dark:text-amber-400" />}
               title={tr('بیشترین خرید از کدام تأمین‌کننده؟', 'Top Suppliers by Volume')}
               subtitle={
                 scope === 'all'
-                  ? tr('مجموع خرید از هر شرکت در هر دو بخش', 'Total purchases per supplier across both departments')
+                  ? tr('مجموع خرید از هر شرکت در این بازه', 'Total purchases per supplier in active view')
                   : tr(
                       `مجموع خرید در بخش ${getDepartmentMeta(scopedDepartment ?? 'medicine', lang).shortName}`,
                       `Total purchases in ${getDepartmentMeta(scopedDepartment ?? 'medicine', lang).shortName}`
@@ -928,21 +973,16 @@ export function StatsDashboard({
             >
               {stats.topSuppliers.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-                  {tr('هنوز خریدی از تأمین‌کنندگان ثبت نشده است.', 'No supplier purchases recorded yet.')}
+                  {tr('در این بازه فاکتوری ثبت نشده است.', 'No factors recorded in this period.')}
                 </div>
               ) : (
                 <>
-                  <div className="-mx-1 space-y-0.5">
-                    {visibleSuppliers.map((row, index) => (
-                      <SupplierRow
-                        key={row.companyId}
-                        row={row}
-                        rank={index + 1}
-                        showDepartment={scope === 'all'}
-                        onSelect={() => onSelectCompany(row.department, row.companyId)}
-                      />
-                    ))}
-                  </div>
+                  <SupplierRankList
+                    rows={visibleSuppliers}
+                    mode="volume"
+                    showDepartment={scope === 'all'}
+                    onSelectCompany={onSelectCompany}
+                  />
                   {stats.topSuppliers.length > 5 && (
                     <ShowMoreButton
                       expanded={showAllSuppliers}
@@ -955,42 +995,40 @@ export function StatsDashboard({
             </Panel>
 
             <Panel
-              icon={<HandCoins className="h-4 w-4 text-red-600" />}
-              title={tr('بدهی ما به چه کسانی است؟', 'Who We Owe')}
+              icon={<HandCoins className="h-4 w-4 text-red-600 dark:text-red-400" />}
+              title={tr('بیشترین بدهی به کدام شرکت‌هاست؟', 'Highest Open Payables')}
               subtitle={tr(
-                'تأمین‌کنندگانی که بیشترین مانده بدهی ما را دارند',
-                'Suppliers with the highest remaining unpaid balance'
+                'شرکت‌هایی که در این بازه مانده بدهی پرداخت‌نشده دارند',
+                'Suppliers with open unpaid balances in the selected period'
               )}
             >
               {stats.debtors.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 px-4 py-8 text-center dark:border-emerald-800/70 dark:bg-emerald-950/35">
-                  <CircleCheck className="h-8 w-8 text-emerald-500" />
+                  <CircleCheck className="h-8 w-8 text-emerald-500 dark:text-emerald-400" />
                   <p className="mt-2 text-sm font-bold text-emerald-900 dark:text-emerald-200">
-                    {tr('بدهی بازی ندارید', 'No Open Balances')}
+                    {tr('همه بدهی‌های این بازه تسویه شده است', 'All balances in this view are settled!')}
                   </p>
                   <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-300/80">
-                    {tr('همه فاکتورها کاملاً تسویه شده‌اند.', 'All factors are fully settled.')}
+                    {tr('در این نما بدهی بازی وجود ندارد.', 'No open supplier payables in this period.')}
                   </p>
                 </div>
               ) : (
                 <>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50/70 px-3 py-2 text-[11px] text-red-800 dark:bg-red-950/45 dark:text-red-300">
                     <span>
-                      {tr('مجموع بدهی ما (فاکتورهای «ما بدهکاریم»)', 'Total payable ("We Owe" factors)')}
+                      {tr(
+                        `مجموع بدهی باز به ${formatNumber(stats.debtors.length)} شرکت:`,
+                        `Total owed across ${stats.debtors.length} ${stats.debtors.length === 1 ? 'company' : 'companies'}:`
+                      )}
                     </span>
                     <span className="font-bold tabular-nums">{formatToman(stats.weOweRemaining)}</span>
                   </div>
-                  <div className="-mx-1 space-y-0.5">
-                    {visibleDebtors.map((row, index) => (
-                      <DebtRow
-                        key={row.companyId}
-                        row={row}
-                        rank={index + 1}
-                        showDepartment={scope === 'all'}
-                        onSelect={() => onSelectCompany(row.department, row.companyId)}
-                      />
-                    ))}
-                  </div>
+                  <SupplierRankList
+                    rows={visibleDebtors}
+                    mode="debt"
+                    showDepartment={scope === 'all'}
+                    onSelectCompany={onSelectCompany}
+                  />
                   {stats.debtors.length > 5 && (
                     <ShowMoreButton
                       expanded={showAllDebtors}
@@ -1005,7 +1043,7 @@ export function StatsDashboard({
                 <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      {tr('طلب ما از دیگران', 'Receivables (They Owe Us)')}
+                      {tr('مطالبات (آن‌ها به ما بدهکارند)', 'Receivables (They Owe Us)')}
                     </h3>
                     <Money
                       amount={stats.theyOweRemaining}
@@ -1014,14 +1052,16 @@ export function StatsDashboard({
                     />
                   </div>
                   <div className="mt-2 space-y-1.5">
-                    {stats.creditors.slice(0, 5).map((row) => (
+                    {stats.creditors.map((row) => (
                       <button
                         key={row.companyId}
                         type="button"
                         onClick={() => onSelectCompany(row.department, row.companyId)}
                         className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-start text-xs transition-colors hover:bg-slate-100/70 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800"
                       >
-                        <span className="truncate font-semibold text-slate-700 dark:text-slate-200">{row.name}</span>
+                        <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
+                          {row.name}
+                        </span>
                         <Money
                           amount={row.theyOweRemaining}
                           className="shrink-0 text-xs font-bold text-indigo-700 dark:text-indigo-400"
@@ -1035,93 +1075,55 @@ export function StatsDashboard({
             </Panel>
           </div>
 
-          {/* Payment Methods + Largest Factors */}
+          {/* Interactive Payment Methods + Sortable Clickable Factors */}
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Panel
               icon={<Wallet className="h-4 w-4" />}
-              title={tr('روش‌های پرداخت', 'Payment Methods')}
+              title={tr('روش‌های پرداخت و تسویه‌ها', 'Payment Methods & Settlements')}
               subtitle={tr(
-                'مجموع پرداخت‌های ثبت‌شده به تفکیک روش پرداخت',
-                'Recorded settlement totals by payment method'
+                'روی هر روش کلیک کنید تا پرداخت‌ها نمایش داده شوند و به تسویه فاکتور بروید',
+                'Click a method to inspect payments and jump straight to factor settlements'
               )}
             >
-              {stats.paymentMethods.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-                  {tr('هنوز پرداختی ثبت نشده است.', 'No payments recorded yet.')}
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {tr(
-                        `مجموع پرداخت‌ها (${formatNumber(stats.paymentCount)} مورد)`,
-                        `Total Payments (${formatNumber(stats.paymentCount)})`
-                      )}
-                    </span>
-                    <Money
-                      amount={stats.paymentTotal}
-                      className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
-                      rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
-                    />
-                  </div>
-                  <div className="mt-3">
-                    <ShareBar
-                      segments={stats.paymentMethods.map((method) => ({
-                        value: method.amount,
-                        barClass: PAYMENT_METHOD_STYLES[method.method].bar,
-                        label: `${method.label}: ${formatToman(method.amount)}`,
-                      }))}
-                    />
-                  </div>
-                  <div className="mt-3 space-y-2.5">
-                    {stats.paymentMethods.map((method) => (
-                      <div key={method.method} className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                              PAYMENT_METHOD_STYLES[method.method].badge
-                            }`}
-                          >
-                            {method.label}
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {formatNumber(method.count)}{' '}
-                            {tr('پرداخت', method.count === 1 ? 'payment' : 'payments')} ·{' '}
-                            {formatPercentWhole(method.sharePct)}
-                          </span>
-                        </div>
-                        <Money
-                          amount={method.amount}
-                          className="shrink-0 text-xs font-bold text-slate-800 dark:text-slate-100"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
+              <InteractivePaymentMethods
+                methods={stats.paymentMethods}
+                paymentCount={stats.paymentCount}
+                paymentTotal={stats.paymentTotal}
+                showCompany
+                emptyText={tr('در این بازه پرداختی ثبت نشده است.', 'No payments recorded in this period.')}
+                onSelectPayment={(item) => onSelectFactor(item.factorId, item.id)}
+              />
             </Panel>
 
             <Panel
               icon={<ReceiptText className="h-4 w-4" />}
-              title={tr('بزرگ‌ترین فاکتورها', 'Largest Factors')}
+              title={tr('بزرگ‌ترین و تازه‌ترین فاکتورها', 'Factors Ranking & Timeline')}
               subtitle={tr(
-                'بزرگ‌ترین فاکتورهای ثبت‌شده بر اساس مبلغ کل',
-                'Top recorded factors sorted by total amount'
+                'مرتب‌سازی بر اساس مبلغ یا تاریخ · برای جزئیات و تسویه کلیک کنید',
+                'Sort by amount or date · Click any factor for full items & settlements'
               )}
+              action={<FactorSortControl value={factorSort} onChange={setFactorSort} />}
             >
-              {stats.topFactors.length === 0 ? (
+              {visibleFactors.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-                  {tr('هنوز فاکتوری ثبت نشده است.', 'No factors recorded yet.')}
+                  {tr('در این بازه فاکتوری ثبت نشده است.', 'No factors recorded in this period.')}
                 </div>
               ) : (
                 <>
-                  <div className="-mx-1 space-y-0.5">
+                  <div className="-mx-1 space-y-1">
                     {visibleFactors.map((factor, index) => (
-                      <button
+                      <div
                         key={factor.id}
-                        type="button"
-                        onClick={() => onSelectCompany(factor.department, factor.companyId)}
-                        className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelectFactor(factor.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectFactor(factor.id);
+                          }
+                        }}
+                        className="group flex w-full cursor-pointer items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-teal-300 hover:bg-slate-50 dark:hover:border-teal-800 dark:hover:bg-slate-800/60"
                       >
                         <RankBadge rank={index + 1} />
                         <div className="min-w-0 flex-1">
@@ -1145,7 +1147,15 @@ export function StatsDashboard({
                               />
                             </div>
                           </div>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+
+                          {factor.items && (
+                            <p className="mt-1 line-clamp-1 flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <Package className="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-500" />
+                              <span className="truncate">{factor.items}</span>
+                            </p>
+                          )}
+
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                             {scope === 'all' && (
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -1183,18 +1193,49 @@ export function StatsDashboard({
                             </div>
                             <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
                               {formatPercentWhole(factor.sharePct)}{' '}
-                              {tr('از کل خرید', 'of total')}
+                              {tr('از کل دوره', 'of period')}
                             </span>
                           </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span>
+                              {tr('پرداخت‌شده:', 'Paid:')}{' '}
+                              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                {formatToman(factor.paidAmount)}
+                              </span>
+                              {factor.remainingAmount > 0 && (
+                                <span className="ms-2">
+                                  {tr('مانده:', 'Remaining:')}{' '}
+                                  <span className="font-semibold text-red-700 dark:text-red-400">
+                                    {formatToman(factor.remainingAmount)}
+                                  </span>
+                                </span>
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectFactor(factor.id);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/60 dark:hover:text-teal-300"
+                            >
+                              <Wallet className="h-2.5 w-2.5" />
+                              {tr(
+                                `تسویه‌ها (${formatNumber(factor.paymentCount)})`,
+                                `Settlements (${factor.paymentCount})`
+                              )}
+                            </button>
+                          </div>
                         </div>
-                        <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
-                      </button>
+                        <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-teal-600 dark:text-slate-600 dark:group-hover:text-teal-400" />
+                      </div>
                     ))}
                   </div>
-                  {stats.topFactors.length > 5 && (
+                  {sortedTopFactors.length > 5 && (
                     <ShowMoreButton
                       expanded={showAllFactors}
-                      total={stats.topFactors.length}
+                      total={sortedTopFactors.length}
                       onToggle={() => setShowAllFactors((prev) => !prev)}
                     />
                   )}
