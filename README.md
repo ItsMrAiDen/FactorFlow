@@ -37,20 +37,21 @@ Available in both **English (LTR)** and **Persian (RTL)** with an instant one-cl
 - **Balance Direction & Automatic Overpayment Handling:** Supports both **`We Owe`** (standard purchases) and **`They Owe`** invoices, automatically flipping settlement badges to overpayment states if recorded payments exceed an invoice total.
 - **Responsive Across Devices:** Renders a dense desktop table on larger screens and automatically adapts to stacked touch-friendly cards on smartphones.
 
-### 4. Per-Factor Installment Settlements
-- **Expandable Settlements Drawer:** Expand any factor row to view recorded installments (`Date Paid`, `Amount`, `Payment Method`: `Cash`, `Bank Transfer`, `Card`, `Check`, `Other`, `Reference #`, and `Notes`).
-- **Partial Payments & 1-Click Settlement:** Log multiple installment payments per factor, edit or delete any entry, or click **Settle Remaining** to pre-fill the remaining balance with today's date.
-- **Instant Recalculation:** Every payment updates factor status badges (`Unpaid`, `Partial`, `Settled`), company balances, department summaries, and analytics immediately.
+### 4. Interactive Factor Details & Per-Factor Installment Settlements
+- **Full Products, Items & Notes Drawer:** Expand any factor row or card (or click any factor in Analytics) to view the complete untruncated items description, factor notes, receipt photo preview, and settlement ledger in a dedicated **Factor Details Modal** or inline drawer.
+- **Interactive Settlement Payments:** Click any recorded payment (`Date Paid`, `Amount`, `Payment Method`: `Cash`, `Bank Transfer`, `Card`, `Check`, `Other`, `Reference #`, `Notes`) to edit it immediately, click **Settlements** to jump directly to payments, or click **Settle Remaining** to auto-fill the remaining balance with today's date.
+- **Instant Recalculation & Sorting:** Sort factors by **Newest Date**, **Oldest Date**, **Highest Total**, or **Highest Remaining Balance**; every payment recalculates status badges, company totals, and store summaries in real time.
 
 ### 5. Smart AI Invoice Scanner & Unstructured Text Parser
 - **Photo Scanner + Compressed Receipt Storage:** Capture invoice photos directly from a mobile camera (`capture="environment"`) or upload files from desktop. Images are compressed client-side via HTML5 Canvas (`1200px` max width at `0.75` JPEG quality for scanning, plus an optional `<120 KB` archived receipt copy for lazy-loaded viewing).
 - **Gemini AI Extraction (`gemini-2.5-flash`):** Dynamically loads `@google/genai` only when scanning to extract department (`medicine` vs. `cosmetics`), supplier name, factor number, date, grand total (converting Rials to Tomans automatically), purchased products summary, direction, and notes — highlighting auto-filled inputs for human review before saving.
 - **Raw Invoice Text Parser (Online AI + Offline Fallback):** Paste cluttered invoice messages from SMS, WhatsApp, or OCR tools directly into the **Quick AI Factor Entry** or **Add Factor** modal. Works with Gemini AI for noisy text or falls back to the built-in Persian/English heuristic & pharmacy product-keyword parser completely offline.
 
-### 6. Analytics & Monthly Drill-Downs
-- **Store-Wide & Per-Department Analytics Dashboard:** Filter analytics across **All Departments**, **Medicine**, or **Cosmetics** with settlement progress KPIs, top supplier volume rankings, open payable debt rankings, receivable balances, payment method shares, and largest factor lists.
-- **Interactive 6- / 12-Month Trend Charts:** Pure-CSS monthly bar charts (Gregorian months in English, Jalali months in Persian) with interactive month selection that drills down into the exact factors recorded that month.
-- **Per-Company Analytics Tab:** Dedicated analytics inside every supplier page showing average invoice value, largest factor, monthly purchase average, status mix, payment methods, and historical trend.
+### 6. Interactive Multi-Period Analytics & Drill-Downs
+- **9 Timeframes + Custom Date Range:** Explore store-wide or department analytics across **Daily**, **Weekly**, **1 Month**, **3 Months**, **6 Months**, **9 Months**, **12 Months**, **All Time**, and **Custom** date ranges (Gregorian calendar in English mode, Jalali/Shamsi + Gregorian in Persian mode).
+- **Single & Multi-Bar Chart Selection:** By default (with no bars selected), charts show the overall summary and factors for the entire timeframe; click one or multiple bars to aggregate and drill into specific intervals, or clear filters to return to the full period.
+- **Interactive Payment Methods & Sortable Factor Lists:** Click any payment method (`Cash`, `Bank Transfer`, `Card`, `Check`, `Other`) to list its settlement payments and jump directly to that factor's settlements drawer, and sort ranked/period factor lists by **Amount**, **Newest Date**, **Oldest Date**, or **Remaining Balance** with full detail modals on click.
+- **Per-Company Analytics Tab:** Dedicated analytics inside every supplier page featuring the same interactive timeframes, multi-bar filtering, settlement breakdowns, and sortable factor timelines.
 
 ### 7. Multi-Device Sync, Local Backups & Exports
 - **Offline-First Sync Engine:** Renders instantaneously from per-user `IndexedDB` caches (`cloudSnapshots`, `cloudReceipts`) while queuing offline edits in `syncOutbox` and flushing automatically on reconnect or tab focus.
@@ -60,7 +61,7 @@ Available in both **English (LTR)** and **Persian (RTL)** with an instant one-cl
 ### 8. Security & Privacy Architecture
 - **Multi-User Authentication:** Salted `crypto.scrypt` password hashing (`timingSafeEqual`), `HttpOnly` HMAC-SHA256 session cookies, in-app password change, and optional forgot-password email recovery (`Resend`).
 - **4-to-6 Digit PIN Privacy Gate:** Touch- and keyboard-friendly keypad lock screen hashed with salted `SHA-256` in `localStorage` and session-unlocked per tab — mandatory in Local Mode and available as an optional counter lock in Cloud Mode.
-- **Opt-In Bilingual Demo Data:** Starts cleanly with zero sample data; evaluators can load realistic English or Persian pharmacy sample datasets in one click and remove them cleanly without touching real records.
+- **Opt-In Sample Data & Clean Default Reset:** Starts cleanly with zero sample data; evaluators can load bilingual pharmacy demo datasets, clear sample records without affecting real entries, or **Reset All to Default** anytime (automatically saving an in-browser safety backup first).
 
 ---
 
@@ -92,7 +93,7 @@ Available in both **English (LTR)** and **Persian (RTL)** with an instant one-cl
 │   │   ├── cloudStore.ts        # Offline-first optimistic cloud repository scoped per uid
 │   │   ├── scanner.ts           # HTML5 Canvas compression & Gemini photo/text extraction
 │   │   ├── factorTextParser.ts  # Offline Persian/English heuristic invoice parser
-│   │   ├── analytics.ts         # Jalali/Gregorian monthly series & KPI aggregations
+│   │   ├── analytics.ts         # Multi-period (daily/weekly/monthly/custom) series & KPI aggregations
 │   │   ├── backups.ts           # Rolling local snapshot creation, pruning & restoration
 │   │   ├── sampleData.ts        # Bilingual English/Persian pharmacy demo dataset generator
 │   │   └── storage.ts           # Unified Local/Cloud storage facade & CSV/JSON exporters
