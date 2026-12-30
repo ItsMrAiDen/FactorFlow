@@ -115,23 +115,23 @@ export function DepartmentSelector({
     {
       id: 'medicine',
       summary: medicineSummary,
-      accentBorder: 'border-teal-200 hover:border-teal-500',
-      accentSurface: 'bg-teal-50/50 border-teal-100',
-      accentIconBg: 'bg-teal-700 text-white',
-      accentBadge: 'bg-teal-50 text-teal-800 border-teal-200',
-      accentBar: 'bg-teal-600',
-      accentBtn: 'bg-teal-700 group-hover:bg-teal-800 text-white',
+      accentBorder: 'border-teal-200 hover:border-teal-500 dark:border-teal-900/70 dark:hover:border-teal-500',
+      accentSurface: 'bg-teal-50/50 border-teal-100 dark:bg-teal-950/35 dark:border-teal-900/60',
+      accentIconBg: 'bg-teal-700 text-white dark:bg-teal-600',
+      accentBadge: 'bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800',
+      accentBar: 'bg-teal-600 dark:bg-teal-500',
+      accentBtn: 'bg-teal-700 group-hover:bg-teal-800 text-white dark:bg-teal-600 dark:group-hover:bg-teal-500',
       icon: Pill,
     },
     {
       id: 'cosmetics',
       summary: cosmeticsSummary,
-      accentBorder: 'border-rose-200 hover:border-rose-500',
-      accentSurface: 'bg-rose-50/50 border-rose-100',
-      accentIconBg: 'bg-rose-600 text-white',
-      accentBadge: 'bg-rose-50 text-rose-800 border-rose-200',
-      accentBar: 'bg-rose-600',
-      accentBtn: 'bg-rose-600 group-hover:bg-rose-700 text-white',
+      accentBorder: 'border-rose-200 hover:border-rose-500 dark:border-rose-900/70 dark:hover:border-rose-500',
+      accentSurface: 'bg-rose-50/50 border-rose-100 dark:bg-rose-950/35 dark:border-rose-900/60',
+      accentIconBg: 'bg-rose-600 text-white dark:bg-rose-600',
+      accentBadge: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800',
+      accentBar: 'bg-rose-600 dark:bg-rose-500',
+      accentBtn: 'bg-rose-600 group-hover:bg-rose-700 text-white dark:bg-rose-600 dark:group-hover:bg-rose-500',
       icon: Sparkles,
     },
   ];
@@ -141,10 +141,10 @@ export function DepartmentSelector({
       {/* Page Heading */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
             {tr('انتخاب بخش داروخانه', 'Select Department')}
           </h1>
-          <p className="mt-1 text-sm leading-6 text-slate-600">
+          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
             {tr(
               'هر بخش تأمین‌کنندگان، فاکتورها و تسویه‌حساب‌های مستقل خود را دارد.',
               'Each department tracks its own suppliers, invoices, and payment settlements.'
@@ -154,11 +154,11 @@ export function DepartmentSelector({
         <button
           type="button"
           onClick={onOpenStats}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:border-slate-400 hover:bg-slate-50"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-slate-800"
         >
-          <ChartColumn className="h-4 w-4 text-indigo-600" />
+          <ChartColumn className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
           <span>{tr('داشبورد آمار و تحلیل', 'Analytics Dashboard')}</span>
-          <ForwardArrow className="h-4 w-4 text-slate-400" />
+          <ForwardArrow className="h-4 w-4 text-slate-400 dark:text-slate-500" />
         </button>
       </div>
 
@@ -178,7 +178,7 @@ export function DepartmentSelector({
               type="button"
               onClick={() => onSelect(card.id)}
               aria-labelledby={`dept-card-title-${card.id}`}
-              className={`group flex flex-col justify-between rounded-2xl border-2 bg-white p-5 text-start shadow-xs sm:p-6 ${card.accentBorder}`}
+              className={`group flex flex-col justify-between rounded-2xl border-2 bg-white p-5 text-start shadow-xs transition-colors dark:bg-slate-900 sm:p-6 ${card.accentBorder}`}
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -200,48 +200,48 @@ export function DepartmentSelector({
 
                 <h2
                   id={`dept-card-title-${card.id}`}
-                  className="mt-4 text-xl font-extrabold text-slate-900"
+                  className="mt-4 text-xl font-extrabold text-slate-900 dark:text-slate-100"
                 >
                   {meta.name}
                 </h2>
-                <p className="mt-1.5 text-sm leading-6 text-slate-600">{meta.description}</p>
+                <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">{meta.description}</p>
 
                 {/* Metrics Panel */}
                 <div className={`mt-5 space-y-2.5 rounded-xl border p-3.5 ${card.accentSurface}`}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-600">
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                       {tr('مجموع فاکتورها', 'Total Billed')}
                     </span>
-                    <div className="text-end text-sm font-bold text-slate-900 tabular-nums">
+                    <div className="text-end text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
                       <Money amount={card.summary.totalBilled} />
                     </div>
                   </div>
-                  <div className="flex items-baseline justify-between gap-2 border-t border-slate-200/70 pt-2">
-                    <span className="text-xs font-medium text-slate-600">
+                  <div className="flex items-baseline justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-slate-800">
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                       {tr('پرداخت‌شده', 'Total Paid')}
                     </span>
-                    <div className="text-end text-sm font-bold text-emerald-700 tabular-nums">
+                    <div className="text-end text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
                       <Money
                         amount={card.summary.totalPaid}
-                        rialClassName="text-emerald-700/75"
+                        rialClassName="text-emerald-700/75 dark:text-emerald-400/75"
                       />
                     </div>
                   </div>
-                  <div className="flex items-baseline justify-between gap-2 border-t border-slate-200/70 pt-2">
-                    <span className="text-xs font-medium text-slate-600">
+                  <div className="flex items-baseline justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-slate-800">
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                       {tr('باقیمانده', 'Remaining')}
                     </span>
                     <div
                       className={`text-end text-sm font-bold tabular-nums ${
-                        card.summary.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                        card.summary.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                       }`}
                     >
                       <Money
                         amount={card.summary.totalRemaining}
                         rialClassName={
                           card.summary.totalRemaining > 0
-                            ? 'text-red-600/80'
-                            : 'text-emerald-700/75'
+                            ? 'text-red-600/80 dark:text-red-400/80'
+                            : 'text-emerald-700/75 dark:text-emerald-400/75'
                         }
                       />
                     </div>
@@ -250,7 +250,7 @@ export function DepartmentSelector({
 
                 {/* Pure CSS Progress Bar */}
                 <div className="mt-4">
-                  <div className="mb-1.5 flex items-center justify-between text-xs text-slate-600">
+                  <div className="mb-1.5 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                     <span>
                       {formatNumber(card.summary.factorCount)}{' '}
                       {tr(
@@ -262,7 +262,7 @@ export function DepartmentSelector({
                       {formatPercent(paidPct)} {tr('تسویه‌شده', 'settled')}
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                     <div
                       className={`h-full rounded-full ${card.accentBar}`}
                       style={{ width: `${paidPct}%` }}
@@ -287,15 +287,15 @@ export function DepartmentSelector({
       {/* Combined Store Totals + Backup Strip */}
       <section
         aria-label={tr('مجموع کل فروشگاه و پشتیبان‌گیری', 'Combined store totals and backup')}
-        className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {tr('مجموع کل فروشگاه', 'Combined Store Totals')}
               </h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 {formatNumber(combinedCompanies)}{' '}
                 {tr('شرکت', combinedCompanies === 1 ? 'company' : 'companies')} ·{' '}
                 {formatNumber(combinedFactors)}{' '}
@@ -303,13 +303,13 @@ export function DepartmentSelector({
               </span>
             </div>
             <div className="mt-2 flex items-center gap-3">
-              <div className="h-2 w-36 overflow-hidden rounded-full bg-slate-100 sm:w-44">
+              <div className="h-2 w-36 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 sm:w-44">
                 <div
                   className="h-full rounded-full bg-emerald-600"
                   style={{ width: `${combinedPaidPct}%` }}
                 />
               </div>
-              <span className="text-xs font-semibold text-slate-600 tabular-nums">
+              <span className="text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-300">
                 {formatPercent(combinedPaidPct)} {tr('کل فروشگاه پرداخت شده', 'of store total paid')}
               </span>
             </div>
@@ -317,34 +317,34 @@ export function DepartmentSelector({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-6">
             <div>
-              <div className="text-xs font-medium text-slate-500">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {tr('مجموع فاکتورها', 'Total Billed')}
               </div>
-              <div className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+              <div className="mt-0.5 text-base font-bold text-slate-900 tabular-nums dark:text-slate-100">
                 <Money amount={combinedBilled} />
               </div>
             </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {tr('مجموع پرداختی', 'Total Paid')}
               </div>
-              <div className="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">
-                <Money amount={combinedPaid} rialClassName="text-emerald-700/75" />
+              <div className="mt-0.5 text-base font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                <Money amount={combinedPaid} rialClassName="text-emerald-700/75 dark:text-emerald-400/75" />
               </div>
             </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {tr('باقیمانده کل', 'Total Remaining')}
               </div>
               <div
                 className={`mt-0.5 text-base font-bold tabular-nums ${
-                  combinedRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                  combinedRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                 }`}
               >
                 <Money
                   amount={combinedRemaining}
                   rialClassName={
-                    combinedRemaining > 0 ? 'text-red-600/80' : 'text-emerald-700/75'
+                    combinedRemaining > 0 ? 'text-red-600/80 dark:text-red-400/80' : 'text-emerald-700/75 dark:text-emerald-400/75'
                   }
                 />
               </div>
@@ -353,11 +353,11 @@ export function DepartmentSelector({
         </div>
 
         {/* Calm Backup Controls */}
-        <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5 text-xs leading-5 text-slate-600">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+        <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
             <span>
-              <strong className="text-slate-800">{tr('پشتیبان‌گیری سریع:', 'Quick Backup:')}</strong>{' '}
+              <strong className="text-slate-800 dark:text-slate-100">{tr('پشتیبان‌گیری سریع:', 'Quick Backup:')}</strong>{' '}
               {tr(
                 'یک نسخه کامل درون مرورگر ذخیره کنید یا فایل JSON را برای انتقال به دستگاه دیگر دانلود کنید.',
                 'Save a snapshot inside this browser or download a JSON file to move data to another device.'
@@ -371,7 +371,7 @@ export function DepartmentSelector({
               id="home-backup-create-btn"
               disabled={backupBusy !== null}
               onClick={() => void handleManualBackup()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
             >
               {backupBusy === 'create' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -389,7 +389,7 @@ export function DepartmentSelector({
               id="home-backup-download-btn"
               disabled={backupBusy !== null}
               onClick={() => void handleDownloadBackup()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             >
               {backupBusy === 'download' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -410,8 +410,8 @@ export function DepartmentSelector({
             role="status"
             className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs leading-5 font-medium ${
               backupMsg.kind === 'ok'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                : 'border-red-200 bg-red-50 text-red-700'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300'
+                : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300'
             }`}
           >
             {backupMsg.text}
@@ -420,9 +420,9 @@ export function DepartmentSelector({
 
         {/* Empty Store Starter Prompt */}
         {!hasAnyData && (
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2 text-xs leading-5 text-slate-600">
-              <Database className="h-4 w-4 shrink-0 text-teal-700" />
+          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/50 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
+              <Database className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" />
               <span>
                 {tr(
                   'فروشگاه در حال حاضر خالی است. می‌توانید با کلیک روی یک بخش تأمین‌کننده بسازید یا ابتدا داده‌های نمونه را امتحان کنید.',
@@ -433,7 +433,7 @@ export function DepartmentSelector({
             <button
               type="button"
               onClick={onLoadSampleData}
-              className="shrink-0 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+              className="shrink-0 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               {tr('بارگذاری داده‌های نمونه داروخانه', 'Load Sample Drugstore Data')}
             </button>

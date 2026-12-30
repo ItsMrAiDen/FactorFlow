@@ -95,7 +95,7 @@ export function CompanyModal({
       icon={
         <div
           className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${
-            isMed ? 'bg-teal-700' : 'bg-rose-600'
+            isMed ? 'bg-teal-700 dark:bg-teal-600' : 'bg-rose-600 dark:bg-rose-600'
           }`}
         >
           <Building2 className="h-4 w-4" />
@@ -104,8 +104,8 @@ export function CompanyModal({
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
         <div>
-          <label htmlFor="co-name" className="mb-1.5 block text-xs font-semibold text-slate-700">
-            {tr('نام', 'Name')} <span className="text-red-600">*</span>
+          <label htmlFor="co-name" className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+            {tr('نام', 'Name')} <span className="text-red-600 dark:text-red-400">*</span>
           </label>
           <input
             id="co-name"
@@ -119,20 +119,20 @@ export function CompanyModal({
                 ? tr('مثلاً: پخش داروی آپکس', 'e.g. Apex Pharma Distribution')
                 : tr('مثلاً: واردات آرایشی لومیر', 'e.g. Lumiere Cosmetics Imports')
             }
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="co-role" className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label htmlFor="co-role" className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
               {tr('نقش / برچسب', 'Role / Tag')}
             </label>
             <select
               id="co-role"
               value={role}
               onChange={(e) => setRole(e.target.value as CompanyRole)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
             >
               {COMPANY_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -143,7 +143,7 @@ export function CompanyModal({
           </div>
 
           <div>
-            <label htmlFor="co-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label htmlFor="co-phone" className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
               {tr('تلفن / راه ارتباطی', 'Phone / Contact')}
             </label>
             <input
@@ -153,13 +153,13 @@ export function CompanyModal({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="021-12345678"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-start text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-start text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="co-notes" className="mb-1.5 block text-xs font-semibold text-slate-700">
+          <label htmlFor="co-notes" className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
             {tr('یادداشت', 'Notes')}
           </label>
           <textarea
@@ -171,12 +171,12 @@ export function CompanyModal({
               'شرایط پرداخت، نام ویزیتور، روز تحویل...',
               'Payment terms, sales rep name, delivery days...'
             )}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500"
           />
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
             {error}
           </p>
         )}
@@ -186,15 +186,15 @@ export function CompanyModal({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             {tr('انصراف', 'Cancel')}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className={`rounded-xl px-5 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
-              isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+            className={`min-h-10 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50 ${
+              isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
             }`}
           >
             {saving

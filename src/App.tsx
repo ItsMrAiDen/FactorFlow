@@ -968,8 +968,8 @@ export default function App() {
   if (storageMode === 'cloud') {
     if (!authReady) {
       return (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-slate-600">
-          <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
+        <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+          <Loader2 className="h-6 w-6 animate-spin text-teal-700 dark:text-teal-400" />
           <p className="text-sm font-medium">
             {tr('در حال بررسی حساب کاربری...', 'Checking account session...')}
           </p>
@@ -1004,10 +1004,10 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-xl focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-md"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-xl focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-md dark:focus:bg-teal-600"
       >
         {tr('رفتن به محتوای اصلی', 'Skip to main content')}
       </a>
@@ -1033,22 +1033,22 @@ export default function App() {
 
       <main id="main-content" tabIndex={-1} className="pb-12 outline-none">
         {loading ? (
-          <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-slate-600">
-            <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
+          <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-slate-600 dark:text-slate-300">
+            <Loader2 className="h-6 w-6 animate-spin text-teal-700 dark:text-teal-400" />
             <p className="text-sm font-medium">
               {tr('در حال بارگذاری FactorFlow...', 'Loading FactorFlow...')}
             </p>
           </div>
         ) : loadError ? (
-          <div className="mx-auto mt-10 max-w-md rounded-xl border border-red-200 bg-white p-6 text-center">
-            <h1 className="text-base font-bold text-red-700">
+          <div className="mx-auto mt-10 max-w-md rounded-xl border border-red-200 bg-white p-6 text-center dark:border-red-900/70 dark:bg-slate-900">
+            <h1 className="text-base font-bold text-red-700 dark:text-red-400">
               {tr('بارگذاری داده‌ها ناموفق بود', 'Failed to load data')}
             </h1>
-            <p className="mt-2 text-sm text-slate-600">{loadError}</p>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{loadError}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+              className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               {tr('بارگذاری مجدد صفحه', 'Reload Page')}
             </button>
@@ -1241,8 +1241,8 @@ export default function App() {
           role="status"
           className={`pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg border px-4 py-2 text-sm font-medium whitespace-nowrap shadow-sm ${
             toast.kind === 'err'
-              ? 'border-red-200 bg-red-600 text-white'
-              : 'border-slate-800 bg-slate-900 text-white'
+              ? 'border-red-200 bg-red-600 text-white dark:border-red-800 dark:bg-red-700'
+              : 'border-slate-800 bg-slate-900 text-white dark:border-slate-700 dark:bg-slate-800'
           }`}
         >
           {toast.text}

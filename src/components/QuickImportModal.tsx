@@ -153,11 +153,11 @@ export function QuickImportModal({
     : draft?.department ?? initialDepartment;
   const effectiveIsMed = effectiveDepartment === 'medicine';
   const accentButton = effectiveIsMed
-    ? 'bg-teal-700 hover:bg-teal-800'
-    : 'bg-rose-600 hover:bg-rose-700';
+    ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500'
+    : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500';
   const accentSoft = effectiveIsMed
-    ? 'border-teal-200 bg-teal-50/70'
-    : 'border-rose-200 bg-rose-50/70';
+    ? 'border-teal-200 bg-teal-50/70 dark:border-teal-900/70 dark:bg-teal-950/35'
+    : 'border-rose-200 bg-rose-50/70 dark:border-rose-900/70 dark:bg-rose-950/35';
 
   if (!open) return null;
 
@@ -451,9 +451,9 @@ export function QuickImportModal({
   };
 
   const keySetupBox = !apiKey ? (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900">
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/45 dark:text-amber-200">
       <div className="flex items-start gap-2">
-        <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+        <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
         <div>
           <div className="font-bold">
             {tr('کلید Gemini تنظیم نشده است', 'Gemini API Key Not Set')}
@@ -486,12 +486,12 @@ export function QuickImportModal({
           placeholder={tr('کلید API جمنای (AIza...)', 'Gemini API Key (AIza...)')}
           autoComplete="off"
           aria-label={tr('کلید API جمنای', 'Gemini API Key')}
-          className="flex-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-slate-900 focus:border-amber-500 focus:outline-none"
+          className="flex-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-slate-900 focus:border-amber-500 focus:outline-none dark:border-amber-700 dark:bg-slate-950 dark:text-slate-100"
         />
         <button
           type="submit"
           disabled={!keyInput.trim()}
-          className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+          className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-50 dark:bg-amber-600 dark:hover:bg-amber-500"
         >
           {tr('ذخیره کلید', 'Save Key')}
         </button>
@@ -499,7 +499,7 @@ export function QuickImportModal({
       {keyMsg && (
         <p
           className={`mt-1.5 font-medium ${
-            keyMsg.kind === 'ok' ? 'text-emerald-700' : 'text-red-700'
+            keyMsg.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
           }`}
         >
           {keyMsg.text}
@@ -513,7 +513,7 @@ export function QuickImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 dark:bg-slate-950/75 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-import-title"
@@ -521,22 +521,22 @@ export function QuickImportModal({
         if (e.target === e.currentTarget && !analyzing && !saving) onClose();
       }}
     >
-      <div className="my-4 w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+      <div className="my-4 w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4 dark:border-slate-800 dark:bg-slate-800/60">
           <div className="flex items-start gap-2.5">
             <span
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${
-                effectiveIsMed ? 'bg-teal-700' : 'bg-rose-600'
+                effectiveIsMed ? 'bg-teal-700 dark:bg-teal-600' : 'bg-rose-600 dark:bg-rose-600'
               }`}
             >
               <Sparkles className="h-4 w-4" />
             </span>
             <div>
-              <h2 id="quick-import-title" className="text-base font-bold text-slate-900">
+              <h2 id="quick-import-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {tr('ثبت سریع فاکتور با هوش مصنوعی', 'Quick AI Factor Entry')}
               </h2>
-              <p className="mt-0.5 text-xs leading-5 text-slate-600">
+              <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
                 {tr(
                   'عکس یا متن فاکتور را بدهید؛ بخش، شرکت/شخص، تاریخ، مبلغ و اقلام خریداری‌شده تشخیص داده می‌شود و فاکتور در جای درست ثبت می‌شود.',
                   'Provide an invoice photo or text; FactorFlow extracts department, supplier, date, amount, and items for one-click review.'
@@ -548,7 +548,7 @@ export function QuickImportModal({
             type="button"
             onClick={onClose}
             disabled={analyzing || saving}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 disabled:opacity-50"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
             aria-label={tr('بستن', 'Close')}
           >
             <X className="h-4 w-4" />
@@ -562,7 +562,7 @@ export function QuickImportModal({
             <div
               role="tablist"
               aria-label={tr('روش ورود فاکتور', 'Import method')}
-              className="flex rounded-xl border border-slate-200 bg-slate-100 p-1"
+              className="flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-950"
             >
               {(
                 [
@@ -582,8 +582,8 @@ export function QuickImportModal({
                     disabled={analyzing || saving}
                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-60 ${
                       active
-                        ? `bg-white shadow-xs ${effectiveIsMed ? 'text-teal-800' : 'text-rose-700'}`
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? `bg-white shadow-xs dark:bg-slate-800 ${effectiveIsMed ? 'text-teal-800 dark:text-teal-300' : 'text-rose-700 dark:text-rose-300'}`
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -600,7 +600,7 @@ export function QuickImportModal({
                 <div>
                   <label
                     htmlFor="quick-text-input"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
+                    className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
                     {tr(
                       'متن فاکتور (از پیامک، واتساپ، اسکنر یا هر جای دیگر)',
@@ -622,9 +622,9 @@ export function QuickImportModal({
                       'متن کامل و شلوغ فاکتور را اینجا بچسبانید؛ مثلاً:\nسلام، فاکتور خرید امروز:\nفروشنده: پخش داروی آپکس\nتاریخ: ۱۴۰۵/۱۰/۰۶\n۳۰ بسته ایبوپروفن ۴۰۰ + ۲۰ بسته سرم نمکی\nجمع کل: ۲٬۵۰۰٬۰۰۰ تومان\nلطفاً زودتر واریز کنید. با تشکر',
                       'Paste raw invoice text here; e.g.\nHello, today purchase invoice:\nSupplier: Apex Pharma Distribution\nDate: 2026-12-27\n30 packs Ibuprofen 400mg + 20 bags Saline 500ml\nGrand Total: 2,500,000 Toman'
                     )}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none disabled:bg-slate-50"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500 dark:disabled:bg-slate-900"
                   />
-                  <p className="mt-1.5 text-[11px] leading-5 text-slate-500">
+                  <p className="mt-1.5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
                     {tr(
                       'نگران شلوغی متن نباشید؛ هوش مصنوعی فقط اطلاعات لازم فاکتور (بخش، شرکت/شخص، تاریخ، مبلغ و محصولات خریداری‌شده) را برمی‌دارد و بقیه متن را نادیده می‌گیرد.',
                       'No need to clean up the text first — AI picks out department, supplier, date, total amount, and products while ignoring chatter.'
@@ -640,8 +640,8 @@ export function QuickImportModal({
                     disabled={analyzing || !text.trim()}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
                       effectiveIsMed
-                        ? 'bg-teal-700 hover:bg-teal-800'
-                        : 'bg-rose-600 hover:bg-rose-700'
+                        ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500'
+                        : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
                     }`}
                   >
                     {analyzing ? (
@@ -665,7 +665,7 @@ export function QuickImportModal({
                         setError('');
                       }}
                       disabled={analyzing}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
                       {tr('پاک کردن متن', 'Clear Text')}
                     </button>
@@ -691,14 +691,14 @@ export function QuickImportModal({
                 />
 
                 {photo ? (
-                  <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row">
+                  <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50 sm:flex-row">
                     <img
                       src={photo.dataUrl}
                       alt={tr('پیش‌نمایش عکس فاکتور', 'Factor photo preview')}
-                      className="h-28 w-28 rounded-lg border border-slate-200 object-cover"
+                      className="h-28 w-28 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
                     />
                     <div className="flex-1 text-center sm:text-start">
-                      <p className="text-xs leading-5 text-slate-600">
+                      <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
                         {tr(
                           `عکس انتخاب شد (${formatBytes(photo.sizeBytes)}). اگر تحلیل قبلی کامل نبود، می‌توانید دوباره تحلیل کنید یا عکس دیگری انتخاب کنید.`,
                           `Photo ready (${formatBytes(photo.sizeBytes)}). You can re-run AI extraction or choose another image.`
@@ -709,7 +709,7 @@ export function QuickImportModal({
                           type="button"
                           onClick={() => void handleReanalyzePhoto()}
                           disabled={analyzing || saving || !apiKey}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         >
                           <Wand2 className="h-3.5 w-3.5" />
                           <span>{tr('تحلیل دوباره عکس', 'Re-analyze Photo')}</span>
@@ -718,7 +718,7 @@ export function QuickImportModal({
                           type="button"
                           onClick={() => uploadRef.current?.click()}
                           disabled={analyzing || saving}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         >
                           <Upload className="h-3.5 w-3.5" />
                           <span>{tr('انتخاب عکس دیگر', 'Choose Another Image')}</span>
@@ -727,9 +727,9 @@ export function QuickImportModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
-                    <ImageIcon className="h-8 w-8 text-slate-300" />
-                    <p className="text-xs leading-5 text-slate-600">
+                  <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center dark:border-slate-700 dark:bg-slate-800/40">
+                    <ImageIcon className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+                    <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
                       {tr(
                         'از فاکتور عکس بگیرید یا عکس آن را از گوشی/لپ‌تاپ انتخاب کنید؛ هوش مصنوعی آن را می‌خواند و اطلاعات مهم را استخراج می‌کند.',
                         'Take a photo or upload an invoice image; AI will detect supplier, department, date, items, and amount.'
@@ -741,7 +741,7 @@ export function QuickImportModal({
                         id="quick-photo-capture"
                         onClick={() => cameraRef.current?.click()}
                         disabled={analyzing || saving || !apiKey}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <Camera className="h-4 w-4" />
                         <span>{tr('گرفتن عکس', 'Take Photo')}</span>
@@ -751,7 +751,7 @@ export function QuickImportModal({
                         id="quick-photo-upload"
                         onClick={() => uploadRef.current?.click()}
                         disabled={analyzing || saving || !apiKey}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <Upload className="h-4 w-4" />
                         <span>{tr('بارگذاری تصویر', 'Upload Image')}</span>
@@ -761,8 +761,8 @@ export function QuickImportModal({
                 )}
 
                 {analyzing && (
-                  <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
-                    <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
+                  <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <Loader2 className="h-4 w-4 animate-spin text-teal-700 dark:text-teal-400" />
                     <span>{tr('در حال خواندن عکس فاکتور با هوش مصنوعی...', 'Reading invoice photo with Gemini AI...')}</span>
                   </div>
                 )}
@@ -770,8 +770,8 @@ export function QuickImportModal({
             )}
 
             {mode === 'text' && analyzing && (
-              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
-                <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <Loader2 className="h-4 w-4 animate-spin text-teal-700 dark:text-teal-400" />
                 <span>
                   {tr(
                     'در حال تحلیل متن با هوش مصنوعی؛ متن‌های اضافه نادیده گرفته می‌شوند...',
@@ -782,12 +782,12 @@ export function QuickImportModal({
             )}
 
             {error && (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-300">
                 {error}
               </p>
             )}
 
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
               <span>
                 {tr('شماره ترتیبی فاکتور بعدی:', 'Next serial #:')} {formatNumber(nextSerialNumber)}
               </span>
@@ -807,14 +807,14 @@ export function QuickImportModal({
             <div
               className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs leading-5 ${
                 usedAi
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-200'
+                  : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-200'
               }`}
             >
               {usedAi ? (
-                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
               ) : (
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
               )}
               <span>
                 {notice || tr('مقادیر استخراج‌شده را بررسی کنید.', 'Review the extracted values.')}
@@ -824,7 +824,7 @@ export function QuickImportModal({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Department */}
               <div>
-                <span className="mb-1 block text-xs font-semibold text-slate-700">
+                <span className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {tr('بخش (محل ثبت فاکتور)', 'Department')}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -833,8 +833,8 @@ export function QuickImportModal({
                     const Icon = dept === 'medicine' ? Pill : Sparkles;
                     const palette =
                       dept === 'medicine'
-                        ? 'border-teal-500 bg-teal-50 text-teal-900'
-                        : 'border-rose-500 bg-rose-50 text-rose-900';
+                        ? 'border-teal-500 bg-teal-50 text-teal-900 dark:border-teal-500 dark:bg-teal-950/60 dark:text-teal-200'
+                        : 'border-rose-500 bg-rose-50 text-rose-900 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-200';
                     return (
                       <button
                         key={dept}
@@ -844,7 +844,7 @@ export function QuickImportModal({
                         onClick={() => updateDraft({ department: dept })}
                         aria-pressed={active}
                         className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold disabled:cursor-not-allowed ${
-                          active ? palette : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                          active ? palette : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                         } ${matchedCompany && !active ? 'opacity-50' : ''}`}
                       >
                         <Icon className="h-3.5 w-3.5" />
@@ -853,7 +853,7 @@ export function QuickImportModal({
                     );
                   })}
                 </div>
-                <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                <p className="mt-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
                   {matchedCompany
                     ? tr(
                         `این شرکت/شخص از قبل در بخش «${getDepartmentMeta(matchedCompany.department, lang).name}» ثبت شده است؛ فاکتور در همان بخش ثبت می‌شود.`,
@@ -870,10 +870,10 @@ export function QuickImportModal({
               <div>
                 <label
                   htmlFor="qi-company"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
                   {tr('نام شرکت / شخص (فروشنده)', 'Supplier / Company Name')}{' '}
-                  <span className="text-red-500">*</span>
+                  <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   id="qi-company"
@@ -882,7 +882,7 @@ export function QuickImportModal({
                   value={draft.companyName}
                   onChange={(e) => updateDraft({ companyName: e.target.value })}
                   placeholder={tr('مثلاً: پخش داروی آپکس', 'e.g. Apex Pharma Distribution')}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                 />
                 <datalist id="qi-company-list">
                   {companies.map((c) => (
@@ -890,21 +890,21 @@ export function QuickImportModal({
                   ))}
                 </datalist>
                 {matchedCompany ? (
-                  <p className="mt-1 text-[11px] leading-5 font-medium text-emerald-700">
+                  <p className="mt-1 text-[11px] leading-5 font-medium text-emerald-700 dark:text-emerald-400">
                     {tr(
                       `شرکت/شخص موجود پیدا شد: «${matchedCompany.name}» — فاکتور به همین شرکت اضافه می‌شود.`,
                       `Existing supplier matched: "${matchedCompany.name}" — factor will be added there.`
                     )}
                   </p>
                 ) : trimmedCompany.length >= 2 ? (
-                  <p className="mt-1 text-[11px] leading-5 font-medium text-sky-700">
+                  <p className="mt-1 text-[11px] leading-5 font-medium text-sky-700 dark:text-sky-400">
                     {tr(
                       'شرکت/شخص جدید ساخته می‌شود و فاکتور به آن اضافه می‌شود.',
                       'A new supplier profile will be created for this factor.'
                     )}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                  <p className="mt-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
                     {tr(
                       'نام فروشنده را وارد کنید؛ اگر در سایت نباشد، خودکار ساخته می‌شود.',
                       'Enter supplier name — if new, it will be created automatically.'
@@ -916,8 +916,8 @@ export function QuickImportModal({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="qi-date" className="mb-1 block text-xs font-semibold text-slate-700">
-                  {tr('تاریخ فاکتور', 'Factor Date')} <span className="text-red-500">*</span>
+                <label htmlFor="qi-date" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {tr('تاریخ فاکتور', 'Factor Date')} <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   id="qi-date"
@@ -925,10 +925,10 @@ export function QuickImportModal({
                   required
                   value={draft.date}
                   onChange={(e) => updateDraft({ date: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                 />
                 {isFa && draft.date && (
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     شمسی: {formatDateJalali(draft.date)}
                   </p>
                 )}
@@ -937,7 +937,7 @@ export function QuickImportModal({
               <div>
                 <label
                   htmlFor="qi-factor-number"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
                   {tr('شماره فاکتور (چاپی روی برگه)', 'Printed Invoice #')}
                 </label>
@@ -947,7 +947,7 @@ export function QuickImportModal({
                   value={draft.factorNumber}
                   onChange={(e) => updateDraft({ factorNumber: e.target.value })}
                   placeholder={tr('مثلاً: INV-2041', 'e.g. INV-2041')}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                 />
               </div>
             </div>
@@ -956,9 +956,9 @@ export function QuickImportModal({
               <div>
                 <label
                   htmlFor="qi-amount"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
-                  {tr('مبلغ کل (تومان)', 'Total Amount (Toman)')} <span className="text-red-500">*</span>
+                  {tr('مبلغ کل (تومان)', 'Total Amount (Toman)')} <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   id="qi-amount"
@@ -967,10 +967,10 @@ export function QuickImportModal({
                   value={draft.totalAmount}
                   onChange={(e) => updateDraft({ totalAmount: e.target.value })}
                   placeholder={tr('مثلاً: 1250000', 'e.g. 1250000')}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                 />
                 {hasParsedAmount && (
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(Math.round(parsedAmount))}
                   </p>
                 )}
@@ -979,7 +979,7 @@ export function QuickImportModal({
               <div>
                 <label
                   htmlFor="qi-direction"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
                   {tr('جهت فاکتور', 'Direction')}
                 </label>
@@ -987,7 +987,7 @@ export function QuickImportModal({
                   id="qi-direction"
                   value={draft.direction}
                   onChange={(e) => updateDraft({ direction: e.target.value as FactorDirection })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                 >
                   <option value="we_owe">{getDirectionOptionLabel('we_owe', lang)}</option>
                   <option value="they_owe">{getDirectionOptionLabel('they_owe', lang)}</option>
@@ -996,7 +996,7 @@ export function QuickImportModal({
             </div>
 
             <div>
-              <label htmlFor="qi-items" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="qi-items" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                 {tr('محصولات خریداری‌شده', 'Purchased Products')}
               </label>
               <textarea
@@ -1008,12 +1008,12 @@ export function QuickImportModal({
                   'مثلاً: آموکسی‌سیلین ۵۰۰ میلی‌گرم (۴۰ جعبه)، ایبوپروفن ۴۰۰ میلی‌گرم (۳۰ بسته)',
                   'e.g. Amoxicillin 500mg (40 boxes), Ibuprofen 400mg (30 packs)'
                 )}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
               />
             </div>
 
             <div>
-              <label htmlFor="qi-notes" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="qi-notes" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                 {tr('یادداشت (اختیاری)', 'Notes (optional)')}
               </label>
               <input
@@ -1022,18 +1022,18 @@ export function QuickImportModal({
                 value={draft.notes}
                 onChange={(e) => updateDraft({ notes: e.target.value })}
                 placeholder={tr('تخفیف، مالیات، سررسید چک...', 'Discount, tax, check due date...')}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
               />
             </div>
 
             {photo && (
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
                 <img
                   src={photo.dataUrl}
                   alt={tr('پیش‌نمایش عکس فاکتور', 'Factor photo preview')}
-                  className="h-16 w-16 rounded-lg border border-slate-200 object-cover"
+                  className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
                 />
-                <label className="flex flex-1 cursor-pointer items-start gap-2 text-xs text-slate-700">
+                <label className="flex flex-1 cursor-pointer items-start gap-2 text-xs text-slate-700 dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={attachPhoto}
@@ -1045,7 +1045,7 @@ export function QuickImportModal({
                       `ذخیره عکس فاکتور همراه فاکتور (${formatBytes(photo.sizeBytes)})`,
                       `Save receipt image with this factor (${formatBytes(photo.sizeBytes)})`
                     )}
-                    <span className="mt-0.5 block text-[11px] text-slate-500">
+                    <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
                       {tr(
                         'عکس به‌عنوان رسید فاکتور نگهداری می‌شود.',
                         'Stored as the invoice receipt attachment.'
@@ -1057,21 +1057,21 @@ export function QuickImportModal({
             )}
 
             {error && (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-300">
                 {error}
               </p>
             )}
 
-            <div className={`rounded-xl border px-3 py-2 text-xs leading-5 text-slate-700 ${accentSoft}`}>
+            <div className={`rounded-xl border px-3 py-2 text-xs leading-5 text-slate-700 dark:text-slate-200 ${accentSoft}`}>
               {tr('خلاصه ثبت:', 'Summary:')} {tr('بخش', 'Department')}{' '}
-              <strong className="text-slate-900">
+              <strong className="text-slate-900 dark:text-slate-100">
                 {getDepartmentMeta(effectiveDepartment, lang).name}
               </strong>{' '}
               · {tr('شرکت/شخص', 'Supplier')}{' '}
-              <strong className="text-slate-900">{trimmedCompany || '—'}</strong>{' '}
+              <strong className="text-slate-900 dark:text-slate-100">{trimmedCompany || '—'}</strong>{' '}
               {matchedCompany ? tr('(موجود)', '(existing)') : tr('(جدید)', '(new)')} ·{' '}
               {tr('شماره ترتیبی بعدی:', 'Next serial #:')}{' '}
-              <strong className="text-slate-900">{formatNumber(nextSerialNumber)}</strong>
+              <strong className="text-slate-900 dark:text-slate-100">{formatNumber(nextSerialNumber)}</strong>
             </div>
 
             <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
@@ -1079,7 +1079,7 @@ export function QuickImportModal({
                 type="button"
                 onClick={() => resetToInput(false)}
                 disabled={saving}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 {tr('بازگشت و ویرایش متن / عکس', 'Back to Edit Source')}
               </button>
@@ -1109,33 +1109,33 @@ export function QuickImportModal({
         {/* DONE STAGE */}
         {stage === 'done' && result && (
           <div className="space-y-4 p-5">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-              <h3 className="mt-2 text-base font-bold text-emerald-900">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center dark:border-emerald-800/80 dark:bg-emerald-950/50">
+              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="mt-2 text-base font-bold text-emerald-900 dark:text-emerald-200">
                 {tr('فاکتور با موفقیت ثبت شد', 'Factor Imported Successfully')}
               </h3>
-              <p className="mt-1 text-sm text-emerald-800">
+              <p className="mt-1 text-sm text-emerald-800 dark:text-emerald-300">
                 {tr('شماره ترتیبی فاکتور:', 'Factor Serial #:')}{' '}
                 <strong className="tabular-nums">{formatNumber(result.serialNumber)}</strong>
               </p>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-slate-800/50">
               <div className="flex items-start justify-between gap-3">
-                <span className="text-xs text-slate-500">{tr('بخش', 'Department')}</span>
-                <span className="font-semibold text-slate-900">
+                <span className="text-xs text-slate-500 dark:text-slate-400">{tr('بخش', 'Department')}</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
                   {getDepartmentMeta(result.department, lang).name}
                 </span>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <span className="text-xs text-slate-500">{tr('شرکت / شخص', 'Supplier')}</span>
-                <span className="text-end font-semibold text-slate-900">
+                <span className="text-xs text-slate-500 dark:text-slate-400">{tr('شرکت / شخص', 'Supplier')}</span>
+                <span className="text-end font-semibold text-slate-900 dark:text-slate-100">
                   {result.companyName}
                   <span
                     className={`ms-2 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                       result.createdCompany
-                        ? 'border-sky-200 bg-sky-50 text-sky-700'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                     }`}
                   >
                     {result.createdCompany
@@ -1147,21 +1147,21 @@ export function QuickImportModal({
               {draft && (
                 <>
                   <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs text-slate-500">{tr('تاریخ', 'Date')}</span>
-                    <span className="text-end text-slate-800">{formatDateShort(draft.date)}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{tr('تاریخ', 'Date')}</span>
+                    <span className="text-end text-slate-800 dark:text-slate-200">{formatDateShort(draft.date)}</span>
                   </div>
                   <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs text-slate-500">{tr('مبلغ کل', 'Total Amount')}</span>
-                    <span className="text-end font-semibold text-slate-900 tabular-nums">
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{tr('مبلغ کل', 'Total Amount')}</span>
+                    <span className="text-end font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                       {formatMoney(parseAmountInput(draft.totalAmount) || 0)}
                     </span>
                   </div>
                   {draft.items && (
                     <div className="flex items-start justify-between gap-3">
-                      <span className="shrink-0 text-xs text-slate-500">
+                      <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
                         {tr('اقلام', 'Items')}
                       </span>
-                      <span className="text-end text-xs leading-5 text-slate-700">
+                      <span className="text-end text-xs leading-5 text-slate-700 dark:text-slate-200">
                         {draft.items}
                       </span>
                     </div>
@@ -1174,7 +1174,7 @@ export function QuickImportModal({
               <button
                 type="button"
                 onClick={() => resetToInput(true)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 {tr('ثبت فاکتور بعدی', 'Import Another Factor')}
               </button>

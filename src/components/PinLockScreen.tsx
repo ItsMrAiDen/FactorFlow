@@ -4,6 +4,7 @@ import { hasStoredPin, isUsingEnvPin, isValidPin, savePin, verifyPin } from '../
 import { formatNumber } from '../lib/format';
 import { useLang } from '../lib/i18n';
 import { LangToggleButton } from './LangToggleButton';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface PinLockScreenProps {
   onUnlock: () => void;
@@ -145,24 +146,25 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
   const keypadDigits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-100/70 px-4 py-8">
-      <div className="mb-3 flex w-full max-w-sm justify-end">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-100/70 px-4 py-8 dark:bg-slate-950">
+      <div className="mb-3 flex w-full max-w-sm items-center justify-end gap-2">
+        <ThemeToggleButton />
         <LangToggleButton />
       </div>
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
         {/* Brand + Icon */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+          <div className="flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
             <Receipt className="h-3.5 w-3.5" />
             <span>FactorFlow</span>
           </div>
 
-          <div className="mt-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-sm">
+          <div className="mt-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-sm dark:bg-teal-600">
             {step === 'unlock' ? <Lock className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
           </div>
 
-          <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900">{title}</h1>
-          <p className="mt-1.5 text-sm leading-6 text-slate-600">{subtitle}</p>
+          <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">{title}</h1>
+          <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">{subtitle}</p>
         </div>
 
         {/* PIN Dots */}
@@ -182,23 +184,23 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
                 key={i}
                 className={`h-4 w-4 rounded-full border-2 transition-colors ${
                   filled
-                    ? 'border-teal-700 bg-teal-700'
+                    ? 'border-teal-700 bg-teal-700 dark:border-teal-400 dark:bg-teal-400'
                     : optionalSlot
-                      ? 'border-dashed border-slate-300 bg-slate-50'
-                      : 'border-slate-300 bg-white'
+                      ? 'border-dashed border-slate-300 bg-slate-50 dark:border-slate-600 dark:bg-slate-950'
+                      : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900'
                 }`}
               />
             );
           })}
         </div>
 
-        <p className="mt-2.5 text-center text-xs text-slate-500">
+        <p className="mt-2.5 text-center text-xs text-slate-500 dark:text-slate-400">
           {tr('۴ تا ۶ رقم · لمس صفحه یا استفاده از صفحه‌کلید', '4–6 digits · Tap keypad or type')}
         </p>
 
         {/* Error Message */}
         <div
-          className="mt-2 min-h-[22px] text-center text-xs font-semibold text-red-700"
+          className="mt-2 min-h-[22px] text-center text-xs font-semibold text-red-700 dark:text-red-400"
           role={error ? 'alert' : undefined}
           aria-live="polite"
         >
@@ -214,7 +216,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
               onClick={() => appendDigit(digit)}
               disabled={busy || pin.length >= MAX_LEN}
               aria-label={tr(`رقم ${formatNumber(Number(digit))}`, `Digit ${digit}`)}
-              className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xl font-bold text-slate-800 hover:border-slate-300 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-50"
+              className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xl font-bold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-600"
             >
               {formatNumber(Number(digit))}
             </button>
@@ -224,7 +226,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
             onClick={backspace}
             disabled={busy || pin.length === 0}
             aria-label={tr('پاک کردن آخرین رقم', 'Backspace')}
-            className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-40"
+            className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 active:bg-slate-200 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700 dark:active:bg-slate-600"
           >
             <Delete className="h-5 w-5" />
           </button>
@@ -233,7 +235,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
             onClick={() => appendDigit('0')}
             disabled={busy || pin.length >= MAX_LEN}
             aria-label={tr('رقم ۰', 'Digit 0')}
-            className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xl font-bold text-slate-800 hover:border-slate-300 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-50"
+            className="flex h-13 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xl font-bold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100 active:bg-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-600"
           >
             {formatNumber(0)}
           </button>
@@ -242,7 +244,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
             onClick={() => void submitPin(pin)}
             disabled={busy || pin.length < MIN_LEN}
             aria-label={step === 'unlock' ? tr('ورود', 'Unlock') : tr('ادامه', 'Continue')}
-            className="flex h-13 items-center justify-center rounded-xl bg-teal-700 text-white hover:bg-teal-800 active:bg-teal-900 disabled:bg-slate-200 disabled:text-slate-500"
+            className="flex h-13 items-center justify-center rounded-xl bg-teal-700 text-white transition-colors hover:bg-teal-800 active:bg-teal-900 disabled:bg-slate-200 disabled:text-slate-500 dark:bg-teal-600 dark:hover:bg-teal-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
           >
             <CornerDownLeft className="h-5 w-5" />
           </button>
@@ -252,7 +254,7 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
           type="button"
           onClick={() => void submitPin(pin)}
           disabled={busy || pin.length < MIN_LEN}
-          className="mt-4 w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-500"
+          className="mt-4 w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-500 dark:bg-teal-600 dark:hover:bg-teal-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
         >
           {busy
             ? tr('در حال بررسی...', 'Checking...')
@@ -272,21 +274,21 @@ export function PinLockScreen({ onUnlock, accountLabel, onSignOut }: PinLockScre
               setPin('');
               setError('');
             }}
-            className="mt-2 w-full rounded-lg py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="mt-2 w-full rounded-lg py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
           >
             {tr('بازگشت و تغییر رمز', 'Back and change PIN')}
           </button>
         )}
 
         {accountLabel && onSignOut && (
-          <div className="mt-4 border-t border-slate-100 pt-3 text-center">
-            <p className="truncate text-xs text-slate-500" dir="ltr">
+          <div className="mt-4 border-t border-slate-100 pt-3 text-center dark:border-slate-800">
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400" dir="ltr">
               {accountLabel}
             </p>
             <button
               type="button"
               onClick={onSignOut}
-              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/60"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>{tr('خروج از حساب کاربری', 'Sign Out')}</span>

@@ -62,15 +62,15 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
 
   if (factors.length === 0) {
     return (
-      <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-        <ChartColumn className="mx-auto h-9 w-9 text-slate-300" />
-        <h2 className="mt-3 text-base font-semibold text-slate-900">
+      <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+        <ChartColumn className="mx-auto h-9 w-9 text-slate-300 dark:text-slate-600" />
+        <h2 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-100">
           {tr(
             'هنوز فاکتوری برای تحلیل این شرکت ثبت نشده است',
             'No factors recorded for this company yet'
           )}
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {tr(
             'بعد از افزودن فاکتور، خلاصه خرید، روند ماهانه و وضعیت تسویه اینجا نمایش داده می‌شود.',
             'Purchase summaries, monthly trends, and settlement breakdowns will appear after adding factors.'
@@ -110,18 +110,18 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           icon={ReceiptText}
-          tint="bg-sky-50 text-sky-700"
+          tint="bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
           title={tr('میانگین هر فاکتور', 'Average Factor')}
           sub={tr(
             `از ${formatNumber(analytics.factorCount)} فاکتور ثبت‌شده`,
             `Across ${formatNumber(analytics.factorCount)} recorded ${analytics.factorCount === 1 ? 'factor' : 'factors'}`
           )}
         >
-          <Money amount={analytics.avgFactor} className="text-base font-bold text-slate-900" />
+          <Money amount={analytics.avgFactor} className="text-base font-bold text-slate-900 dark:text-slate-100" />
         </KpiCard>
         <KpiCard
           icon={Trophy}
-          tint="bg-amber-50 text-amber-700"
+          tint="bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
           title={tr('بزرگ‌ترین فاکتور', 'Largest Factor')}
           sub={
             largest
@@ -133,23 +133,23 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
         >
           <Money
             amount={largest?.totalAmount ?? 0}
-            className="text-base font-bold text-slate-900"
+            className="text-base font-bold text-slate-900 dark:text-slate-100"
           />
         </KpiCard>
         <KpiCard
           icon={CalendarDays}
-          tint="bg-indigo-50 text-indigo-700"
+          tint="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
           title={tr('میانگین خرید ماهانه', 'Monthly Average')}
           sub={tr(
             `بر اساس ${formatNumber(monthsCount)} ماه اخیر`,
             `Based on the last ${monthsCount} months`
           )}
         >
-          <Money amount={analytics.avgMonthly} className="text-base font-bold text-slate-900" />
+          <Money amount={analytics.avgMonthly} className="text-base font-bold text-slate-900 dark:text-slate-100" />
         </KpiCard>
         <KpiCard
           icon={Clock}
-          tint="bg-teal-50 text-teal-700"
+          tint="bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300"
           title={tr('آخرین خرید', 'Latest Purchase')}
           sub={
             analytics.firstFactorDate
@@ -157,11 +157,11 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
               : undefined
           }
         >
-          <div className="text-sm font-bold text-slate-900">
+          <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {analytics.lastFactorDate ? fmtDate(analytics.lastFactorDate) : '—'}
           </div>
           {isFa && analytics.lastFactorDate && (
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
               {formatDateGregorian(analytics.lastFactorDate)}
             </div>
           )}
@@ -186,12 +186,12 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
         />
 
         {hasTrend && selectedMonth && (
-          <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+          <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-slate-900">{selectedMonth.label}</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{selectedMonth.label}</span>
                 {selectedMonth.key === latestMonthKey && (
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
                     {tr('جدیدترین ماه', 'Latest Month')}
                   </span>
                 )}
@@ -199,8 +199,8 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                       analytics.momChangePct >= 0
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-red-50 text-red-700'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
                     }`}
                   >
                     {analytics.momChangePct >= 0 ? (
@@ -221,7 +221,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                   </span>
                 )}
               </div>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 {formatNumber(selectedMonth.factorCount)}{' '}
                 {tr(
                   'فاکتور در این ماه',
@@ -232,51 +232,51 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
 
             <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
               <div>
-                <div className="text-[11px] text-slate-500">{tr('خرید این ماه', 'Monthly Total')}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('خرید این ماه', 'Monthly Total')}</div>
                 <div className="mt-0.5">
                   <Money
                     amount={selectedMonth.totalBilled}
-                    className="text-sm font-bold text-slate-900"
+                    className="text-sm font-bold text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-500">{tr('پرداخت‌شده', 'Paid')}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('پرداخت‌شده', 'Paid')}</div>
                 <div className="mt-0.5">
                   <Money
                     amount={selectedMonth.totalPaid}
-                    className="text-sm font-bold text-emerald-700"
-                    rialClassName="text-emerald-600/70"
+                    className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
+                    rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
                   />
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-500">{tr('باقیمانده', 'Remaining')}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('باقیمانده', 'Remaining')}</div>
                 <div className="mt-0.5">
                   <Money
                     amount={selectedMonth.totalRemaining}
                     className={`text-sm font-bold ${
-                      selectedMonth.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                      selectedMonth.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                     }`}
                     rialClassName={
-                      selectedMonth.totalRemaining > 0 ? 'text-red-400' : 'text-emerald-600/70'
+                      selectedMonth.totalRemaining > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'
                     }
                   />
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   {tr('سهم از کل خرید شرکت', 'Share of Company Total')}
                 </div>
-                <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+                <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
                   {formatPercentWhole(selectedMonthSharePct)}
                 </div>
               </div>
             </div>
 
             {/* Month drill-down: this company's factors in the selected month */}
-            <div className="mt-4 border-t border-slate-200/70 pt-3">
-              <h3 className="mb-2 text-xs font-bold text-slate-700">
+            <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-slate-700">
+              <h3 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
                 {tr(
                   `فاکتورهای ${company.name} در ${selectedMonth.label}`,
                   `Factors from ${company.name} in ${selectedMonth.label}`
@@ -313,8 +313,8 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                     className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-700">{status.label}</div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">{status.label}</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
                       {formatNumber(status.count)}{' '}
                       {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
                       {formatPercentWhole(status.sharePct)}
@@ -322,7 +322,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                   </div>
                 </div>
                 <div className="shrink-0 text-end">
-                  <Money amount={status.amount} className="text-xs font-bold text-slate-800" />
+                  <Money amount={status.amount} className="text-xs font-bold text-slate-800 dark:text-slate-100" />
                 </div>
               </div>
             ))}
@@ -338,7 +338,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
           )}
         >
           {analytics.paymentMethods.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500">
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
               {tr(
                 'هنوز پرداختی برای فاکتورهای این شرکت ثبت نشده است.',
                 'No payments recorded for this company yet.'
@@ -347,7 +347,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   {tr(
                     `مجموع پرداخت‌ها (${formatNumber(analytics.paymentCount)} مورد)`,
                     `Total Payments (${formatNumber(analytics.paymentCount)})`
@@ -379,7 +379,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                       >
                         {method.label}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
                         {formatNumber(method.count)}{' '}
                         {tr('پرداخت', method.count === 1 ? 'payment' : 'payments')} ·{' '}
                         {formatPercentWhole(method.sharePct)}
@@ -387,7 +387,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                     </div>
                     <Money
                       amount={method.amount}
-                      className="shrink-0 text-xs font-bold text-slate-800"
+                      className="shrink-0 text-xs font-bold text-slate-800 dark:text-slate-100"
                     />
                   </div>
                 ))}
@@ -410,18 +410,18 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
           {visibleFactors.map((factor, index) => (
             <div
               key={factor.id}
-              className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 transition-colors hover:border-slate-200"
+              className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 transition-colors hover:border-slate-200 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:border-slate-700"
             >
               <div className="flex items-start gap-3">
                 <RankBadge rank={index + 1} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900">
+                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                         #{formatNumber(factor.serialNumber)}
                       </span>
                       {factor.factorNumber && (
-                        <span className="text-[11px] font-medium text-slate-400">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                           {factor.factorNumber}
                         </span>
                       )}
@@ -436,16 +436,16 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                     <div className="shrink-0">
                       <Money
                         amount={factor.totalAmount}
-                        className="text-xs font-bold text-slate-900 sm:text-sm"
+                        className="text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm"
                       />
                     </div>
                   </div>
 
-                  <div className="mt-1 text-[11px] text-slate-500">
+                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     {isFa ? (
                       <>
                         <span>{formatDateJalali(factor.date)}</span>
-                        <span className="mx-1.5 text-slate-300">·</span>
+                        <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
                         <span>{formatDateGregorian(factor.date)}</span>
                       </>
                     ) : (
@@ -454,29 +454,29 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
                   </div>
 
                   <div className="mt-2 flex items-center gap-2">
-                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200/70">
+                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700">
                       <div
                         className={`h-full rounded-full ${isMed ? 'bg-teal-600' : 'bg-rose-500'}`}
                         style={{ width: barWidth(factor.sharePct) }}
                       />
                     </div>
-                    <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums">
+                    <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
                       {formatPercentWhole(factor.sharePct)}{' '}
                       {tr('از کل خرید شرکت', 'of company total')}
                     </span>
                   </div>
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>
                       {tr('پرداخت‌شده:', 'Paid:')}{' '}
-                      <span className="font-semibold text-emerald-700">
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                         {formatToman(factor.paidAmount)}
                       </span>
                     </span>
                     {factor.remainingAmount > 0 && (
                       <span>
                         {tr('باقیمانده:', 'Remaining:')}{' '}
-                        <span className="font-semibold text-red-700">
+                        <span className="font-semibold text-red-700 dark:text-red-400">
                           {formatToman(factor.remainingAmount)}
                         </span>
                       </span>
@@ -492,7 +492,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
           <button
             type="button"
             onClick={() => setShowAllFactors((prev) => !prev)}
-            className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             {showAllFactors
               ? tr('نمایش کمتر', 'Show Less')
@@ -509,7 +509,7 @@ export function CompanyAnalytics({ company, factors }: CompanyAnalyticsProps) {
         )}
       </Panel>
 
-      <p className="text-center text-xs leading-5 text-slate-500">
+      <p className="text-center text-xs leading-5 text-slate-500 dark:text-slate-400">
         {tr(
           'آمار این شرکت بر اساس فاکتورها و پرداخت‌های ثبت‌شده محاسبه می‌شود · مبالغ به تومان است (۱ تومان = ۱۰ ریال)',
           'Analytics are computed from recorded factors and payments · 1 Toman = 10 Rial'

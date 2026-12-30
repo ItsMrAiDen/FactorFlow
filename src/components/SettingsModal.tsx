@@ -8,10 +8,13 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Monitor,
+  Moon,
   RotateCcw,
   Settings,
   ShieldCheck,
   Sparkles,
+  Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -37,13 +40,14 @@ import { exportCsv, exportJsonBackup, parseImportBundle } from '../lib/storage';
 import { MAX_AUTO_BACKUPS, MAX_PROTECTED_BACKUPS, downloadBackup, listBackups } from '../lib/backups';
 import { formatBytes, formatDateTimeShort, formatNumber } from '../lib/format';
 import { getBackupReasonLabel, useLang } from '../lib/i18n';
+import { useTheme } from '../lib/theme';
 import { ModalShell } from './ModalShell';
 
 const BACKUP_REASON_STYLES: Record<BackupReason, string> = {
-  auto: 'border-teal-200 bg-teal-50 text-teal-800',
-  manual: 'border-slate-200 bg-slate-100 text-slate-700',
-  'pre-restore': 'border-amber-200 bg-amber-50 text-amber-800',
-  'pre-import': 'border-indigo-200 bg-indigo-50 text-indigo-800',
+  auto: 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300',
+  manual: 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
+  'pre-restore': 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  'pre-import': 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
 };
 
 type SettingsTab = 'security' | 'ai' | 'backups' | 'sample';
@@ -92,6 +96,7 @@ export function SettingsModal({
   onRestoreBackup,
 }: SettingsModalProps) {
   const { lang, tr } = useLang();
+  const { preference, setTheme, resetThemeToSystem } = useTheme();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>('security');
 
@@ -454,13 +459,13 @@ export function SettingsModal({
       busy={busy || backupWorking || accountBusy}
       onClose={onClose}
       icon={
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-slate-800">
           <Settings className="h-4 w-4" />
         </div>
       }
     >
       {/* Tab Bar */}
-      <div className="border-b border-slate-200 bg-white px-4 pt-3 sm:px-5">
+      <div className="border-b border-slate-200 bg-white px-4 pt-3 dark:border-slate-800 dark:bg-slate-900 sm:px-5">
         <div
           role="tablist"
           aria-label={tr('بخش‌های تنظیمات', 'Settings sections')}
@@ -478,8 +483,8 @@ export function SettingsModal({
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${
                   active
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    ? 'bg-slate-900 text-white dark:bg-teal-600'
+                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -496,20 +501,20 @@ export function SettingsModal({
           <>
             {/* Account / Storage Mode Card */}
             {storageMode === 'cloud' && cloudUser ? (
-              <section className="rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+              <section className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 dark:border-teal-900/70 dark:bg-teal-950/35">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white dark:bg-teal-600">
                       <Cloud className="h-5 w-5" />
                     </span>
                     <div className="min-w-0 text-xs leading-6">
-                      <div className="font-bold text-slate-900">
+                      <div className="font-bold text-slate-900 dark:text-slate-100">
                         {cloudUser.displayName || tr('حساب همگام‌سازی ابری', 'Cloud Sync Account')}
                       </div>
-                      <div className="truncate text-slate-600" dir="ltr">
+                      <div className="truncate text-slate-600 dark:text-slate-300" dir="ltr">
                         {cloudUser.email}
                       </div>
-                      <p className="mt-0.5 text-teal-800">
+                      <p className="mt-0.5 text-teal-800 dark:text-teal-300">
                         {pendingSyncCount > 0
                           ? tr(
                               `${formatNumber(pendingSyncCount)} تغییر آفلاین در انتظار همگام‌سازی است.`,
@@ -528,7 +533,7 @@ export function SettingsModal({
                         type="button"
                         disabled={syncing || accountBusy}
                         onClick={() => void onSyncNow()}
-                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50"
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-50 disabled:opacity-50 dark:border-teal-800 dark:bg-slate-800 dark:text-teal-300 dark:hover:bg-slate-700"
                       >
                         <RotateCcw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
                         <span>
@@ -540,7 +545,7 @@ export function SettingsModal({
                       type="button"
                       disabled={accountBusy}
                       onClick={() => void onSignOut()}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50 dark:border-red-800/80 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/60"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>{tr('خروج از حساب', 'Sign Out')}</span>
@@ -551,16 +556,16 @@ export function SettingsModal({
                 {/* Change Account Password */}
                 <form
                   onSubmit={(e) => void handleAccountPasswordChange(e)}
-                  className="mt-4 space-y-3 border-t border-teal-200/80 pt-3.5"
+                  className="mt-4 space-y-3 border-t border-teal-200/80 pt-3.5 dark:border-teal-900/60"
                 >
-                  <div className="text-xs font-bold text-slate-800">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
                     {tr('تغییر رمز عبور حساب', 'Change Account Password')}
                   </div>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <div>
                       <label
                         htmlFor="set-acc-cur"
-                        className="mb-1 block text-xs font-medium text-slate-600"
+                        className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
                       >
                         {tr('رمز فعلی', 'Current Password')}
                       </label>
@@ -571,13 +576,13 @@ export function SettingsModal({
                         value={curAccountPwd}
                         onChange={(e) => setCurAccountPwd(e.target.value)}
                         placeholder="••••••"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="set-acc-new"
-                        className="mb-1 block text-xs font-medium text-slate-600"
+                        className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
                       >
                         {tr('رمز جدید (حداقل ۶ کاراکتر)', 'New Password (min 6 chars)')}
                       </label>
@@ -588,13 +593,13 @@ export function SettingsModal({
                         value={newAccountPwd}
                         onChange={(e) => setNewAccountPwd(e.target.value)}
                         placeholder="••••••"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="set-acc-conf"
-                        className="mb-1 block text-xs font-medium text-slate-600"
+                        className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
                       >
                         {tr('تکرار رمز جدید', 'Confirm New Password')}
                       </label>
@@ -605,7 +610,7 @@ export function SettingsModal({
                         value={confAccountPwd}
                         onChange={(e) => setConfAccountPwd(e.target.value)}
                         placeholder="••••••"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-end text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                       />
                     </div>
                   </div>
@@ -614,7 +619,7 @@ export function SettingsModal({
                       {accountPwdMsg && (
                         <span
                           className={
-                            accountPwdMsg.kind === 'ok' ? 'text-emerald-700' : 'text-red-700'
+                            accountPwdMsg.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                           }
                         >
                           {accountPwdMsg.text}
@@ -624,7 +629,7 @@ export function SettingsModal({
                     <button
                       type="submit"
                       disabled={accountBusy}
-                      className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                      className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
                     >
                       {accountBusy
                         ? tr('در حال ذخیره...', 'Saving...')
@@ -634,11 +639,11 @@ export function SettingsModal({
                 </form>
               </section>
             ) : (
-              <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
-                  <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
-                  <div className="text-xs leading-6 text-slate-600">
-                    <div className="font-bold text-slate-900">
+                  <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-slate-600 dark:text-slate-300" />
+                  <div className="text-xs leading-6 text-slate-600 dark:text-slate-300">
+                    <div className="font-bold text-slate-900 dark:text-slate-100">
                       {tr('حالت محلی فعال است (IndexedDB)', 'Local Mode Active (IndexedDB)')}
                     </div>
                     <p className="mt-0.5">
@@ -653,7 +658,7 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={onSwitchToCloudAuth}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                   >
                     <Cloud className="h-3.5 w-3.5" />
                     <span>{tr('ورود یا ساخت حساب ابری', 'Sign In or Create Cloud Account')}</span>
@@ -663,11 +668,11 @@ export function SettingsModal({
             )}
 
             {/* Quick Device PIN Section */}
-            <section className="rounded-xl border border-slate-200 p-4">
+            <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-slate-700" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <Lock className="h-4 w-4 text-slate-700 dark:text-slate-300" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {cloudUser
                       ? tr('قفل پین سریع این دستگاه (اختیاری)', 'Device PIN Lock (Optional)')
                       : tr('تغییر رمز پین', 'Change Device PIN')}
@@ -677,14 +682,14 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={handleRemovePin}
-                    className="text-xs font-semibold text-red-700 hover:underline"
+                    className="text-xs font-semibold text-red-700 hover:underline dark:text-red-400"
                   >
                     {tr('حذف قفل پین', 'Remove PIN Lock')}
                   </button>
                 )}
               </div>
               {cloudUser && !pinExists && !envPin && (
-                <p className="mt-1 text-xs leading-5 text-slate-600">
+                <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
                   {tr(
                     'می‌توانید برای قفل کردن سریع صفحه روی این دستگاه یک پین ۴ تا ۶ رقمی بگذارید تا همکاران بدون خروج از حساب نتوانند فاکتورها را ببینند.',
                     'Set an optional 4–6 digit PIN to quickly lock this screen without signing out of your cloud account.'
@@ -692,7 +697,7 @@ export function SettingsModal({
                 </p>
               )}
               {envPin ? (
-                <p className="mt-2 text-xs leading-6 text-slate-600">
+                <p className="mt-2 text-xs leading-6 text-slate-600 dark:text-slate-300">
                   {tr(
                     'رمز پین از طریق VITE_APP_PIN در تنظیمات محیط اجرا قفل شده است.',
                     'PIN is locked via VITE_APP_PIN in environment settings.'
@@ -709,7 +714,7 @@ export function SettingsModal({
                       <div>
                         <label
                           htmlFor="set-cur-pin"
-                          className="mb-1 block text-xs font-medium text-slate-600"
+                          className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
                         >
                           {tr('پین فعلی', 'Current PIN')}
                         </label>
@@ -721,14 +726,14 @@ export function SettingsModal({
                           value={currentPin}
                           onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
                           placeholder="••••"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                         />
                       </div>
                     )}
                     <div>
                       <label
                         htmlFor="set-new-pin"
-                        className="mb-1 block text-xs font-medium text-slate-600"
+                        className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
                       >
                         {pinExists
                           ? tr('پین جدید (۴ تا ۶ رقم)', 'New PIN (4–6 digits)')
@@ -742,13 +747,13 @@ export function SettingsModal({
                         value={newPin}
                         onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
                         placeholder="••••"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="set-conf-pin"
-                        className="mb-1 block text-xs font-medium text-slate-600"
+                        className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
                       >
                         {tr('تأیید پین', 'Confirm PIN')}
                       </label>
@@ -760,21 +765,21 @@ export function SettingsModal({
                         value={confirmPin}
                         onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
                         placeholder="••••"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                       />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div role="status" aria-live="polite" className="text-xs font-medium">
                       {pinMsg && (
-                        <span className={pinMsg.kind === 'ok' ? 'text-emerald-700' : 'text-red-700'}>
+                        <span className={pinMsg.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}>
                           {pinMsg.text}
                         </span>
                       )}
                     </div>
                     <button
                       type="submit"
-                      className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                     >
                       {pinExists
                         ? tr('به‌روزرسانی پین', 'Update PIN')
@@ -784,20 +789,82 @@ export function SettingsModal({
                 </form>
               )}
             </section>
+
+            {/* Appearance Theme Card */}
+            <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {tr('ظاهر و تم برنامه', 'Appearance & Theme')}
+                  </h3>
+                  <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                    {tr(
+                      'حالت روشن، تیره یا هماهنگ با تنظیمات دستگاه را انتخاب کنید.',
+                      'Choose Light, Dark, or follow your device system theme automatically.'
+                    )}
+                  </p>
+                </div>
+                <div
+                  role="group"
+                  aria-label={tr('انتخاب تم نمایش', 'Select display theme')}
+                  className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-950"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={preference === 'light'}
+                    onClick={() => setTheme('light')}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      preference === 'light'
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    <Sun className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                    <span>{tr('روشن', 'Light')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={preference === 'dark'}
+                    onClick={() => setTheme('dark')}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      preference === 'dark'
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    <Moon className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                    <span>{tr('تیره', 'Dark')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={preference === 'system'}
+                    onClick={resetThemeToSystem}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      preference === 'system'
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    <Monitor className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                    <span>{tr('سیستم', 'System')}</span>
+                  </button>
+                </div>
+              </div>
+            </section>
           </>
         )}
 
         {activeTab === 'ai' && (
-          <section className="rounded-xl border border-slate-200 p-4">
+          <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-600" />
-              <h3 className="text-sm font-bold text-slate-900">
+              <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {tr('تحلیل هوشمند عکس و متن فاکتور (Gemini API)', 'Smart AI Photo & Text Scanner (Gemini API)')}
               </h3>
             </div>
-            <p className="mt-1.5 text-xs leading-6 text-slate-600">
+            <p className="mt-1.5 text-xs leading-6 text-slate-600 dark:text-slate-300">
               {tr('از مدل', 'Uses')}{' '}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5">{GEMINI_MODEL}</code>{' '}
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800 dark:text-slate-200">{GEMINI_MODEL}</code>{' '}
               {tr(
                 'برای خواندن عکس فاکتور و تحلیل متن‌های شلوغ (تشخیص بخش، شرکت/شخص، تاریخ، مبلغ و محصولات) استفاده می‌کند. کلید فقط در مرورگر همین دستگاه ذخیره می‌شود. دریافت کلید رایگان از',
                 'to extract department, supplier, date, amount, and items from invoice photos or pasted text. Stored on this device only. Get a free key from'
@@ -806,14 +873,14 @@ export function SettingsModal({
                 href="https://aistudio.google.com/app/apikey"
                 target="_blank"
                 rel="noreferrer"
-                className="font-semibold text-teal-700 underline hover:text-teal-800"
+                className="font-semibold text-teal-700 underline hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
               >
                 Google AI Studio
               </a>
               .
             </p>
             {envGemini && (
-              <p className="mt-2 rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800">
+              <p className="mt-2 rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
                 {tr('یک کلید محیطی', 'An environment key')} (
                 <code className="font-mono">VITE_GEMINI_API_KEY</code>){' '}
                 {tr(
@@ -832,18 +899,18 @@ export function SettingsModal({
                 value={geminiKey}
                 onChange={(e) => setGeminiKey(e.target.value)}
                 placeholder={tr('کلید API جمنای خود را بچسبانید (AIza...)', 'Paste your Gemini API Key (AIza...)')}
-                className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                 autoComplete="off"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
               >
                 {tr('ذخیره کلید', 'Save Key')}
               </button>
             </form>
             {geminiMsg && (
-              <p role="status" className="mt-2 text-xs font-medium text-emerald-700">
+              <p role="status" className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                 {geminiMsg}
               </p>
             )}
@@ -853,16 +920,16 @@ export function SettingsModal({
         {activeTab === 'backups' && (
           <>
             {/* Local Self-Backup Section */}
-            <section className="rounded-xl border border-slate-200 p-4">
+            <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-emerald-700" />
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       {tr('پشتیبان‌های خودکار درون مرورگر', 'Automatic Browser Snapshots')}
                     </h3>
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
                     {tr(
                       `تا ${formatNumber(MAX_AUTO_BACKUPS)} پشتیبان خودکار و ${formatNumber(MAX_PROTECTED_BACKUPS)} پشتیبان دستی/ایمنی به‌صورت خودکار نگهداری می‌شوند.`,
                       `Up to ${MAX_AUTO_BACKUPS} automatic and ${MAX_PROTECTED_BACKUPS} protected/manual snapshots are kept safely in this browser.`
@@ -873,7 +940,7 @@ export function SettingsModal({
                   type="button"
                   disabled={backupWorking || busy}
                   onClick={() => void handleManualBackup()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   {creatingBackup
@@ -884,11 +951,11 @@ export function SettingsModal({
 
               <div className="mt-3">
                 {backupsLoading && backups.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
                     {tr('در حال خواندن پشتیبان‌ها...', 'Loading snapshots...')}
                   </div>
                 ) : backups.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-xs leading-5 text-slate-600">
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300">
                     {tr(
                       'هنوز پشتیبانی ثبت نشده است. با ثبت اولین شرکت یا فاکتور، پشتیبان خودکار ساخته می‌شود.',
                       'No snapshots saved yet. An automatic snapshot is created once you add your first company or factor.'
@@ -902,7 +969,7 @@ export function SettingsModal({
                       return (
                         <li
                           key={backup.id}
-                          className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+                          className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50"
                         >
                           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
@@ -912,11 +979,11 @@ export function SettingsModal({
                                 >
                                   {getBackupReasonLabel(backup.reason, lang)}
                                 </span>
-                                <span className="text-xs font-semibold text-slate-800 tabular-nums">
+                                <span className="text-xs font-semibold text-slate-800 tabular-nums dark:text-slate-100">
                                   {formatDateTimeShort(backup.createdAt)}
                                 </span>
                               </div>
-                              <div className="mt-1 text-xs leading-5 text-slate-600">
+                              <div className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
                                 {formatNumber(backup.companyCount)} {tr('شرکت', 'companies')} ·{' '}
                                 {formatNumber(backup.factorCount)} {tr('فاکتور', 'factors')} ·{' '}
                                 {formatNumber(backup.paymentCount)} {tr('پرداخت', 'payments')} ·{' '}
@@ -931,7 +998,7 @@ export function SettingsModal({
                                   type="button"
                                   disabled={backupWorking || busy}
                                   onClick={() => void handleDownloadStoredBackup(backup)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                                 >
                                   <Download className="h-3.5 w-3.5" />
                                   {tr('دانلود', 'Download')}
@@ -940,7 +1007,7 @@ export function SettingsModal({
                                   type="button"
                                   disabled={backupWorking || busy}
                                   onClick={() => setRestoreCandidateId(backup.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                                 >
                                   <RotateCcw className="h-3.5 w-3.5" />
                                   {tr('بازیابی', 'Restore')}
@@ -950,7 +1017,7 @@ export function SettingsModal({
                           </div>
 
                           {confirming && (
-                            <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                            <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-200">
                               <p>
                                 {tr(
                                   `همه داده‌های فعلی با این نسخه (${formatNumber(backup.factorCount)} فاکتور) جایگزین می‌شوند. پیش از آن یک پشتیبان «پیش از بازیابی» گرفته می‌شود.`,
@@ -962,7 +1029,7 @@ export function SettingsModal({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => void handleConfirmRestore(backup)}
-                                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
                                 >
                                   {isBusy
                                     ? tr('در حال بازیابی...', 'Restoring...')
@@ -972,7 +1039,7 @@ export function SettingsModal({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => setRestoreCandidateId(null)}
-                                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                                 >
                                   {tr('انصراف', 'Cancel')}
                                 </button>
@@ -990,8 +1057,8 @@ export function SettingsModal({
                     role="status"
                     className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
                       backupMsg.kind === 'ok'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                        : 'border-red-200 bg-red-50 text-red-700'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300'
                     }`}
                   >
                     {backupMsg.text}
@@ -1001,18 +1068,18 @@ export function SettingsModal({
             </section>
 
             {/* File Export / Import & CSV */}
-            <section className="rounded-xl border border-slate-200 p-4">
+            <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
               <div className="flex items-center gap-2">
-                <Database className="h-4 w-4 text-slate-700" />
-                <h3 className="text-sm font-bold text-slate-900">
+                <Database className="h-4 w-4 text-slate-700 dark:text-slate-300" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   {tr('خروجی فایل و اکسل (JSON / CSV)', 'File Backup & Spreadsheet Export (JSON / CSV)')}
                 </h3>
               </div>
 
               <div className="mt-3 space-y-3">
-                <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3">
+                <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
                       <input
                         type="checkbox"
                         checked={includeReceiptsInExport}
@@ -1028,15 +1095,15 @@ export function SettingsModal({
                       type="button"
                       disabled={busy}
                       onClick={() => void handleExportJson()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
                     >
                       <Download className="h-3.5 w-3.5" />
                       {tr('خروجی پشتیبان (JSON)', 'Export Backup (JSON)')}
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
-                    <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 dark:border-slate-700">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
                       <input
                         type="checkbox"
                         checked={replaceOnImport}
@@ -1059,7 +1126,7 @@ export function SettingsModal({
                       type="button"
                       disabled={busy}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       {tr('ورود پشتیبان (JSON)', 'Import Backup (JSON)')}
@@ -1068,7 +1135,7 @@ export function SettingsModal({
                 </div>
 
                 <div>
-                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                     <FileSpreadsheet className="h-3.5 w-3.5" />
                     {tr('خروجی CSV (Excel / Google Sheets)', 'Export CSV (Excel / Google Sheets)')}
                   </div>
@@ -1076,21 +1143,21 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={() => handleExportCsv('medicine')}
-                      className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                      className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/60"
                     >
                       {tr('CSV بخش دارو', 'Medicine CSV')}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExportCsv('cosmetics')}
-                      className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 transition-colors hover:bg-rose-100 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/60"
                     >
                       {tr('CSV بخش آرایشی و بهداشتی', 'Cosmetics CSV')}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExportCsv('all')}
-                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
                       {tr('CSV کل فروشگاه', 'Full Store CSV')}
                     </button>
@@ -1102,9 +1169,9 @@ export function SettingsModal({
         )}
 
         {activeTab === 'sample' && (
-          <section className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <section className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {tr('داده‌های نمونه داروخانه', 'Sample Drugstore Data')}
               </h3>
               <p className="mt-1 text-xs leading-6 text-slate-600">
@@ -1125,8 +1192,8 @@ export function SettingsModal({
               onClick={() => void handleToggleSample()}
               className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50 ${
                 hasSampleData
-                  ? 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                  : 'border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
+                  ? 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-900/60'
+                  : 'border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/60'
               }`}
             >
               {hasSampleData ? (
@@ -1149,8 +1216,8 @@ export function SettingsModal({
             role="status"
             className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
               dataMsg.kind === 'ok'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-red-200 bg-red-50 text-red-700'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300'
+                : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300'
             }`}
           >
             {dataMsg.text}

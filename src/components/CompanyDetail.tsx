@@ -78,20 +78,20 @@ function StatusBadge({ status }: { status: FactorComputed['status'] }) {
   const label = getStatusLabel(status, lang);
   if (status === 'settled') {
     return (
-      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
         {label}
       </span>
     );
   }
   if (status === 'partial') {
     return (
-      <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+      <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
         {label}
       </span>
     );
   }
   return (
-    <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
+    <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300">
       {label}
     </span>
   );
@@ -182,14 +182,14 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
   const isOverpaid = factor.overpaidAmount > 0.005;
 
   return (
-    <div className="border-t border-slate-200 bg-slate-50/90 p-3 sm:p-4">
+    <div className="border-t border-slate-200 bg-slate-50/90 p-3 dark:border-slate-800 dark:bg-slate-800/50 sm:p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <Wallet className="h-4 w-4 text-slate-600" />
-          <h3 className="text-sm font-bold text-slate-900">
+          <Wallet className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {tr('پرداخت‌های تسویه', 'Settlement Payments')} ({formatNumber(factor.payments.length)})
           </h3>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             {tr('فاکتور شماره', 'Factor #')} {formatNumber(factor.serialNumber)}
             {factor.factorNumber ? ` · ${factor.factorNumber}` : ''}
           </span>
@@ -199,7 +199,7 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
           <button
             type="button"
             onClick={handleSettleRemaining}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+            className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span>
@@ -213,8 +213,8 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
         <div
           className={`mt-3 rounded-lg border px-3 py-2 text-xs leading-5 ${
             balanceState === 'overpaid_we_are_owed'
-              ? 'border-indigo-200 bg-indigo-50 text-indigo-900'
-              : 'border-rose-200 bg-rose-50 text-rose-900'
+              ? 'border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-indigo-800/80 dark:bg-indigo-950/50 dark:text-indigo-200'
+              : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-200'
           }`}
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -223,7 +223,7 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
                 ? tr('تسویه‌شده — طلبکاریم', 'Settled — Overpaid (They Owe Us)')
                 : tr('تسویه‌شده — ما بدهکاریم', 'Settled — Overpaid (We Owe Them)')}
             </span>
-            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold">
+            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold dark:bg-slate-900/80">
               {getBalanceStateLabel(balanceState, lang)}
             </span>
             <Money
@@ -248,7 +248,7 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
       {/* Recorded Payments List */}
       <div className="mt-3">
         {factor.payments.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-xs text-slate-500">
+          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
             {tr(
               'هنوز پرداختی برای این فاکتور ثبت نشده است. برای ثبت تسویه جزئی یا کامل از فرم زیر استفاده کنید.',
               'No payments recorded for this factor yet. Use the form below to log a partial or full payment.'
@@ -259,33 +259,33 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
             {factor.payments.map((p) => (
               <div
                 key={p.id}
-                className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                  <span className="font-semibold text-slate-900 tabular-nums">
+                  <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                     {formatDateShort(p.datePaid)}
                   </span>
                   <Money
                     amount={p.amount}
-                    className="font-bold text-emerald-700"
-                    rialClassName="text-emerald-600/70"
+                    className="font-bold text-emerald-700 dark:text-emerald-400"
+                    rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
                   />
-                  <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                  <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     {getPaymentMethodLabel(p.method, lang)}
                   </span>
                   {p.reference && (
-                    <span className="text-slate-600">
+                    <span className="text-slate-600 dark:text-slate-300">
                       {tr('مرجع:', 'Ref:')} {p.reference}
                     </span>
                   )}
-                  {p.notes && <span className="text-slate-500">{p.notes}</span>}
+                  {p.notes && <span className="text-slate-500 dark:text-slate-400">{p.notes}</span>}
                 </div>
 
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => startEdit(p)}
-                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                     title={tr('ویرایش پرداخت', 'Edit payment')}
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -293,7 +293,7 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
                   <button
                     type="button"
                     onClick={() => onDeletePayment(p)}
-                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-red-600 hover:border-red-200 hover:bg-red-50"
+                    className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
                     title={tr('حذف پرداخت', 'Delete payment')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -308,17 +308,17 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
       {/* Add / Edit Payment Form */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="mt-3 rounded-lg border border-slate-200 bg-white p-3"
+        className="mt-3 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
       >
         <div className="mb-2 flex items-center justify-between">
-          <div className="text-xs font-semibold text-slate-700">
+          <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
             {editingId ? tr('ویرایش پرداخت', 'Edit Payment') : tr('+ ثبت پرداخت', '+ Record Payment')}
           </div>
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+              className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             >
               {tr('لغو ویرایش', 'Cancel Edit')}
             </button>
@@ -327,7 +327,7 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           <div>
-            <label htmlFor={`pay-date-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">
+            <label htmlFor={`pay-date-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {tr('تاریخ پرداخت', 'Date Paid')}
             </label>
             <input
@@ -336,17 +336,17 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
               required
               value={datePaid}
               onChange={(e) => setDatePaid(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
             />
             {isFa && datePaid && (
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 شمسی: {formatDateJalali(datePaid)}
               </p>
             )}
           </div>
 
           <div>
-            <label htmlFor={`pay-amount-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">
+            <label htmlFor={`pay-amount-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {tr('مبلغ (تومان)', 'Amount (Toman)')}
             </label>
             <input
@@ -362,24 +362,24 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
                   ? formatNumber(Math.round(factor.remainingAmount))
                   : '0'
               }
-              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
             />
             {Number.isFinite(amountNumber) && amountNumber > 0 && (
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(amountNumber)}
               </p>
             )}
           </div>
 
           <div>
-            <label htmlFor={`pay-method-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">
+            <label htmlFor={`pay-method-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {tr('روش پرداخت', 'Method')}
             </label>
             <select
               id={`pay-method-${factor.id}`}
               value={method}
               onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
             >
               {PAYMENT_METHODS.map((m) => (
                 <option key={m} value={m}>
@@ -390,7 +390,7 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
           </div>
 
           <div>
-            <label htmlFor={`pay-ref-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">
+            <label htmlFor={`pay-ref-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {tr('شماره پیگیری', 'Reference #')}
             </label>
             <input
@@ -399,12 +399,12 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder={tr('شماره تراکنش / چک', 'Transaction or check #')}
-              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
             />
           </div>
 
           <div>
-            <label htmlFor={`pay-notes-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600">
+            <label htmlFor={`pay-notes-${factor.id}`} className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {tr('یادداشت', 'Notes')}
             </label>
             <input
@@ -413,19 +413,19 @@ function SettlementsPanel({ factor, isMed, onSavePayment, onDeletePayment }: Set
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={tr('یادداشت اختیاری', 'Optional note')}
-              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
             />
           </div>
         </div>
 
-        {error && <p className="mt-2 text-xs font-medium text-red-600">{error}</p>}
+        {error && <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
 
         <div className="mt-2.5 flex justify-end">
           <button
             type="submit"
             disabled={saving}
             className={`rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 ${
-              isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+              isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
             }`}
           >
             {saving
@@ -509,27 +509,27 @@ export function CompanyDetail({
           <button
             type="button"
             onClick={onBack}
-            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             aria-label={tr('بازگشت به فهرست', 'Back to directory')}
           >
             <BackArrow className="h-4 w-4" />
           </button>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{company.name}</h1>
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 sm:text-2xl">{company.name}</h1>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 {getCompanyRoleLabel(company.role, lang)}
               </span>
               <button
                 type="button"
                 onClick={onEditCompany}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
               >
                 <Pencil className="h-3 w-3" />
                 {tr('ویرایش', 'Edit')}
               </button>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>{getDepartmentMeta(company.department, lang).name}</span>
               {company.phone && (
                 <span className="inline-flex items-center gap-1" dir="ltr">
@@ -546,24 +546,24 @@ export function CompanyDetail({
           <button
             type="button"
             onClick={() => onAddFactor('scan')}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:flex-none"
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 sm:flex-none"
           >
-            <Camera className="h-4 w-4 text-slate-600" />
+            <Camera className="h-4 w-4 text-slate-600 dark:text-slate-300" />
             <span>{tr('اسکن عکس فاکتور', 'Scan Factor Photo')}</span>
           </button>
           <button
             type="button"
             onClick={() => onAddFactor('text')}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:flex-none"
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 sm:flex-none"
           >
-            <FileText className="h-4 w-4 text-slate-600" />
+            <FileText className="h-4 w-4 text-slate-600 dark:text-slate-300" />
             <span>{tr('ورود متن فاکتور', 'Import Text')}</span>
           </button>
           <button
             type="button"
             onClick={() => onAddFactor('manual')}
             className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white sm:flex-none ${
-              isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+              isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
             }`}
           >
             <Plus className="h-4 w-4" />
@@ -573,42 +573,42 @@ export function CompanyDetail({
       </div>
 
       {/* Pure CSS Paid vs Remaining Visual Bar */}
-      <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
           <div>
-            <div className="text-[11px] font-medium text-slate-500">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               {tr('مجموع فاکتورها', 'Total Billed')}
             </div>
-            <div className="mt-0.5 text-lg font-bold text-slate-900 tabular-nums sm:text-xl">
+            <div className="mt-0.5 text-lg font-bold text-slate-900 tabular-nums dark:text-slate-100 sm:text-xl">
               <Money amount={company.totalBilled} />
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-500">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               {tr('پرداخت‌شده', 'Paid')}
             </div>
-            <div className="mt-0.5 text-lg font-bold text-emerald-700 tabular-nums sm:text-xl">
-              <Money amount={company.totalPaid} rialClassName="text-emerald-600/70" />
+            <div className="mt-0.5 text-lg font-bold text-emerald-700 tabular-nums dark:text-emerald-400 sm:text-xl">
+              <Money amount={company.totalPaid} rialClassName="text-emerald-600/70 dark:text-emerald-400/75" />
             </div>
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-500">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               {tr('باقیمانده', 'Remaining')}
             </div>
             <div
               className={`mt-0.5 text-lg font-bold tabular-nums sm:text-xl ${
-                company.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                company.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
               }`}
             >
               <Money
                 amount={company.totalRemaining}
-                rialClassName={company.totalRemaining > 0 ? 'text-red-400' : 'text-emerald-600/70'}
+                rialClassName={company.totalRemaining > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'}
               />
             </div>
           </div>
         </div>
 
-        <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
           {company.totalBilled > 0 ? (
             <>
               <div
@@ -623,11 +623,11 @@ export function CompanyDetail({
               />
             </>
           ) : (
-            <div className="h-full w-full bg-slate-200" />
+            <div className="h-full w-full bg-slate-200 dark:bg-slate-700" />
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
@@ -649,25 +649,25 @@ export function CompanyDetail({
         {(overpaidOwedToUs > 0.005 || overpaidWeOwe > 0.005) && (
           <div className="mt-3 space-y-2">
             {overpaidOwedToUs > 0.005 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900 dark:border-indigo-800/80 dark:bg-indigo-950/50 dark:text-indigo-200">
                 <span className="font-semibold">
                   {tr(
                     'طلب ما از این تأمین‌کننده (اضافه‌پرداخت روی فاکتورهای تسویه‌شده)',
                     'Owed to us by supplier (overpayment on settled factors)'
                   )}
                 </span>
-                <Money amount={overpaidOwedToUs} className="font-bold text-indigo-800" />
+                <Money amount={overpaidOwedToUs} className="font-bold text-indigo-800 dark:text-indigo-300" />
               </div>
             )}
             {overpaidWeOwe > 0.005 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-200">
                 <span className="font-semibold">
                   {tr(
                     'بدهی ما به این تأمین‌کننده (اضافه‌پرداخت آن‌ها روی فاکتورهای تسویه‌شده)',
                     'We owe supplier (overpayment received on settled factors)'
                   )}
                 </span>
-                <Money amount={overpaidWeOwe} className="font-bold text-rose-800" />
+                <Money amount={overpaidWeOwe} className="font-bold text-rose-800 dark:text-rose-300" />
               </div>
             )}
           </div>
@@ -678,7 +678,7 @@ export function CompanyDetail({
       <div
         role="tablist"
         aria-label={tr('بخش‌های صفحه شرکت', 'Company sections')}
-        className="mt-4 flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-xs sm:w-fit"
+        className="mt-4 flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:w-fit"
       >
         <button
           type="button"
@@ -688,16 +688,16 @@ export function CompanyDetail({
           className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold sm:flex-none sm:text-sm ${
             tab === 'factors'
               ? isMed
-                ? 'bg-teal-700 text-white shadow-xs'
+                ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
                 : 'bg-rose-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
           }`}
         >
           <Receipt className="h-4 w-4" />
           <span>{tr('فاکتورها و تسویه‌ها', 'Factors & Settlements')}</span>
           <span
             className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-              tab === 'factors' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+              tab === 'factors' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
             }`}
           >
             {formatNumber(factors.length)}
@@ -711,9 +711,9 @@ export function CompanyDetail({
           className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold sm:flex-none sm:text-sm ${
             tab === 'analytics'
               ? isMed
-                ? 'bg-teal-700 text-white shadow-xs'
+                ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
                 : 'bg-rose-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
           }`}
         >
           <ChartColumn className="h-4 w-4" />
@@ -728,7 +728,7 @@ export function CompanyDetail({
       {/* Search Bar */}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             type="search"
             value={search}
@@ -737,10 +737,10 @@ export function CompanyDetail({
               'جستجوی شماره ترتیبی، شماره فاکتور یا نام کالا...',
               'Search serial #, factor #, or items...'
             )}
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 ps-9 pe-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 ps-9 pe-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500"
           />
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           {tr(
             'برای مشاهده جزئیات تسویه، روی هر ردیف فاکتور کلیک کنید.',
             'Click any factor row to view or record payment settlements.'
@@ -750,14 +750,14 @@ export function CompanyDetail({
 
       {/* Factors Empty State */}
       {filteredFactors.length === 0 ? (
-        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <Receipt className="mx-auto h-10 w-10 text-slate-300" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900">
+        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+          <Receipt className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
+          <h2 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-100">
             {factors.length === 0
               ? tr('هنوز فاکتوری ثبت نشده است', 'No factors recorded yet')
               : tr('فاکتوری با این جستجو پیدا نشد', 'No matching factors found')}
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {factors.length === 0
               ? tr(
                   'فاکتور را دستی اضافه کنید، متن آن را بچسبانید یا از عکس آن برای اسکن خودکار استفاده کنید.',
@@ -774,7 +774,7 @@ export function CompanyDetail({
                 type="button"
                 onClick={() => onAddFactor('manual')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white ${
-                  isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+                  isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
                 }`}
               >
                 <Plus className="h-4 w-4" />
@@ -783,7 +783,7 @@ export function CompanyDetail({
               <button
                 type="button"
                 onClick={() => onAddFactor('scan')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <Camera className="h-4 w-4" />
                 {tr('اسکن عکس', 'Scan Photo')}
@@ -791,7 +791,7 @@ export function CompanyDetail({
               <button
                 type="button"
                 onClick={() => onAddFactor('text')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <FileText className="h-4 w-4" />
                 {tr('ورود متن', 'Import Text')}
@@ -802,10 +802,10 @@ export function CompanyDetail({
       ) : (
         <>
           {/* Desktop Table (lg+) */}
-          <div className="mt-4 hidden overflow-x-auto rounded-xl border border-slate-200 bg-white lg:block">
+          <div className="mt-4 hidden overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:block">
             <table className="w-full border-collapse text-start text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
                   <th className="w-8 px-3 py-3" />
                   <th className="px-3 py-3">{tr('تاریخ', 'Date')}</th>
                   <th className="px-3 py-3">{tr('شماره ترتیبی / فاکتور', 'Serial / Factor #')}</th>
@@ -819,18 +819,18 @@ export function CompanyDetail({
                   <th className="px-3 py-3 text-end">{tr('عملیات', 'Actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {filteredFactors.map((f) => {
                   const expanded = expandedFactorId === f.id;
                   return (
                     <Fragment key={f.id}>
                       <tr
                         onClick={() => toggleExpand(f.id)}
-                        className={`cursor-pointer hover:bg-slate-50 ${
-                          expanded ? 'bg-slate-50' : 'bg-white'
+                        className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                          expanded ? 'bg-slate-50 dark:bg-slate-800/60' : 'bg-white dark:bg-slate-900'
                         }`}
                       >
-                        <td className="px-3 py-3 text-slate-500">
+                        <td className="px-3 py-3 text-slate-500 dark:text-slate-400">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -849,7 +849,7 @@ export function CompanyDetail({
                                     `Expand settlements for factor #${f.serialNumber}`
                                   )
                             }
-                            className="rounded-md p-1 hover:bg-slate-200/60"
+                            className="rounded-md p-1 hover:bg-slate-200/60 dark:hover:bg-slate-700"
                           >
                             {expanded ? (
                               <ChevronUp className="h-4 w-4" />
@@ -858,11 +858,11 @@ export function CompanyDetail({
                             )}
                           </button>
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums">
+                        <td className="px-3 py-3 whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200">
                           {isFa ? (
                             <>
                               <div>{formatDateJalali(f.date)}</div>
-                              <div className="text-[11px] font-normal text-slate-500">
+                              <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
                                 {formatDateGregorian(f.date)}
                               </div>
                             </>
@@ -871,7 +871,7 @@ export function CompanyDetail({
                           )}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
-                          <div className="font-semibold text-slate-900">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">
                             #{formatNumber(f.serialNumber)}
                           </div>
                           {f.factorNumber && (
@@ -880,10 +880,10 @@ export function CompanyDetail({
                             </div>
                           )}
                         </td>
-                        <td className="max-w-xs px-3 py-3 text-xs text-slate-700">
+                        <td className="max-w-xs px-3 py-3 text-xs text-slate-700 dark:text-slate-200">
                           <div className="line-clamp-2">{f.items || '—'}</div>
                           {f.notes && (
-                            <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                            <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400">
                               {f.notes}
                             </div>
                           )}
@@ -891,25 +891,25 @@ export function CompanyDetail({
                         <td className="px-3 py-3 whitespace-nowrap text-xs">
                           <BalanceStatePill factor={f} />
                         </td>
-                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-slate-900 tabular-nums">
+                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
                           <Money amount={f.totalAmount} />
                         </td>
-                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-emerald-700 tabular-nums">
-                          <Money amount={f.paidAmount} rialClassName="text-emerald-600/70" />
+                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-emerald-700 tabular-nums dark:text-emerald-400">
+                          <Money amount={f.paidAmount} rialClassName="text-emerald-600/70 dark:text-emerald-400/75" />
                         </td>
                         <td
                           className={`px-3 py-3 text-end font-bold whitespace-nowrap tabular-nums ${
-                            f.remainingAmount > 0 ? 'text-red-700' : 'text-emerald-700'
+                            f.remainingAmount > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
                           <Money
                             amount={f.remainingAmount}
                             rialClassName={
-                              f.remainingAmount > 0 ? 'text-red-400' : 'text-emerald-600/70'
+                              f.remainingAmount > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'
                             }
                           />
                           {f.overpaidAmount > 0.005 && (
-                            <div className="mt-0.5 text-[10px] font-semibold text-indigo-600">
+                            <div className="mt-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
                               {tr('اضافه‌پرداخت:', 'Overpaid:')} {formatToman(f.overpaidAmount)}
                             </div>
                           )}
@@ -925,14 +925,14 @@ export function CompanyDetail({
                             <button
                               type="button"
                               onClick={() => onViewReceipt(f)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-teal-700 hover:bg-teal-50"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-teal-700 transition-colors hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-400 dark:hover:bg-teal-950/60"
                               title={tr('مشاهده عکس رسید', 'View receipt photo')}
                               aria-label={tr('مشاهده عکس رسید', 'View receipt photo')}
                             >
                               <ImageIcon className="h-4 w-4" />
                             </button>
                           ) : (
-                            <span className="text-xs text-slate-300">—</span>
+                            <span className="text-xs text-slate-300 dark:text-slate-600">—</span>
                           )}
                         </td>
                         <td
@@ -943,7 +943,7 @@ export function CompanyDetail({
                             <button
                               type="button"
                               onClick={() => onEditFactor(f)}
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                               title={tr('ویرایش فاکتور', 'Edit factor')}
                               aria-label={tr('ویرایش فاکتور', 'Edit factor')}
                             >
@@ -952,7 +952,7 @@ export function CompanyDetail({
                             <button
                               type="button"
                               onClick={() => onDeleteFactor(f)}
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600 hover:border-red-200 hover:bg-red-50"
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
                               title={tr('حذف فاکتور', 'Delete factor')}
                               aria-label={tr('حذف فاکتور', 'Delete factor')}
                             >
@@ -987,7 +987,7 @@ export function CompanyDetail({
               return (
                 <div
                   key={f.id}
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div className="p-4">
                     <div
@@ -1005,18 +1005,18 @@ export function CompanyDetail({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-base font-bold text-slate-900">
+                            <span className="text-base font-bold text-slate-900 dark:text-slate-100">
                               {tr('فاکتور', 'Factor')} #{formatNumber(f.serialNumber)}
                             </span>
                             {f.factorNumber && (
-                              <span className="text-[11px] font-medium text-slate-400">
+                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                                 {f.factorNumber}
                               </span>
                             )}
                             <StatusBadge status={f.status} />
                             <BalanceStatePill factor={f} />
                           </div>
-                          <div className="mt-0.5 text-xs text-slate-500">
+                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             <div>{formatDateShort(f.date)}</div>
                             <div>
                               {formatNumber(f.payments.length)}{' '}
@@ -1025,49 +1025,49 @@ export function CompanyDetail({
                           </div>
                         </div>
                         {expanded ? (
-                          <ChevronUp className="h-5 w-5 shrink-0 text-slate-400" />
+                          <ChevronUp className="h-5 w-5 shrink-0 text-slate-400 dark:text-slate-500" />
                         ) : (
-                          <ChevronDown className="h-5 w-5 shrink-0 text-slate-400" />
+                          <ChevronDown className="h-5 w-5 shrink-0 text-slate-400 dark:text-slate-500" />
                         )}
                       </div>
 
-                      <p className="mt-2 text-sm text-slate-700">{f.items || '—'}</p>
-                      {f.notes && <p className="mt-1 text-xs text-slate-500">{f.notes}</p>}
+                      <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">{f.items || '—'}</p>
+                      {f.notes && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{f.notes}</p>}
 
-                      <div className="mt-3 grid grid-cols-1 gap-1.5 rounded-lg bg-slate-50 p-2.5 sm:grid-cols-3 sm:gap-2">
+                      <div className="mt-3 grid grid-cols-1 gap-1.5 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60 sm:grid-cols-3 sm:gap-2">
                         <div>
-                          <div className="text-[10px] font-medium text-slate-500">
+                          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                             {tr('مبلغ کل', 'Total')}
                           </div>
-                          <div className="text-sm font-bold text-slate-900 tabular-nums">
+                          <div className="text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
                             <Money amount={f.totalAmount} />
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] font-medium text-slate-500">
+                          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                             {tr('پرداخت‌شده', 'Paid')}
                           </div>
-                          <div className="text-sm font-bold text-emerald-700 tabular-nums">
-                            <Money amount={f.paidAmount} rialClassName="text-emerald-600/70" />
+                          <div className="text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                            <Money amount={f.paidAmount} rialClassName="text-emerald-600/70 dark:text-emerald-400/75" />
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] font-medium text-slate-500">
+                          <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                             {tr('باقیمانده', 'Remaining')}
                           </div>
                           <div
                             className={`text-sm font-bold tabular-nums ${
-                              f.remainingAmount > 0 ? 'text-red-700' : 'text-emerald-700'
+                              f.remainingAmount > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                             }`}
                           >
                             <Money
                               amount={f.remainingAmount}
                               rialClassName={
-                                f.remainingAmount > 0 ? 'text-red-400' : 'text-emerald-600/70'
+                                f.remainingAmount > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'
                               }
                             />
                             {f.overpaidAmount > 0.005 && (
-                              <div className="mt-0.5 text-[10px] font-semibold text-indigo-600">
+                              <div className="mt-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
                                 {tr('اضافه‌پرداخت:', 'Overpaid:')} {formatToman(f.overpaidAmount)}
                               </div>
                             )}
@@ -1081,7 +1081,7 @@ export function CompanyDetail({
                         type="button"
                         onClick={() => toggleExpand(f.id)}
                         aria-expanded={expanded}
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <Wallet className="h-3.5 w-3.5" />
                         {expanded
@@ -1094,7 +1094,7 @@ export function CompanyDetail({
                           <button
                             type="button"
                             onClick={() => onViewReceipt(f)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-800"
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
                           >
                             <ImageIcon className="h-3.5 w-3.5" />
                             {tr('رسید', 'Receipt')}
@@ -1103,7 +1103,7 @@ export function CompanyDetail({
                         <button
                           type="button"
                           onClick={() => onEditFactor(f)}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600"
+                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                           aria-label={tr('ویرایش فاکتور', 'Edit factor')}
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -1111,7 +1111,7 @@ export function CompanyDetail({
                         <button
                           type="button"
                           onClick={() => onDeleteFactor(f)}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600"
+                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600 transition-colors hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/60"
                           aria-label={tr('حذف فاکتور', 'Delete factor')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />

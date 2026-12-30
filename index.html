@@ -4,6 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f766e" />
+    <script>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem('factorflow_theme_v1');
+          var isDark =
+            savedTheme === 'dark' ||
+            (savedTheme !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#0f172a');
+          } else {
+            document.documentElement.style.colorScheme = 'light';
+          }
+          var savedLang = localStorage.getItem('factorflow_lang_v1');
+          if (savedLang === 'en' || savedLang === 'fa') {
+            document.documentElement.lang = savedLang;
+            document.documentElement.dir = savedLang === 'fa' ? 'rtl' : 'ltr';
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="description" content="FactorFlow — مدیریت سریع و سبک فاکتورها و تسویه حساب با تأمین‌کنندگان داروخانه." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,7 +40,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>FactorFlow — مدیریت فاکتور و تسویه داروخانه</title>
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased">
+  <body class="bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

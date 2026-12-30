@@ -85,12 +85,12 @@ const SCOPE_STYLES: Record<
   all: {
     icon: Layers,
     heroBg: 'from-slate-900 via-slate-900 to-teal-950',
-    tabActive: 'bg-slate-900 text-white shadow-sm',
+    tabActive: 'bg-slate-900 text-white shadow-sm dark:bg-teal-600',
   },
   medicine: {
     icon: Pill,
     heroBg: 'from-teal-950 via-teal-900 to-emerald-900',
-    tabActive: 'bg-teal-700 text-white shadow-sm',
+    tabActive: 'bg-teal-700 text-white shadow-sm dark:bg-teal-600',
   },
   cosmetics: {
     icon: Sparkles,
@@ -140,50 +140,50 @@ function SupplierRow({ row, rank, showDepartment, onSelect }: SupplierRowProps) 
     <button
       type="button"
       onClick={onSelect}
-      className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50"
+      className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
     >
       <RankBadge rank={rank} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <span className="truncate text-sm font-bold text-slate-900 group-hover:text-teal-700">
+          <span className="truncate text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
             {row.name}
           </span>
           <div className="shrink-0">
-            <Money amount={row.totalBilled} className="text-xs font-bold text-slate-900 sm:text-sm" />
+            <Money amount={row.totalBilled} className="text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm" />
           </div>
         </div>
         <div className="mt-1.5 flex items-center gap-2">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
               className="h-full rounded-full bg-gradient-to-l from-teal-600 to-teal-400"
               style={{ width: barWidth(row.sharePct) }}
             />
           </div>
-          <span className="w-9 shrink-0 text-end text-[10px] font-semibold text-slate-500 tabular-nums">
+          <span className="w-9 shrink-0 text-end text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
             {formatPercentWhole(row.sharePct)}
           </span>
         </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
           {showDepartment && (
             <span
               className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                 row.department === 'medicine'
-                  ? 'bg-teal-50 text-teal-800'
-                  : 'bg-rose-50 text-rose-800'
+                  ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                  : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
               }`}
             >
               {getDepartmentMeta(row.department, lang).shortName}
             </span>
           )}
           <span>{getCompanyRoleLabel(row.role, lang)}</span>
-          <span className="text-slate-300">·</span>
+          <span className="text-slate-300 dark:text-slate-600">·</span>
           <span>
             {formatNumber(row.factorCount)}{' '}
             {tr('فاکتور', row.factorCount === 1 ? 'factor' : 'factors')}
           </span>
           {row.lastFactorDate && (
             <>
-              <span className="text-slate-300">·</span>
+              <span className="text-slate-300 dark:text-slate-600">·</span>
               <span>
                 {tr('آخرین خرید:', 'Latest:')} {fmtDate(row.lastFactorDate)}
               </span>
@@ -191,7 +191,7 @@ function SupplierRow({ row, rank, showDepartment, onSelect }: SupplierRowProps) 
           )}
         </div>
       </div>
-      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
     </button>
   );
 }
@@ -211,35 +211,35 @@ function DebtRow({ row, rank, showDepartment, onSelect }: DebtRowProps) {
     <button
       type="button"
       onClick={onSelect}
-      className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50"
+      className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
     >
       <RankBadge rank={rank} tone="danger" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <span className="truncate text-sm font-bold text-slate-900 group-hover:text-red-700">
+          <span className="truncate text-sm font-bold text-slate-900 group-hover:text-red-700 dark:text-slate-100 dark:group-hover:text-red-400">
             {row.name}
           </span>
           <div className="shrink-0">
             <Money
               amount={row.weOweRemaining}
-              className="text-xs font-bold text-red-700 sm:text-sm"
-              rialClassName="text-red-400"
+              className="text-xs font-bold text-red-700 dark:text-red-400 sm:text-sm"
+              rialClassName="text-red-400 dark:text-red-400/80"
             />
           </div>
         </div>
-        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
           <div
             className="h-full rounded-full bg-gradient-to-l from-red-600 to-rose-400"
             style={{ width: barWidth(row.debtSharePct) }}
           />
         </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
           {showDepartment && (
             <span
               className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                 row.department === 'medicine'
-                  ? 'bg-teal-50 text-teal-800'
-                  : 'bg-rose-50 text-rose-800'
+                  ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                  : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
               }`}
             >
               {getDepartmentMeta(row.department, lang).shortName}
@@ -248,14 +248,14 @@ function DebtRow({ row, rank, showDepartment, onSelect }: DebtRowProps) {
           <span>
             {tr('سهم از کل بدهی:', 'Share of debt:')} {formatPercentWhole(row.debtSharePct)}
           </span>
-          <span className="text-slate-300">·</span>
+          <span className="text-slate-300 dark:text-slate-600">·</span>
           <span>
             {formatPercentWhole(row.paidPct)}{' '}
             {tr('از خرید این شرکت پرداخت شده', 'of supplier total paid')}
           </span>
         </div>
       </div>
-      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
     </button>
   );
 }
@@ -275,7 +275,7 @@ function ShowMoreButton({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+      className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
     >
       {expanded
         ? tr('نمایش کمتر', 'Show Less')
@@ -379,21 +379,21 @@ export function StatsDashboard({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             aria-label={tr('بازگشت به بخش‌ها', 'Back to departments')}
             title={tr('بازگشت به بخش‌ها', 'Back to departments')}
           >
             <BackArrow className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-slate-800">
               <ChartColumn className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-lg font-bold text-slate-900 sm:text-2xl">
+              <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 sm:text-2xl">
                 {tr('آمار و تحلیل', 'Analytics & Reports')}
               </h1>
-              <p className="text-xs text-slate-500 sm:text-sm">
+              <p className="text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                 {tr(
                   'نمای کلی خرید، پرداخت‌ها، بدهی‌ها و روند خرید در طول زمان',
                   'Overview of purchases, settlements, outstanding balances, and trends'
@@ -409,7 +409,7 @@ export function StatsDashboard({
         <div
           role="tablist"
           aria-label={tr('فیلتر بخش آمار', 'Analytics department scope')}
-          className="flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-xs sm:w-auto"
+          className="flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:w-auto"
         >
           {SCOPE_ORDER.map((item) => {
             const itemStyle = SCOPE_STYLES[item];
@@ -423,7 +423,7 @@ export function StatsDashboard({
                 aria-selected={active}
                 onClick={() => onScopeChange(item)}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap sm:flex-none sm:px-4 sm:text-sm ${
-                  active ? itemStyle.tabActive : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  active ? itemStyle.tabActive : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -432,7 +432,7 @@ export function StatsDashboard({
             );
           })}
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           {tr(
             'همه مبالغ به تومان است و معادل ریالی زیر هر مبلغ نمایش داده می‌شود.',
             'All figures shown in Toman with Rial equivalents underneath (1 Toman = 10 Rial).'
@@ -442,21 +442,21 @@ export function StatsDashboard({
 
       {stats.factorCount === 0 ? (
         /* Empty state */
-        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
             <ChartColumn className="h-7 w-7" />
           </span>
-          <h2 className="mt-4 text-base font-bold text-slate-900 sm:text-lg">
+          <h2 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">
             {tr('هنوز داده‌ای برای تحلیل وجود ندارد', 'No data available for analytics yet')}
           </h2>
-          <p className="mx-auto mt-1.5 max-w-lg text-sm leading-6 text-slate-500">
+          <p className="mx-auto mt-1.5 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">
             {copyMeta.emptyDescription}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={onLoadSampleData}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               {tr('بارگذاری داده‌های نمونه داروخانه', 'Load Sample Drugstore Data')}
             </button>
@@ -464,7 +464,7 @@ export function StatsDashboard({
               <button
                 type="button"
                 onClick={() => onScopeChange('all')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 {tr('مشاهده آمار هر دو بخش', 'View All Departments')}
               </button>
@@ -476,7 +476,7 @@ export function StatsDashboard({
           {/* Hero */}
           <section
             aria-label={tr('خلاصه آمار', 'Summary totals')}
-            className={`mt-4 overflow-hidden rounded-2xl bg-gradient-to-bl ${styleMeta.heroBg} p-5 text-white shadow-sm sm:p-6`}
+            className={`mt-4 overflow-hidden rounded-2xl border border-transparent bg-gradient-to-bl ${styleMeta.heroBg} p-5 text-white shadow-sm dark:border-slate-800 sm:p-6`}
           >
             <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-center">
               <div>
@@ -604,18 +604,18 @@ export function StatsDashboard({
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               icon={CalendarDays}
-              tint="bg-indigo-50 text-indigo-700"
+              tint="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
               title={tr('میانگین خرید ماهانه', 'Monthly Average')}
               sub={tr(
                 `بر اساس ${formatNumber(monthsCount)} ماه اخیر`,
                 `Last ${monthsCount} months`
               )}
             >
-              <Money amount={stats.avgMonthly} className="text-base font-bold text-slate-900" />
+              <Money amount={stats.avgMonthly} className="text-base font-bold text-slate-900 dark:text-slate-100" />
             </KpiCard>
             <KpiCard
               icon={CircleCheck}
-              tint="bg-emerald-50 text-emerald-700"
+              tint="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
               title={tr('وضعیت تسویه تأمین‌کنندگان', 'Supplier Settlement')}
               sub={
                 stats.indebtedCompanies > 0
@@ -626,17 +626,17 @@ export function StatsDashboard({
                   : tr('همه تأمین‌کنندگان تسویه شده‌اند', 'All suppliers settled')
               }
             >
-              <div className="text-base font-bold text-slate-900">
+              <div className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {formatNumber(stats.settledCompanies)} {tr('از', 'of')}{' '}
                 {formatNumber(stats.activeCompanyCount)}{' '}
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   {tr('تأمین‌کننده تسویه‌شده', 'settled')}
                 </span>
               </div>
             </KpiCard>
             <KpiCard
               icon={Trophy}
-              tint="bg-amber-50 text-amber-700"
+              tint="bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
               title={tr('بزرگ‌ترین فاکتور', 'Largest Factor')}
               sub={
                 largest
@@ -648,12 +648,12 @@ export function StatsDashboard({
             >
               <Money
                 amount={largest?.totalAmount ?? 0}
-                className="text-base font-bold text-slate-900"
+                className="text-base font-bold text-slate-900 dark:text-slate-100"
               />
             </KpiCard>
             <KpiCard
               icon={Clock}
-              tint="bg-teal-50 text-teal-700"
+              tint="bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300"
               title={tr('آخرین خرید', 'Latest Purchase')}
               sub={
                 stats.firstFactorDate
@@ -661,11 +661,11 @@ export function StatsDashboard({
                   : undefined
               }
             >
-              <div className="text-sm font-bold text-slate-900">
+              <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {stats.lastFactorDate ? fmtDate(stats.lastFactorDate) : '—'}
               </div>
               {isFa && stats.lastFactorDate && (
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   {formatDateGregorian(stats.lastFactorDate)}
                 </div>
               )}
@@ -693,17 +693,17 @@ export function StatsDashboard({
               />
 
               {hasTrend && selectedMonth && (
-                <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900">{selectedMonth.label}</span>
+                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{selectedMonth.label}</span>
                       {selectedMonth.key === latestMonthKey && (
-                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
                           {tr('جدیدترین ماه', 'Latest Month')}
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       {formatNumber(selectedMonth.factorCount)}{' '}
                       {tr(
                         'فاکتور در این ماه',
@@ -714,44 +714,44 @@ export function StatsDashboard({
 
                   <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 lg:grid-cols-4">
                     <div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
                         {tr('خرید این ماه', 'Monthly Total')}
                       </div>
                       <div className="mt-0.5">
                         <Money
                           amount={selectedMonth.totalBilled}
-                          className="text-sm font-bold text-slate-900"
+                          className="text-sm font-bold text-slate-900 dark:text-slate-100"
                         />
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500">{tr('پرداخت‌شده', 'Paid')}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('پرداخت‌شده', 'Paid')}</div>
                       <div className="mt-0.5">
                         <Money
                           amount={selectedMonth.totalPaid}
-                          className="text-sm font-bold text-emerald-700"
-                          rialClassName="text-emerald-600/70"
+                          className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
+                          rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
                         />
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
                         {tr('باقیمانده', 'Remaining')}
                       </div>
                       <div className="mt-0.5">
                         <Money
                           amount={selectedMonth.totalRemaining}
                           className={`text-sm font-bold ${
-                            selectedMonth.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                            selectedMonth.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                           rialClassName={
-                            selectedMonth.totalRemaining > 0 ? 'text-red-400' : 'text-emerald-600/70'
+                            selectedMonth.totalRemaining > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'
                           }
                         />
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
                         {scope === 'all'
                           ? tr('ترکیب خرید این ماه', 'Department Mix')
                           : tr('سهم از کل خرید', 'Share of Total')}
@@ -759,26 +759,26 @@ export function StatsDashboard({
                       {scope === 'all' ? (
                         <div className="mt-1 space-y-1 text-[11px]">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 text-slate-600">
+                            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
                               <span className="h-2 w-2 rounded-full bg-teal-600" />
                               {getDepartmentMeta('medicine', lang).shortName}
                             </span>
-                            <span className="font-semibold text-slate-800 tabular-nums">
+                            <span className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">
                               {formatToman(selectedMonth.medicineBilled)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 text-slate-600">
+                            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
                               <span className="h-2 w-2 rounded-full bg-rose-500" />
                               {getDepartmentMeta('cosmetics', lang).shortName}
                             </span>
-                            <span className="font-semibold text-slate-800 tabular-nums">
+                            <span className="font-semibold text-slate-800 tabular-nums dark:text-slate-100">
                               {formatToman(selectedMonth.cosmeticsBilled)}
                             </span>
                           </div>
                         </div>
                       ) : (
-                        <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+                        <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
                           {formatPercentWhole(selectedMonthSharePct)}
                         </div>
                       )}
@@ -786,12 +786,12 @@ export function StatsDashboard({
                   </div>
 
                   {/* Month drill-down: the factors behind this month's totals */}
-                  <div className="mt-4 border-t border-slate-200/70 pt-3">
+                  <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-slate-700">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <h3 className="text-xs font-bold text-slate-700">
+                      <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
                         {tr(`فاکتورهای ${selectedMonth.label}`, `Factors in ${selectedMonth.label}`)}
                       </h3>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
                         {selectedMonthFactors.length > 0
                           ? tr(
                               'برای دیدن جزئیات و تسویه، روی هر فاکتور کلیک کنید',
@@ -828,7 +828,7 @@ export function StatsDashboard({
                       return (
                         <div key={dept.department}>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-800">
+                            <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                               <span
                                 className={`flex h-6 w-6 items-center justify-center rounded-md text-white ${
                                   dept.department === 'medicine' ? 'bg-teal-700' : 'bg-rose-600'
@@ -838,14 +838,14 @@ export function StatsDashboard({
                               </span>
                               {dept.shortName}
                             </span>
-                            <span className="text-xs font-bold text-slate-900 tabular-nums">
+                            <span className="text-xs font-bold text-slate-900 tabular-nums dark:text-slate-100">
                               {formatPercentWhole(dept.sharePct)}
                             </span>
                           </div>
                           <div className="mt-1.5">
-                            <Money amount={dept.totalBilled} className="text-xs font-bold text-slate-800" />
+                            <Money amount={dept.totalBilled} className="text-xs font-bold text-slate-800 dark:text-slate-100" />
                           </div>
-                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                             <div
                               className={`h-full rounded-full ${
                                 dept.department === 'medicine' ? 'bg-teal-600' : 'bg-rose-500'
@@ -853,7 +853,7 @@ export function StatsDashboard({
                               style={{ width: barWidth(dept.sharePct, 2) }}
                             />
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-[10px] text-slate-500">
+                          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-[10px] text-slate-500 dark:text-slate-400">
                             <span>
                               {formatNumber(dept.factorCount)}{' '}
                               {tr('فاکتور', dept.factorCount === 1 ? 'factor' : 'factors')} ·{' '}
@@ -868,15 +868,15 @@ export function StatsDashboard({
                       );
                     })}
                   </div>
-                  <div className="my-4 border-t border-slate-100" />
+                  <div className="my-4 border-t border-slate-100 dark:border-slate-800" />
                 </>
               )}
 
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-xs font-bold text-slate-700">
+                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
                   {tr('وضعیت فاکتورها', 'Factor Statuses')}
                 </h3>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">
                   {tr('بر اساس مبلغ فاکتور', 'By invoice value')}
                 </span>
               </div>
@@ -895,8 +895,8 @@ export function StatsDashboard({
                         className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
                       />
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-700">{status.label}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">{status.label}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
                           {formatNumber(status.count)}{' '}
                           {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
                           {formatPercentWhole(status.sharePct)}
@@ -904,7 +904,7 @@ export function StatsDashboard({
                       </div>
                     </div>
                     <div className="shrink-0 text-end">
-                      <Money amount={status.amount} className="text-xs font-bold text-slate-800" />
+                      <Money amount={status.amount} className="text-xs font-bold text-slate-800 dark:text-slate-100" />
                     </div>
                   </div>
                 ))}
@@ -927,7 +927,7 @@ export function StatsDashboard({
               }
             >
               {stats.topSuppliers.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500">
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
                   {tr('هنوز خریدی از تأمین‌کنندگان ثبت نشده است.', 'No supplier purchases recorded yet.')}
                 </div>
               ) : (
@@ -963,18 +963,18 @@ export function StatsDashboard({
               )}
             >
               {stats.debtors.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 px-4 py-8 text-center">
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 px-4 py-8 text-center dark:border-emerald-800/70 dark:bg-emerald-950/35">
                   <CircleCheck className="h-8 w-8 text-emerald-500" />
-                  <p className="mt-2 text-sm font-bold text-emerald-900">
+                  <p className="mt-2 text-sm font-bold text-emerald-900 dark:text-emerald-200">
                     {tr('بدهی بازی ندارید', 'No Open Balances')}
                   </p>
-                  <p className="mt-1 text-xs text-emerald-700/80">
+                  <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-300/80">
                     {tr('همه فاکتورها کاملاً تسویه شده‌اند.', 'All factors are fully settled.')}
                   </p>
                 </div>
               ) : (
                 <>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50/70 px-3 py-2 text-[11px] text-red-800">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50/70 px-3 py-2 text-[11px] text-red-800 dark:bg-red-950/45 dark:text-red-300">
                     <span>
                       {tr('مجموع بدهی ما (فاکتورهای «ما بدهکاریم»)', 'Total payable ("We Owe" factors)')}
                     </span>
@@ -1002,15 +1002,15 @@ export function StatsDashboard({
               )}
 
               {stats.creditors.length > 0 && (
-                <div className="mt-4 border-t border-slate-100 pt-3">
+                <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-700">
+                    <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">
                       {tr('طلب ما از دیگران', 'Receivables (They Owe Us)')}
                     </h3>
                     <Money
                       amount={stats.theyOweRemaining}
-                      className="text-xs font-bold text-indigo-700"
-                      rialClassName="text-indigo-400"
+                      className="text-xs font-bold text-indigo-700 dark:text-indigo-400"
+                      rialClassName="text-indigo-400 dark:text-indigo-400/75"
                     />
                   </div>
                   <div className="mt-2 space-y-1.5">
@@ -1019,13 +1019,13 @@ export function StatsDashboard({
                         key={row.companyId}
                         type="button"
                         onClick={() => onSelectCompany(row.department, row.companyId)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-start text-xs hover:bg-slate-100/70"
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-start text-xs transition-colors hover:bg-slate-100/70 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800"
                       >
-                        <span className="truncate font-semibold text-slate-700">{row.name}</span>
+                        <span className="truncate font-semibold text-slate-700 dark:text-slate-200">{row.name}</span>
                         <Money
                           amount={row.theyOweRemaining}
-                          className="shrink-0 text-xs font-bold text-indigo-700"
-                          rialClassName="text-indigo-400"
+                          className="shrink-0 text-xs font-bold text-indigo-700 dark:text-indigo-400"
+                          rialClassName="text-indigo-400 dark:text-indigo-400/75"
                         />
                       </button>
                     ))}
@@ -1046,13 +1046,13 @@ export function StatsDashboard({
               )}
             >
               {stats.paymentMethods.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500">
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
                   {tr('هنوز پرداختی ثبت نشده است.', 'No payments recorded yet.')}
                 </div>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
                       {tr(
                         `مجموع پرداخت‌ها (${formatNumber(stats.paymentCount)} مورد)`,
                         `Total Payments (${formatNumber(stats.paymentCount)})`
@@ -1060,8 +1060,8 @@ export function StatsDashboard({
                     </span>
                     <Money
                       amount={stats.paymentTotal}
-                      className="text-sm font-bold text-emerald-700"
-                      rialClassName="text-emerald-600/70"
+                      className="text-sm font-bold text-emerald-700 dark:text-emerald-400"
+                      rialClassName="text-emerald-600/70 dark:text-emerald-400/75"
                     />
                   </div>
                   <div className="mt-3">
@@ -1084,7 +1084,7 @@ export function StatsDashboard({
                           >
                             {method.label}
                           </span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             {formatNumber(method.count)}{' '}
                             {tr('پرداخت', method.count === 1 ? 'payment' : 'payments')} ·{' '}
                             {formatPercentWhole(method.sharePct)}
@@ -1092,7 +1092,7 @@ export function StatsDashboard({
                         </div>
                         <Money
                           amount={method.amount}
-                          className="shrink-0 text-xs font-bold text-slate-800"
+                          className="shrink-0 text-xs font-bold text-slate-800 dark:text-slate-100"
                         />
                       </div>
                     ))}
@@ -1110,7 +1110,7 @@ export function StatsDashboard({
               )}
             >
               {stats.topFactors.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500">
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
                   {tr('هنوز فاکتوری ثبت نشده است.', 'No factors recorded yet.')}
                 </div>
               ) : (
@@ -1121,19 +1121,19 @@ export function StatsDashboard({
                         key={factor.id}
                         type="button"
                         onClick={() => onSelectCompany(factor.department, factor.companyId)}
-                        className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50"
+                        className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
                       >
                         <RankBadge rank={index + 1} />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                            <span className="truncate text-sm font-bold text-slate-900 group-hover:text-teal-700">
+                            <span className="truncate text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
                               #{formatNumber(factor.serialNumber)}
                               {factor.factorNumber && (
-                                <span className="ms-1 text-[11px] font-normal text-slate-400">
+                                <span className="ms-1 text-[11px] font-normal text-slate-500 dark:text-slate-400">
                                   {factor.factorNumber}
                                 </span>
                               )}
-                              <span className="font-medium text-slate-500">
+                              <span className="font-medium text-slate-500 dark:text-slate-400">
                                 {' '}
                                 · {factor.companyName}
                               </span>
@@ -1141,7 +1141,7 @@ export function StatsDashboard({
                             <div className="shrink-0">
                               <Money
                                 amount={factor.totalAmount}
-                                className="text-xs font-bold text-slate-900 sm:text-sm"
+                                className="text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm"
                               />
                             </div>
                           </div>
@@ -1150,8 +1150,8 @@ export function StatsDashboard({
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                   factor.department === 'medicine'
-                                    ? 'bg-teal-50 text-teal-800'
-                                    : 'bg-rose-50 text-rose-800'
+                                    ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                                    : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                                 }`}
                               >
                                 {getDepartmentMeta(factor.department, lang).shortName}
@@ -1160,7 +1160,7 @@ export function StatsDashboard({
                             {isFa ? (
                               <>
                                 <span>{formatDateJalali(factor.date)}</span>
-                                <span className="text-slate-300">·</span>
+                                <span className="text-slate-300 dark:text-slate-600">·</span>
                                 <span>{formatDateGregorian(factor.date)}</span>
                               </>
                             ) : (
@@ -1175,19 +1175,19 @@ export function StatsDashboard({
                             </span>
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
-                            <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
+                            <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                               <div
                                 className="h-full rounded-full bg-indigo-500/80"
                                 style={{ width: barWidth(factor.sharePct) }}
                               />
                             </div>
-                            <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums">
+                            <span className="shrink-0 text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
                               {formatPercentWhole(factor.sharePct)}{' '}
                               {tr('از کل خرید', 'of total')}
                             </span>
                           </div>
                         </div>
-                        <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+                        <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
                       </button>
                     ))}
                   </div>
@@ -1203,7 +1203,7 @@ export function StatsDashboard({
             </Panel>
           </div>
 
-          <p className="mt-5 text-center text-xs leading-5 text-slate-500">
+          <p className="mt-5 text-center text-xs leading-5 text-slate-500 dark:text-slate-400">
             {tr(
               'آمار بر اساس فاکتورها و پرداخت‌های ثبت‌شده محاسبه می‌شود · همه مبالغ به تومان است (۱ تومان = ۱۰ ریال)',
               'Analytics are calculated from recorded factors and settlements · All values stored in Toman (1 Toman = 10 Rial)'

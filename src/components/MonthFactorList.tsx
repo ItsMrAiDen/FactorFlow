@@ -34,7 +34,7 @@ export function MonthFactorList({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-200 bg-white/70 px-3 py-5 text-center text-xs text-slate-500">
+      <div className="rounded-lg border border-dashed border-slate-200 bg-white/70 px-3 py-5 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
         {tr('در این ماه فاکتوری ثبت نشده است.', 'No factors recorded in this month.')}
       </div>
     );
@@ -51,19 +51,19 @@ export function MonthFactorList({
               <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                   <span
-                    className={`text-sm font-bold text-slate-900 ${
-                      interactive ? 'group-hover:text-teal-700' : ''
+                    className={`text-sm font-bold text-slate-900 dark:text-slate-100 ${
+                      interactive ? 'group-hover:text-teal-700 dark:group-hover:text-teal-400' : ''
                     }`}
                   >
                     #{formatNumber(factor.serialNumber)}
                   </span>
                   {factor.factorNumber && (
-                    <span className="text-[11px] font-medium text-slate-400">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       {factor.factorNumber}
                     </span>
                   )}
                   {showCompany && (
-                    <span className="truncate text-xs font-medium text-slate-500">
+                    <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
                       · {factor.companyName}
                     </span>
                   )}
@@ -71,8 +71,8 @@ export function MonthFactorList({
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                         factor.department === 'medicine'
-                          ? 'bg-teal-50 text-teal-800'
-                          : 'bg-rose-50 text-rose-800'
+                          ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                          : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                       }`}
                     >
                       {getDepartmentMeta(factor.department, lang).shortName}
@@ -82,16 +82,16 @@ export function MonthFactorList({
                 <div className="shrink-0">
                   <Money
                     amount={factor.totalAmount}
-                    className="text-xs font-bold text-slate-900 sm:text-sm"
+                    className="text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm"
                   />
                 </div>
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-500">
+              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
                 {isFa ? (
                   <>
                     <span>{formatDateJalali(factor.date)}</span>
-                    <span className="text-slate-300">·</span>
+                    <span className="text-slate-400 dark:text-slate-600">·</span>
                     <span>{formatDateGregorian(factor.date)}</span>
                   </>
                 ) : (
@@ -119,17 +119,17 @@ export function MonthFactorList({
                 )}
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                 <span>
                   {tr('پرداخت‌شده:', 'Paid:')}{' '}
-                  <span className="font-semibold text-emerald-700">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                     {formatToman(factor.paidAmount)}
                   </span>
                 </span>
                 {factor.remainingAmount > 0.005 && (
                   <span>
                     {tr('باقیمانده:', 'Remaining:')}{' '}
-                    <span className="font-semibold text-red-700">
+                    <span className="font-semibold text-red-700 dark:text-red-400">
                       {formatToman(factor.remainingAmount)}
                     </span>
                   </span>
@@ -137,7 +137,7 @@ export function MonthFactorList({
                 {factor.overpaidAmount > 0.005 && (
                   <span>
                     {tr('اضافه‌پرداخت:', 'Overpaid:')}{' '}
-                    <span className="font-semibold text-indigo-700">
+                    <span className="font-semibold text-indigo-700 dark:text-indigo-400">
                       {formatToman(factor.overpaidAmount)}
                     </span>
                   </span>
@@ -146,9 +146,9 @@ export function MonthFactorList({
             </div>
             {interactive &&
               (isFa ? (
-                <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+                <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300" />
               ) : (
-                <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
+                <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300" />
               ))}
           </>
         );
@@ -159,7 +159,7 @@ export function MonthFactorList({
               key={factor.id}
               type="button"
               onClick={() => onSelectCompany(factor.department, factor.companyId)}
-              className="group flex w-full items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-start transition-colors hover:border-slate-300 hover:bg-slate-50"
+              className="group flex w-full items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-start transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 dark:hover:bg-slate-800/70"
             >
               {inner}
             </button>
@@ -169,7 +169,7 @@ export function MonthFactorList({
         return (
           <div
             key={factor.id}
-            className="flex w-full items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5"
+            className="flex w-full items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900"
           >
             {inner}
           </div>

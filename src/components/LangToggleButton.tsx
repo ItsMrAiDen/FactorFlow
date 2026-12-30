@@ -17,9 +17,9 @@ export function LangToggleButton({ className = '' }: LangToggleButtonProps) {
       onClick={toggleLang}
       aria-label={ariaLabel}
       title={ariaLabel}
-      className={`inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:px-3 ${className}`}
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:border-slate-300 hover:bg-slate-50 sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-slate-700 ${className}`}
     >
-      <Languages className="h-3.5 w-3.5 text-teal-700" />
+      <Languages className="h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
       <span>{nextLabel}</span>
     </button>
   );

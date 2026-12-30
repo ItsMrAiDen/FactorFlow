@@ -16,7 +16,7 @@ interface MoneyProps {
 export function Money({
   amount,
   className = '',
-  rialClassName = 'text-slate-500',
+  rialClassName = 'text-slate-500 dark:text-slate-400',
 }: MoneyProps) {
   useLang();
   return (

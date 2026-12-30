@@ -101,7 +101,7 @@ export function CompanyDirectory({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             aria-label={tr('بازگشت به بخش‌ها', 'Back to departments')}
             title={tr('بازگشت به بخش‌ها', 'Back to departments')}
           >
@@ -116,8 +116,8 @@ export function CompanyDirectory({
               <Icon className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-lg font-extrabold text-slate-900 sm:text-2xl">{meta.name}</h1>
-              <p className="text-xs text-slate-600">
+              <h1 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 sm:text-2xl">{meta.name}</h1>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 {formatNumber(summary.companyCount)}{' '}
                 {tr('شرکت', summary.companyCount === 1 ? 'company' : 'companies')} ·{' '}
                 {formatNumber(summary.factorCount)}{' '}
@@ -133,8 +133,8 @@ export function CompanyDirectory({
             onClick={onOpenStats}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-semibold ${
               isMed
-                ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
-                : 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60'
+                : 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/60'
             }`}
           >
             <ChartColumn className="h-4 w-4" />
@@ -144,7 +144,7 @@ export function CompanyDirectory({
             type="button"
             onClick={onAddCompany}
             className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white ${
-              isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+              isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
             }`}
           >
             <Plus className="h-4 w-4" />
@@ -156,49 +156,49 @@ export function CompanyDirectory({
       {/* Department Summary Card */}
       <section
         aria-label={tr('خلاصه مالی بخش', 'Department financial summary')}
-        className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+        className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-5"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <div className="text-xs font-medium text-slate-500">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {tr('مجموع فاکتورها', 'Total Billed')}
             </div>
-            <div className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">
+            <div className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
               <Money amount={summary.totalBilled} />
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {tr('مجموع پرداختی', 'Total Paid')}
             </div>
-            <div className="mt-0.5 text-xl font-bold text-emerald-700 tabular-nums">
-              <Money amount={summary.totalPaid} rialClassName="text-emerald-700/75" />
+            <div className="mt-0.5 text-xl font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+              <Money amount={summary.totalPaid} rialClassName="text-emerald-700/75 dark:text-emerald-400/75" />
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {tr('مجموع باقیمانده', 'Total Remaining')}
             </div>
             <div
               className={`mt-0.5 text-xl font-bold tabular-nums ${
-                summary.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                summary.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
               }`}
             >
               <Money
                 amount={summary.totalRemaining}
-                rialClassName={summary.totalRemaining > 0 ? 'text-red-600/80' : 'text-emerald-700/75'}
+                rialClassName={summary.totalRemaining > 0 ? 'text-red-600/80 dark:text-red-400/80' : 'text-emerald-700/75 dark:text-emerald-400/75'}
               />
             </div>
           </div>
         </div>
         <div className="mt-3.5">
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
               className={`h-full rounded-full ${isMed ? 'bg-teal-600' : 'bg-rose-600'}`}
               style={{ width: `${paidPct}%` }}
             />
           </div>
-          <div className="mt-1.5 flex justify-between text-xs text-slate-600">
+          <div className="mt-1.5 flex justify-between text-xs text-slate-600 dark:text-slate-300">
             <span>{tr('پیشرفت تسویه بخش', 'Department Settlement Progress')}</span>
             <span className="font-semibold tabular-nums">
               {formatPercent(paidPct)} {tr('پرداخت‌شده', 'paid')}
@@ -211,7 +211,7 @@ export function CompanyDirectory({
       <section
         aria-label={tr('ثبت سریع فاکتور با هوش مصنوعی', 'Quick AI invoice entry')}
         className={`mt-4 flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
-          isMed ? 'border-teal-200 bg-teal-50/60' : 'border-rose-200 bg-rose-50/60'
+          isMed ? 'border-teal-200 bg-teal-50/60 dark:border-teal-900/70 dark:bg-teal-950/35' : 'border-rose-200 bg-rose-50/60 dark:border-rose-900/70 dark:bg-rose-950/35'
         }`}
       >
         <div className="flex items-start gap-3">
@@ -223,13 +223,13 @@ export function CompanyDirectory({
             <Sparkles className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {tr(
                 'ثبت سریع فاکتور با هوش مصنوعی — عکس یا متن',
                 'Quick AI Factor Entry — Photo or Text'
               )}
             </h2>
-            <p className="mt-0.5 text-xs leading-5 text-slate-600">
+            <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
               {tr(
                 'عکس یا متن فاکتور را بدهید تا بخش، تأمین‌کننده، تاریخ، مبلغ و اقلام به‌طور خودکار استخراج شوند.',
                 'Provide a photo or pasted text and FactorFlow will automatically extract department, supplier, date, amount, and items.'
@@ -242,9 +242,9 @@ export function CompanyDirectory({
             type="button"
             id="quick-photo-entry-btn"
             onClick={() => onQuickImport('photo')}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
           >
-            <Camera className="h-4 w-4 text-slate-600" />
+            <Camera className="h-4 w-4 text-slate-600 dark:text-slate-300" />
             <span>{tr('اسکن عکس فاکتور', 'Scan Factor Photo')}</span>
           </button>
           <button
@@ -252,7 +252,7 @@ export function CompanyDirectory({
             id="quick-text-entry-btn"
             onClick={() => onQuickImport('text')}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white ${
-              isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+              isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
             }`}
           >
             <FileText className="h-4 w-4" />
@@ -264,7 +264,7 @@ export function CompanyDirectory({
       {/* Search & Filter Tabs */}
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <label htmlFor="directory-search" className="sr-only">
             {tr('جستجوی شرکت، نقش یا تلفن', 'Search company, role, or phone')}
           </label>
@@ -274,14 +274,14 @@ export function CompanyDirectory({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={tr('جستجوی شرکت، نقش، تلفن...', 'Search company, role, phone...')}
-            className="w-full rounded-xl border border-slate-300 bg-white py-2.5 ps-9 pe-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2.5 ps-9 pe-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500"
           />
         </div>
 
         <div
           role="tablist"
           aria-label={tr('فیلتر وضعیت تسویه شرکت‌ها', 'Filter companies by settlement status')}
-          className="flex rounded-xl border border-slate-200 bg-slate-100 p-1"
+          className="flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
         >
           {(
             [
@@ -305,7 +305,7 @@ export function CompanyDirectory({
                 aria-selected={active}
                 onClick={() => setFilter(tab.id)}
                 className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap sm:flex-none ${
-                  active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  active ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
                 {tab.label}
@@ -317,9 +317,9 @@ export function CompanyDirectory({
 
       {/* Companies List */}
       {filtered.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <Building2 className="mx-auto h-10 w-10 text-slate-300" />
-          <h2 className="mt-3 text-base font-bold text-slate-900">
+        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+          <Building2 className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
+          <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-slate-100">
             {companies.length === 0
               ? tr(
                   `هنوز شرکتی در بخش ${meta.shortName} ثبت نشده است`,
@@ -327,7 +327,7 @@ export function CompanyDirectory({
                 )
               : tr('شرکتی با این مشخصات پیدا نشد', 'No matching companies found')}
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {companies.length === 0
               ? tr(
                   'اولین تأمین‌کننده، عمده‌فروش یا نماینده فروش خود را اضافه کنید تا ثبت فاکتورها را شروع کنید.',
@@ -343,7 +343,7 @@ export function CompanyDirectory({
               type="button"
               onClick={onAddCompany}
               className={`mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white ${
-                isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+                isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
               }`}
             >
               <Plus className="h-4 w-4" />
@@ -358,27 +358,27 @@ export function CompanyDirectory({
               company.status === 'settled'
                 ? {
                     label: getStatusLabel('settled', lang),
-                    cls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                    cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
                   }
                 : company.status === 'partial'
                   ? {
                       label: getStatusLabel('partial', lang),
-                      cls: 'bg-amber-50 text-amber-800 border-amber-200',
+                      cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
                     }
                   : company.status === 'unpaid'
                     ? {
                         label: getStatusLabel('unpaid', lang),
-                        cls: 'bg-red-50 text-red-700 border-red-200',
+                        cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800',
                       }
                     : {
                         label: getStatusLabel('empty', lang),
-                        cls: 'bg-slate-100 text-slate-600 border-slate-200',
+                        cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
                       };
 
             return (
               <article
                 key={company.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-slate-300"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
               >
                 <div className="flex items-start justify-between gap-2">
                   <button
@@ -387,17 +387,17 @@ export function CompanyDirectory({
                     className="group min-w-0 flex-1 text-start"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-base font-bold text-slate-900 group-hover:text-teal-700">
+                      <h2 className="truncate text-base font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
                         {company.name}
                       </h2>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                         {getCompanyRoleLabel(company.role, lang)}
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
                       {company.phone && (
                         <span className="inline-flex items-center gap-1" dir="ltr">
-                          <Phone className="h-3 w-3 text-slate-400" />
+                          <Phone className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                           {company.phone}
                         </span>
                       )}
@@ -407,7 +407,7 @@ export function CompanyDirectory({
                       </span>
                     </div>
                     {company.notes && (
-                      <p className="mt-1.5 line-clamp-1 text-xs text-slate-500">{company.notes}</p>
+                      <p className="mt-1.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{company.notes}</p>
                     )}
                   </button>
 
@@ -422,37 +422,37 @@ export function CompanyDirectory({
                 <button
                   type="button"
                   onClick={() => onSelectCompany(company.id)}
-                  className="mt-3.5 grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-start hover:bg-slate-100/75 lg:grid-cols-3"
+                  className="mt-3.5 grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-start transition-colors hover:bg-slate-100/75 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 lg:grid-cols-3"
                 >
                   <div>
-                    <div className="text-[11px] font-medium text-slate-500">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       {tr('مجموع', 'Total')}
                     </div>
-                    <div className="text-sm font-bold text-slate-900 tabular-nums">
+                    <div className="text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
                       <Money amount={company.totalBilled} />
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] font-medium text-slate-500">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       {tr('پرداختی', 'Paid')}
                     </div>
-                    <div className="text-sm font-bold text-emerald-700 tabular-nums">
-                      <Money amount={company.totalPaid} rialClassName="text-emerald-700/75" />
+                    <div className="text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      <Money amount={company.totalPaid} rialClassName="text-emerald-700/75 dark:text-emerald-400/75" />
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] font-medium text-slate-500">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       {tr('باقیمانده', 'Remaining')}
                     </div>
                     <div
                       className={`text-sm font-bold tabular-nums ${
-                        company.totalRemaining > 0 ? 'text-red-700' : 'text-emerald-700'
+                        company.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                       }`}
                     >
                       <Money
                         amount={company.totalRemaining}
                         rialClassName={
-                          company.totalRemaining > 0 ? 'text-red-600/80' : 'text-emerald-700/75'
+                          company.totalRemaining > 0 ? 'text-red-600/80 dark:text-red-400/80' : 'text-emerald-700/75 dark:text-emerald-400/75'
                         }
                       />
                     </div>
@@ -460,12 +460,12 @@ export function CompanyDirectory({
                 </button>
 
                 {/* Actions row */}
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => onEditCompany(company)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                       <span>{tr('ویرایش', 'Edit')}</span>
@@ -473,7 +473,7 @@ export function CompanyDirectory({
                     <button
                       type="button"
                       onClick={() => onDeleteCompany(company)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 hover:border-red-200 hover:bg-red-50"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>{tr('حذف', 'Delete')}</span>
@@ -485,8 +485,8 @@ export function CompanyDirectory({
                     onClick={() => onSelectCompany(company.id)}
                     className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold ${
                       isMed
-                        ? 'bg-teal-50 text-teal-800 hover:bg-teal-100'
-                        : 'bg-rose-50 text-rose-800 hover:bg-rose-100'
+                        ? 'bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60'
+                        : 'bg-rose-50 text-rose-800 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/60'
                     }`}
                   >
                     <span>{tr('مشاهده فاکتورها', 'View Factors')}</span>

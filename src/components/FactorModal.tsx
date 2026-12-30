@@ -476,7 +476,7 @@ export function FactorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 dark:bg-slate-950/75 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="factor-modal-title"
@@ -484,18 +484,18 @@ export function FactorModal({
         if (e.target === e.currentTarget && !saving && !scanning && !manualBusy) onClose();
       }}
     >
-      <div className="my-4 w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+      <div className="my-4 w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-5 py-4 dark:border-slate-800 dark:bg-slate-800/60">
           <div>
-            <h2 id="factor-modal-title" className="text-base font-bold text-slate-900">
+            <h2 id="factor-modal-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
               {editingFactor
                 ? tr('ویرایش فاکتور', 'Edit Factor')
                 : tr('افزودن فاکتور جدید', 'Add New Factor')}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
               {companyName}
-              <span className="mx-1.5 text-slate-300">·</span>
+              <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
               <span>
                 {tr('شماره ترتیبی فاکتور:', 'Serial #:')} {formatNumber(serialNumber)}
               </span>
@@ -505,7 +505,7 @@ export function FactorModal({
             type="button"
             onClick={onClose}
             disabled={saving || scanning || manualBusy}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 disabled:opacity-50"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
             aria-label={tr('بستن', 'Close')}
           >
             <X className="h-4 w-4" />
@@ -514,11 +514,11 @@ export function FactorModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="max-h-[82vh] space-y-4 overflow-y-auto p-5">
           {/* Smart Photo Scanner Box */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className={`h-4 w-4 ${apiKey ? 'text-amber-600' : 'text-slate-400'}`} />
-                <span className="text-xs font-bold text-slate-800">
+                <Sparkles className={`h-4 w-4 ${apiKey ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'}`} />
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   {tr('اسکنر هوشمند عکس', 'Smart Photo Scanner')}{' '}
                   {apiKey
                     ? tr('(آماده با Gemini)', '(Gemini Ready)')
@@ -546,7 +546,7 @@ export function FactorModal({
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
                   disabled={scanning}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   <Camera className="h-3.5 w-3.5" />
                   <span>{tr('گرفتن عکس', 'Take Photo')}</span>
@@ -555,7 +555,7 @@ export function FactorModal({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={scanning}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>{tr('بارگذاری تصویر', 'Upload Image')}</span>
@@ -564,7 +564,7 @@ export function FactorModal({
             </div>
 
             {!apiKey && (
-              <p className="mt-2 text-xs text-slate-600">
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
                 {tr(
                   'هنوز کلید API جمنای تنظیم نشده است. می‌توانید عکس رسید را به‌صورت دستی پیوست کنید یا',
                   'No Gemini API key configured yet. You can still attach photos manually or'
@@ -572,7 +572,7 @@ export function FactorModal({
                 <button
                   type="button"
                   onClick={onOpenSettings}
-                  className="font-semibold text-teal-700 underline hover:text-teal-800"
+                  className="font-semibold text-teal-700 underline hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
                 >
                   {tr(
                     'تنظیمات را برای فعال‌سازی اسکن خودکار باز کنید',
@@ -584,29 +584,29 @@ export function FactorModal({
             )}
 
             {scanning && (
-              <div className="mt-2.5 flex items-center gap-2 text-xs font-medium text-teal-800">
+              <div className="mt-2.5 flex items-center gap-2 text-xs font-medium text-teal-800 dark:text-teal-300">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span>{scanStatus}</span>
               </div>
             )}
 
             {!scanning && scanStatus && (
-              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-200">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
                 <span>{scanStatus}</span>
               </div>
             )}
 
             {scanError && (
-              <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-300">
                 {scanError}
               </p>
             )}
 
             {/* Attached photo checkbox */}
             {compressedAttachment && (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={attachPhoto}
@@ -623,7 +623,7 @@ export function FactorModal({
                 <button
                   type="button"
                   onClick={() => setCompressedAttachment(null)}
-                  className="text-xs font-medium text-red-600 hover:text-red-700"
+                  className="text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                   title={tr('دور انداختن عکس', 'Discard photo')}
                 >
                   {tr('حذف', 'Remove')}
@@ -633,9 +633,9 @@ export function FactorModal({
 
             {/* Existing receipt indicator when editing */}
             {editingFactor?.hasReceipt && !compressedAttachment && !removeExistingReceipt && (
-              <div className="mt-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-slate-700">
-                  <ImageIcon className="h-3.5 w-3.5 text-teal-700" />
+              <div className="mt-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                  <ImageIcon className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
                   {tr('عکس رسید پیوست شده است', 'Receipt photo attached')}
                   {editingFactor.receiptSizeBytes
                     ? ` (${formatBytes(editingFactor.receiptSizeBytes)})`
@@ -644,7 +644,7 @@ export function FactorModal({
                 <button
                   type="button"
                   onClick={() => setRemoveExistingReceipt(true)}
-                  className="inline-flex items-center gap-1 font-medium text-red-600 hover:text-red-700"
+                  className="inline-flex items-center gap-1 font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   {tr('حذف', 'Remove')}
@@ -652,7 +652,7 @@ export function FactorModal({
               </div>
             )}
             {removeExistingReceipt && !compressedAttachment && (
-              <p className="mt-2 text-xs text-red-700">
+              <p className="mt-2 text-xs text-red-700 dark:text-red-400">
                 {tr(
                   'عکس رسید موجود هنگام ذخیره حذف می‌شود.',
                   'Existing receipt photo will be deleted when saved.'
@@ -669,17 +669,17 @@ export function FactorModal({
           </div>
 
           {/* Manual text entry */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
             <div className="flex items-center gap-2">
-              <FileText className={`h-4 w-4 ${isMed ? 'text-teal-700' : 'text-rose-600'}`} />
-              <span className="text-xs font-bold text-slate-800">
+              <FileText className={`h-4 w-4 ${isMed ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400'}`} />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                 {tr('ورود فاکتور از متن (بدون عکس)', 'Extract from Invoice Text')}{' '}
                 {apiKey
                   ? tr('— تحلیل با هوش مصنوعی', '— AI Powered')
                   : tr('— تحلیل ساده', '— Basic Parser')}
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">
+            <p className="mt-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
               {tr(
                 'متن فاکتور را از پیامک، واتساپ، برنامه اسکنر یا هر جای دیگر کپی کنید و اینجا بچسبانید؛ حتی اگر متن شلوغ و پر از مطالب نامربوط باشد. سپس دکمه زیر را بزنید تا فیلدهای قابل تشخیص (شماره فاکتور، تاریخ، مبلغ، اقلام و یادداشت) به‌طور خودکار پر شوند.',
                 'Paste raw invoice text from SMS, WhatsApp, or OCR tools—even if messy. Click below to auto-fill factor number, date, total amount, items, and notes.'
@@ -691,7 +691,7 @@ export function FactorModal({
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="font-semibold text-teal-700 underline hover:text-teal-800"
+                    className="font-semibold text-teal-700 underline hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
                   >
                     {tr('کلید Gemini را در تنظیمات وارد کنید', 'add your Gemini key in Settings')}
                   </button>
@@ -705,7 +705,7 @@ export function FactorModal({
               rows={4}
               dir="auto"
               disabled={manualBusy}
-              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none disabled:bg-slate-50"
+              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500 dark:disabled:bg-slate-900"
               value={manualText}
               onChange={(e) => {
                 setManualText(e.target.value);
@@ -724,7 +724,7 @@ export function FactorModal({
                 onClick={() => void handleParseManualText()}
                 disabled={scanning || manualBusy || !manualText.trim()}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
-                  isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+                  isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
                 }`}
               >
                 {manualBusy ? (
@@ -749,39 +749,39 @@ export function FactorModal({
                     setManualStatus('');
                   }}
                   disabled={scanning || manualBusy}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   {tr('پاک کردن متن', 'Clear Text')}
                 </button>
               )}
             </div>
             {manualError && (
-              <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">
+              <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-300">
                 {manualError}
               </p>
             )}
             {manualStatus && (
-              <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+              <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-200">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
                 <span>{manualStatus}</span>
               </div>
             )}
           </div>
 
           {companyMismatch && detectedCompany && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-slate-700">
+            <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-slate-700 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
               {tr('تأمین‌کننده تشخیص‌داده‌شده:', 'Detected supplier:')}{' '}
-              <strong className="text-slate-900">{detectedCompany}</strong> —{' '}
+              <strong className="text-slate-900 dark:text-slate-100">{detectedCompany}</strong> —{' '}
               {tr('شرکت فعلی:', 'Current company:')}{' '}
-              <strong className="text-slate-900">{companyName}</strong>
+              <strong className="text-slate-900 dark:text-slate-100">{companyName}</strong>
             </p>
           )}
 
           {/* Fields */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="fa-date" className="mb-1 block text-xs font-semibold text-slate-700">
-                {tr('تاریخ', 'Date')} <span className="text-red-500">*</span>
+              <label htmlFor="fa-date" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {tr('تاریخ', 'Date')} <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="fa-date"
@@ -792,19 +792,19 @@ export function FactorModal({
                   setDate(e.target.value);
                   clearHighlight('date');
                 }}
-                className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none ${
-                  aiFields.has('date') ? 'ai-filled' : 'border-slate-300'
+                className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:text-slate-100 dark:focus:border-teal-500 ${
+                  aiFields.has('date') ? 'ai-filled' : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
                 }`}
               />
               {isFa && date && (
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   شمسی: {formatDateJalali(date)}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="fa-num" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="fa-num" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                 {tr('شماره فاکتور', 'Factor / Invoice Number')}
               </label>
               <input
@@ -816,8 +816,8 @@ export function FactorModal({
                   clearHighlight('factorNumber');
                 }}
                 placeholder={tr('مثلاً: INV-2041', 'e.g. INV-2041')}
-                className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none ${
-                  aiFields.has('factorNumber') ? 'ai-filled' : 'border-slate-300'
+                className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:text-slate-100 dark:focus:border-teal-500 ${
+                  aiFields.has('factorNumber') ? 'ai-filled' : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
                 }`}
               />
             </div>
@@ -825,8 +825,8 @@ export function FactorModal({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="fa-total" className="mb-1 block text-xs font-semibold text-slate-700">
-                {tr('مبلغ کل (تومان)', 'Total Amount (Toman)')} <span className="text-red-500">*</span>
+              <label htmlFor="fa-total" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {tr('مبلغ کل (تومان)', 'Total Amount (Toman)')} <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="fa-total"
@@ -840,26 +840,26 @@ export function FactorModal({
                   clearHighlight('totalAmount');
                 }}
                 placeholder="0"
-                className={`w-full rounded-lg border px-3 py-2 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none ${
-                  aiFields.has('totalAmount') ? 'ai-filled' : 'border-slate-300'
+                className={`w-full rounded-lg border px-3 py-2 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none dark:text-slate-100 dark:focus:border-teal-500 ${
+                  aiFields.has('totalAmount') ? 'ai-filled' : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
                 }`}
               />
               {Number(totalAmount) > 0 && (
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(Number(totalAmount))}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="fa-dir" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="fa-dir" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                 {tr('جهت فاکتور', 'Direction')}
               </label>
               <select
                 id="fa-dir"
                 value={direction}
                 onChange={(e) => setDirection(e.target.value as FactorDirection)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
               >
                 <option value="we_owe">{getDirectionOptionLabel('we_owe', lang)}</option>
                 <option value="they_owe">{getDirectionOptionLabel('they_owe', lang)}</option>
@@ -868,7 +868,7 @@ export function FactorModal({
           </div>
 
           <div>
-            <label htmlFor="fa-items" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label htmlFor="fa-items" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
               {tr('محصولات / اقلام خریداری‌شده', 'Products / Purchased Items')}
             </label>
             <textarea
@@ -890,14 +890,14 @@ export function FactorModal({
                       'e.g. Sunscreen SPF 50 (24 pcs), Facial cleanser (36 pcs), Lip balm...'
                     )
               }
-              className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none ${
-                aiFields.has('items') ? 'ai-filled' : 'border-slate-300'
+              className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:text-slate-100 dark:focus:border-teal-500 ${
+                aiFields.has('items') ? 'ai-filled' : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
               }`}
             />
           </div>
 
           <div>
-            <label htmlFor="fa-notes" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label htmlFor="fa-notes" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
               {tr('یادداشت (اختیاری)', 'Notes (optional)')}
             </label>
             <input
@@ -912,20 +912,20 @@ export function FactorModal({
                 'تخفیف، مالیات، تاریخ انقضا، سررسید چک...',
                 'Discounts, tax, expiry date, check due date...'
               )}
-              className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none ${
-                aiFields.has('notes') ? 'ai-filled' : 'border-slate-300'
+              className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:text-slate-100 dark:focus:border-teal-500 ${
+                aiFields.has('notes') ? 'ai-filled' : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
               }`}
             />
           </div>
 
-          {formError && <p className="text-sm font-medium text-red-600">{formError}</p>}
+          {formError && <p className="text-sm font-medium text-red-600 dark:text-red-400">{formError}</p>}
 
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={saving || scanning || manualBusy}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="min-h-9 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               {tr('انصراف', 'Cancel')}
             </button>
@@ -933,7 +933,7 @@ export function FactorModal({
               type="submit"
               disabled={saving || scanning || manualBusy}
               className={`rounded-lg px-5 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
-                isMed ? 'bg-teal-700 hover:bg-teal-800' : 'bg-rose-600 hover:bg-rose-700'
+                isMed ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500' : 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500'
               }`}
             >
               {saving

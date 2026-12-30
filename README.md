@@ -26,8 +26,9 @@ Available in both **English (LTR)** and **Persian (RTL)** with an instant one-cl
 - **Live Department & Store Totals:** View company counts, total billed, total paid, and remaining balances per department alongside a unified **Combined Store Totals** bar with pure-CSS progress indicators.
 - **One-Click Header Switcher:** Jump directly between Medicine and Cosmetics from the top header without losing workflow focus.
 
-### 2. Full Bilingual Support (English & Persian)
+### 2. Full Bilingual Support (English & Persian) & Light / Dark Theme
 - **Instant Top-Bar Language Switcher (`English` ↔ `فارسی`):** Available on the Sign-In screen, PIN Lock screen, and main navigation bar. Switching updates document direction (`dir="ltr"` / `dir="rtl"`), UI copy, chart axes, validation messages, API responses (`X-App-Lang`), sample datasets, and CSV column headers in real time.
+- **Light, Dark & System Theme Modes:** Accessible one-click Light/Dark toggle in the top header, Sign-In, and PIN Lock screens (plus **Light / Dark / System** selector in **Settings**), with automatic OS `prefers-color-scheme` detection, zero-flash pre-render initialization, WCAG-compliant contrast, visible keyboard focus rings, and `prefers-reduced-motion` support.
 - **Calendar & Currency Localization:** Supports **Gregorian** dates in English mode and **Jalali (Shamsi) + Gregorian** dual calendar formatting in Persian mode, paired with lossless **Toman + Rial** currency formatting (`1 Toman = 10 Rial`).
 
 ### 3. Supplier Directory & Invoice ("Factor") Ledger
@@ -85,6 +86,7 @@ Available in both **English (LTR)** and **Persian (RTL)** with an instant one-cl
 │   ├── components/              # Bilingual RTL/LTR UI components, charts, AuthScreen & modals
 │   ├── lib/
 │   │   ├── i18n.ts              # Persistent EN/FA language store & domain label maps
+│   │   ├── theme.ts             # Persistent Light/Dark/System theme store & meta sync
 │   │   ├── idbStore.ts          # Native IndexedDB storage, snapshots, cloud cache & outbox
 │   │   ├── cloudAuth.ts         # Session API client with offline cached-user support
 │   │   ├── cloudStore.ts        # Offline-first optimistic cloud repository scoped per uid
