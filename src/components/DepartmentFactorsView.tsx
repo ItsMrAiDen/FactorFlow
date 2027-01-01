@@ -64,7 +64,7 @@ export function DepartmentFactorsView({
   onViewReceipt,
   onOpenCompany,
 }: DepartmentFactorsViewProps) {
-  const { lang, isFa, tr } = useLang();
+  const { lang, tr } = useLang();
   const meta = getDepartmentMeta(department, lang);
 
   const companyNameById = useMemo(() => {
@@ -245,16 +245,10 @@ export function DepartmentFactorsView({
                       className="cursor-pointer bg-white transition-colors hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/50"
                     >
                       <td className="px-3 py-3 whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200">
-                        {isFa ? (
-                          <>
-                            <div>{formatDateJalali(f.date)}</div>
-                            <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                              {formatDateGregorian(f.date)}
-                            </div>
-                          </>
-                        ) : (
-                          <div>{formatDateGregorian(f.date)}</div>
-                        )}
+                        <div>{formatDateJalali(f.date)}</div>
+                        <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                          {formatDateGregorian(f.date)}
+                        </div>
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">

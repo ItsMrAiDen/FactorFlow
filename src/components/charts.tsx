@@ -37,6 +37,7 @@ import {
 } from '../lib/format';
 import { getBalanceStateLabel, getDepartmentMeta, useLang } from '../lib/i18n';
 import { Money } from './Money';
+import { JalaliDateInput } from './JalaliDateInput';
 
 export const BALANCE_PILL_COLORS: Record<FactorBalanceState, string> = {
   we_owe: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
@@ -181,7 +182,7 @@ export function PeriodSelector({
   onPeriodChange,
   onCustomRangeChange,
 }: PeriodSelectorProps) {
-  const { lang, isFa, tr } = useLang();
+  const { lang, tr } = useLang();
 
   return (
     <div className="space-y-2">
@@ -212,40 +213,28 @@ export function PeriodSelector({
       </div>
 
       {period === 'custom' && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/50">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="custom-range-from" className="font-semibold text-slate-600 dark:text-slate-300">
-              {tr('از:', 'From:')}
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/50 sm:grid-cols-2">
+          <div>
+            <label htmlFor="custom-range-from" className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+              {tr('از تاریخ (شمسی):', 'From Date (Jalali):')}
             </label>
-            <input
+            <JalaliDateInput
               id="custom-range-from"
-              type="date"
+              compact
               value={customRange.from}
-              onChange={(e) => onCustomRangeChange({ ...customRange, from: e.target.value })}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              onChange={(from) => onCustomRangeChange({ ...customRange, from })}
             />
-            {isFa && customRange.from && (
-              <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                ({formatDateJalali(customRange.from)})
-              </span>
-            )}
           </div>
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="custom-range-to" className="font-semibold text-slate-600 dark:text-slate-300">
-              {tr('تا:', 'To:')}
+          <div>
+            <label htmlFor="custom-range-to" className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+              {tr('تا تاریخ (شمسی):', 'To Date (Jalali):')}
             </label>
-            <input
+            <JalaliDateInput
               id="custom-range-to"
-              type="date"
+              compact
               value={customRange.to}
-              onChange={(e) => onCustomRangeChange({ ...customRange, to: e.target.value })}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              onChange={(to) => onCustomRangeChange({ ...customRange, to })}
             />
-            {isFa && customRange.to && (
-              <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                ({formatDateJalali(customRange.to)})
-              </span>
-            )}
           </div>
         </div>
       )}
@@ -688,7 +677,7 @@ export function InteractivePaymentMethods({
                           )}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-slate-500 dark:text-slate-400">
-                          <span>{isFa ? formatDateJalali(p.datePaid) : formatDateGregorian(p.datePaid)}</span>
+                          <span>{`${formatDateJalali(p.datePaid)} · ${formatDateGregorian(p.datePaid)}`}</span>
                           {p.reference && <span>· {tr('مرجع:', 'Ref:')} {p.reference}</span>}
                           {p.notes && <span className="truncate">· {p.notes}</span>}
                         </div>

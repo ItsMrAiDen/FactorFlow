@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Settings,
   Sparkles,
+  Wallet,
 } from 'lucide-react';
 import type { DepartmentId, StorageMode } from '../types';
 import { getDepartmentMeta, useLang } from '../lib/i18n';
@@ -20,6 +21,7 @@ import { ThemeToggleButton } from './ThemeToggleButton';
 interface HeaderProps {
   activeDepartment: DepartmentId | null;
   statsActive: boolean;
+  settlementsActive: boolean;
   storageMode: StorageMode;
   accountLabel?: string | null;
   pendingSyncCount?: number;
@@ -27,6 +29,7 @@ interface HeaderProps {
   showLockButton: boolean;
   onGoHome: () => void;
   onOpenStats: () => void;
+  onOpenSettlements: () => void;
   onSwitchDepartment: (target: DepartmentId) => void;
   onSyncNow?: () => void;
   onOpenSettings: () => void;
@@ -36,6 +39,7 @@ interface HeaderProps {
 export function Header({
   activeDepartment,
   statsActive,
+  settlementsActive,
   storageMode,
   accountLabel,
   pendingSyncCount = 0,
@@ -43,6 +47,7 @@ export function Header({
   showLockButton,
   onGoHome,
   onOpenStats,
+  onOpenSettlements,
   onSwitchDepartment,
   onSyncNow,
   onOpenSettings,
@@ -169,6 +174,28 @@ export function Header({
 
           <ThemeToggleButton compactOnMobile />
           <LangToggleButton />
+
+          <button
+            type="button"
+            onClick={onOpenSettlements}
+            aria-current={settlementsActive ? 'page' : undefined}
+            aria-pressed={settlementsActive}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm ${
+              settlementsActive
+                ? 'border-emerald-700 bg-emerald-700 text-white dark:border-emerald-500 dark:bg-emerald-600 dark:text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+            }`}
+            aria-label={tr('تسویه‌ها', 'Settlements')}
+            title={tr(
+              'مشاهده و ثبت همه تسویه‌ها و پرداخت‌ها',
+              'View all settlements and record new payments'
+            )}
+          >
+            <Wallet
+              className={`h-4 w-4 ${settlementsActive ? 'text-white' : 'text-emerald-700 dark:text-emerald-400'}`}
+            />
+            <span className="hidden sm:inline">{tr('تسویه‌ها', 'Settlements')}</span>
+          </button>
 
           <button
             type="button"

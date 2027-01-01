@@ -19,12 +19,12 @@ import {
 } from '../types';
 import {
   formatBytes,
-  formatDateJalali,
   formatNumber,
   formatRial,
   roundCurrency,
   todayISO,
 } from '../lib/format';
+import { JalaliDateInput } from './JalaliDateInput';
 import {
   getParsedFieldLabel,
   parseFactorText,
@@ -85,7 +85,7 @@ export function FactorModal({
   onOpenSettings,
   onSave,
 }: FactorModalProps) {
-  const { lang, isFa, tr } = useLang();
+  const { lang, tr } = useLang();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const manualTextRef = useRef<HTMLTextAreaElement | null>(null);
@@ -793,26 +793,18 @@ export function FactorModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="fa-date" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                {tr('تاریخ', 'Date')} <span className="text-red-500 dark:text-red-400">*</span>
+                {tr('تاریخ (شمسی)', 'Date (Jalali)')} <span className="text-red-500 dark:text-red-400">*</span>
               </label>
-              <input
+              <JalaliDateInput
                 id="fa-date"
-                type="date"
                 required
+                highlight={aiFields.has('date')}
                 value={date}
-                onChange={(e) => {
-                  setDate(e.target.value);
+                onChange={(iso) => {
+                  setDate(iso);
                   clearHighlight('date');
                 }}
-                className={`w-full rounded-lg border px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:text-slate-100 dark:focus:border-teal-500 ${
-                  aiFields.has('date') ? 'ai-filled' : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
-                }`}
               />
-              {isFa && date && (
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  شمسی: {formatDateJalali(date)}
-                </p>
-              )}
             </div>
 
             <div>

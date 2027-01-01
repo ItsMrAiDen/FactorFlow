@@ -38,6 +38,7 @@ interface PaymentRow {
   department: string;
   company_id: string;
   factor_id: string;
+  serial_number: number | null;
   date_paid: string;
   amount: number;
   method: string;
@@ -170,16 +171,21 @@ async function upsertFactor(client: PoolClient, uid: string, f: Record<string, u
 }
 
 async function upsertPayment(client: PoolClient, uid: string, p: Record<string, unknown>) {
+  const serialNumber =
+    typeof p.serialNumber === 'number' && Number.isInteger(p.serialNumber) && p.serialNumber > 0
+      ? p.serialNumber
+      : null;
   await client.query(
     `INSERT INTO ff_payments (
-       user_id, id, department, company_id, factor_id, date_paid, amount,
+       user_id, id, department, company_id, factor_id, serial_number, date_paid, amount,
        method, reference, notes, created_at, updated_at, is_sample
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      ON CONFLICT (user_id, id) DO UPDATE SET
        department = EXCLUDED.department,
        company_id = EXCLUDED.company_id,
        factor_id = EXCLUDED.factor_id,
+       serial_number = EXCLUDED.serial_number,
        date_paid = EXCLUDED.date_paid,
        amount = EXCLUDED.amount,
        method = EXCLUDED.method,
@@ -193,6 +199,7 @@ async function upsertPayment(client: PoolClient, uid: string, p: Record<string, 
       String(p.department),
       String(p.companyId),
       String(p.factorId),
+      serialNumber,
       String(p.datePaid ?? ''),
       Number(p.amount) || 0,
       String(p.method ?? 'Cash'),
@@ -420,6 +427,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           department: r.department,
           companyId: r.company_id,
           factorId: r.factor_id,
+          ...(r.serial_number !== null ? { serialNumber: r.serial_number } : {}),
           datePaid: r.date_paid,
           amount: Number(r.amount),
           method: r.method,

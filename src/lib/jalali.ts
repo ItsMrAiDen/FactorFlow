@@ -91,6 +91,96 @@ export function isValidJalaliDate(jy: number, jm: number, jd: number): boolean {
   return jd <= maxDay;
 }
 
+export const JALALI_MONTH_NAMES_FA = [
+  'فروردین',
+  'اردیبهشت',
+  'خرداد',
+  'تیر',
+  'مرداد',
+  'شهریور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دی',
+  'بهمن',
+  'اسفند',
+] as const;
+
+export const JALALI_MONTH_NAMES_EN = [
+  'Farvardin',
+  'Ordibehesht',
+  'Khordad',
+  'Tir',
+  'Mordad',
+  'Shahrivar',
+  'Mehr',
+  'Aban',
+  'Azar',
+  'Dey',
+  'Bahman',
+  'Esfand',
+] as const;
+
+export interface JalaliParts {
+  jy: number;
+  jm: number; // 1..12
+  jd: number; // 1..31
+}
+
+function d2j(jdn: number): JalaliParts {
+  const { gy } = d2g(jdn);
+  let jy = gy - 621;
+  const r = jalCal(jy);
+  const jdn1f = g2d(gy, 3, r.march);
+  let k = jdn - jdn1f;
+  if (k >= 0) {
+    if (k <= 185) {
+      const jm = 1 + div(k, 31);
+      const jd = mod(k, 31) + 1;
+      return { jy, jm, jd };
+    }
+    k -= 186;
+  } else {
+    jy -= 1;
+    k += 179;
+    if (r.leap === 1) k += 1;
+  }
+  const jm = 7 + div(k, 30);
+  const jd = mod(k, 30) + 1;
+  return { jy, jm, jd };
+}
+
+export function getJalaliMonthLength(jy: number, jm: number): number {
+  if (jm <= 6) return 31;
+  if (jm <= 11) return 30;
+  try {
+    return jalCal(jy).leap === 0 ? 30 : 29;
+  } catch {
+    return 29;
+  }
+}
+
+export function getJalaliMonthName(jm: number, lang: 'fa' | 'en' = 'fa'): string {
+  const idx = Math.max(0, Math.min(11, jm - 1));
+  return lang === 'en' ? JALALI_MONTH_NAMES_EN[idx] : JALALI_MONTH_NAMES_FA[idx];
+}
+
+/** Converts a Gregorian ISO date (YYYY-MM-DD) to Jalali parts, or null when invalid. */
+export function isoToJalali(isoDate: string): JalaliParts | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((isoDate || '').trim());
+  if (!match) return null;
+  const gy = Number(match[1]);
+  const gm = Number(match[2]);
+  const gd = Number(match[3]);
+  if (!Number.isInteger(gy) || !Number.isInteger(gm) || !Number.isInteger(gd)) return null;
+  if (gm < 1 || gm > 12 || gd < 1 || gd > 31) return null;
+  try {
+    return d2j(g2d(gy, gm, gd));
+  } catch {
+    return null;
+  }
+}
+
 /** Converts a Jalali date to a Gregorian ISO date (YYYY-MM-DD), or null when invalid. */
 export function jalaliToISO(jy: number, jm: number, jd: number): string | null {
   if (!isValidJalaliDate(jy, jm, jd)) return null;
@@ -100,4 +190,11 @@ export function jalaliToISO(jy: number, jm: number, jd: number): string | null {
   } catch {
     return null;
   }
+}
+
+/** Formats an ISO date as numeric Jalali (e.g. "1405/10/11"). */
+export function formatJalaliNumeric(isoDate: string): string {
+  const parts = isoToJalali(isoDate);
+  if (!parts) return isoDate || '—';
+  return `${parts.jy}/${String(parts.jm).padStart(2, '0')}/${String(parts.jd).padStart(2, '0')}`;
 }

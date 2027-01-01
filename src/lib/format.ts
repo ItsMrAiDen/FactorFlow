@@ -1,4 +1,5 @@
 import { getLang } from './i18n';
+import { getJalaliMonthName, isoToJalali } from './jalali';
 
 const faNumberFormatter = new Intl.NumberFormat('fa-IR');
 const enNumberFormatter = new Intl.NumberFormat('en-US');
@@ -90,6 +91,13 @@ function parseISODate(isoDate: string): Date | null {
 
 export function formatDateJalali(isoDate: string): string {
   if (!isoDate) return '—';
+  const parts = isoToJalali(isoDate);
+  if (parts) {
+    if (getLang() === 'en') {
+      return `${getJalaliMonthName(parts.jm, 'en')} ${parts.jd}, ${parts.jy}`;
+    }
+    return `${faNumberFormatter.format(parts.jd)} ${getJalaliMonthName(parts.jm, 'fa')} ${faYearFormatter.format(parts.jy)}`;
+  }
   const date = parseISODate(isoDate);
   if (!date) return isoDate;
   return date.toLocaleDateString('fa-IR-u-ca-persian', {
@@ -112,9 +120,6 @@ export function formatDateGregorian(isoDate: string): string {
 
 export function formatDateShort(isoDate: string): string {
   if (!isoDate) return '—';
-  if (getLang() === 'en') {
-    return formatDateGregorian(isoDate);
-  }
   const jalali = formatDateJalali(isoDate);
   const gregorian = formatDateGregorian(isoDate);
   if (jalali === isoDate && gregorian === isoDate) return isoDate;
@@ -125,18 +130,13 @@ export function formatDateTimeShort(isoTimestamp: string): string {
   if (!isoTimestamp) return '—';
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) return isoTimestamp;
-  if (getLang() === 'en') {
-    return date.toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  }
   const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
     date.getDate()
   ).padStart(2, '0')}`;
+  if (getLang() === 'en') {
+    const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return `${formatDateJalali(day)} · ${formatDateGregorian(day)}, ${time}`;
+  }
   const time = date.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
   return `${formatDateJalali(day)}، ساعت ${time} · ${formatDateGregorian(day)}`;
 }

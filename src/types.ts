@@ -52,6 +52,8 @@ export interface Payment {
   department: DepartmentId;
   companyId: string;
   factorId: string;
+  /** Sequential number assigned by the app: first settlement = 1, next = 2, ... */
+  serialNumber?: number;
   datePaid: string; // YYYY-MM-DD
   amount: number;
   method: PaymentMethod;
@@ -244,6 +246,7 @@ export type FactorSortMode =
 export type AppView =
   | { kind: 'departments' }
   | { kind: 'stats'; scope: StatsScope }
+  | { kind: 'settlements'; department?: DepartmentId | 'all' }
   | { kind: 'directory'; department: DepartmentId }
   | {
       kind: 'company';

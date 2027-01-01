@@ -26,7 +26,7 @@ import {
   tr,
 } from './i18n';
 import { computeFactors, getFactorBalanceState } from './compute';
-import { normalizeFactorSerials } from './serials';
+import { normalizeFactorSerials, normalizePaymentSerials } from './serials';
 
 let currentMode: StorageMode = 'local';
 
@@ -50,15 +50,20 @@ export const storage = {
 
   async loadAll(): Promise<StoreSnapshot> {
     const snap = await activeStore().loadAll();
-    const { factors, updated } = normalizeFactorSerials(snap.factors);
-    if (updated.length > 0) {
+    const { factors, updated: updatedFactors } = normalizeFactorSerials(snap.factors);
+    const { payments, updated: updatedPayments } = normalizePaymentSerials(snap.payments);
+    if (updatedFactors.length > 0 || updatedPayments.length > 0) {
       try {
-        await activeStore().bulkPutSnapshot({ companies: [], factors: updated, payments: [] });
+        await activeStore().bulkPutSnapshot({
+          companies: [],
+          factors: updatedFactors,
+          payments: updatedPayments,
+        });
       } catch (err) {
-        console.warn('ذخیره شماره‌های ترتیبی فاکتورها ناموفق بود:', err);
+        console.warn('ذخیره شماره‌های ترتیبی فاکتورها و تسویه‌ها ناموفق بود:', err);
       }
     }
-    return { ...snap, factors };
+    return { ...snap, factors, payments };
   },
 
   saveCompany(company: Company): Promise<void> {

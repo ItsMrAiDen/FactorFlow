@@ -190,7 +190,7 @@ export function CompanyAnalytics({
 
   const largest = analytics.largestFactor;
   const visibleFactors = showAllFactors ? sortedTopFactors : sortedTopFactors.slice(0, 5);
-  const fmtDate = (iso: string) => (isFa ? formatDateJalali(iso) : formatDateGregorian(iso));
+  const fmtDate = (iso: string) => `${formatDateJalali(iso)} · ${formatDateGregorian(iso)}`;
   const avgBucketLabel =
     analytics.granularity === 'day'
       ? tr('میانگین روزانه', 'Daily Average')
@@ -596,15 +596,9 @@ export function CompanyAnalytics({
                     )}
 
                     <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                      {isFa ? (
-                        <>
-                          <span>{formatDateJalali(factor.date)}</span>
-                          <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
-                          <span>{formatDateGregorian(factor.date)}</span>
-                        </>
-                      ) : (
-                        <span>{formatDateGregorian(factor.date)}</span>
-                      )}
+                      <span>{formatDateJalali(factor.date)}</span>
+                      <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                      <span>{formatDateGregorian(factor.date)}</span>
                     </div>
 
                     <div className="mt-2 flex items-center gap-2">

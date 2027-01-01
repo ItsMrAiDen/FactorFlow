@@ -8,7 +8,6 @@ import {
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
 import {
-  formatDateJalali,
   formatDateShort,
   formatNumber,
   formatRial,
@@ -17,6 +16,7 @@ import {
   todayISO,
 } from '../lib/format';
 import { getBalanceStateLabel, getPaymentMethodLabel, useLang } from '../lib/i18n';
+import { JalaliDateInput } from './JalaliDateInput';
 import { Money } from './Money';
 
 export interface SettlementsPanelProps {
@@ -46,7 +46,7 @@ export function SettlementsPanel({
   onSavePayment,
   onDeletePayment,
 }: SettlementsPanelProps) {
-  const { lang, isFa, tr } = useLang();
+  const { lang, tr } = useLang();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [datePaid, setDatePaid] = useState(todayISO());
   const [amount, setAmount] = useState('');
@@ -247,7 +247,12 @@ export function SettlementsPanel({
                       : 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-teal-700 dark:hover:bg-slate-800/80'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    {p.serialNumber && (
+                      <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        {tr(`تسویه #${formatNumber(p.serialNumber)}`, `Settle #${p.serialNumber}`)}
+                      </span>
+                    )}
                     <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                       {formatDateShort(p.datePaid)}
                     </span>
@@ -322,26 +327,20 @@ export function SettlementsPanel({
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          <div>
+          <div className="sm:col-span-2 lg:col-span-2">
             <label
               htmlFor={`${idPrefix}pay-date-${factor.id}`}
               className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300"
             >
-              {tr('تاریخ پرداخت', 'Date Paid')}
+              {tr('تاریخ پرداخت (شمسی)', 'Date Paid (Jalali)')}
             </label>
-            <input
+            <JalaliDateInput
               id={`${idPrefix}pay-date-${factor.id}`}
-              type="date"
               required
+              compact
               value={datePaid}
-              onChange={(e) => setDatePaid(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
+              onChange={setDatePaid}
             />
-            {isFa && datePaid && (
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                شمسی: {formatDateJalali(datePaid)}
-              </p>
-            )}
           </div>
 
           <div>

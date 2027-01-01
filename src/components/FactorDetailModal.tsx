@@ -156,9 +156,7 @@ export function FactorDetailModal({
 
             <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
               <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
-              {isFa
-                ? `${formatDateJalali(factor.date)} · ${formatDateGregorian(factor.date)}`
-                : formatDateGregorian(factor.date)}
+              {`${formatDateJalali(factor.date)} · ${formatDateGregorian(factor.date)}`}
             </span>
           </div>
 

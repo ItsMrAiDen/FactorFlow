@@ -854,16 +854,10 @@ export function CompanyDetail({
                           </button>
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200">
-                          {isFa ? (
-                            <>
-                              <div>{formatDateJalali(f.date)}</div>
-                              <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                                {formatDateGregorian(f.date)}
-                              </div>
-                            </>
-                          ) : (
-                            <div>{formatDateGregorian(f.date)}</div>
-                          )}
+                          <div>{formatDateJalali(f.date)}</div>
+                          <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                            {formatDateGregorian(f.date)}
+                          </div>
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
                           <div className="font-semibold text-slate-900 dark:text-slate-100">

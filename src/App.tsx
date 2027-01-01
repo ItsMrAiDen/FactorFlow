@@ -62,8 +62,10 @@ import { buildSampleData } from './lib/sampleData';
 import { tr as tStatic, useLang } from './lib/i18n';
 import {
   getMaxSerialNumber,
+  getNextPaymentSerialNumber,
   getNextSerialNumber,
   normalizeFactorSerials,
+  normalizePaymentSerials,
   withFactorSerials,
 } from './lib/serials';
 import { AuthScreen } from './components/AuthScreen';
@@ -80,6 +82,8 @@ import { ReceiptPreviewModal } from './components/ReceiptPreviewModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { StatsDashboard } from './components/StatsDashboard';
+import { SettlementsDirectory } from './components/SettlementsDirectory';
+import { AddSettlementModal } from './components/AddSettlementModal';
 
 type ConfirmState =
   | { kind: 'delete_company'; company: CompanyComputed }
@@ -142,6 +146,11 @@ export default function App() {
   }>({ open: false, mode: 'text', department: 'medicine' });
 
   const [previewFactor, setPreviewFactor] = useState<FactorComputed | null>(null);
+  const [settlementModal, setSettlementModal] = useState<{
+    open: boolean;
+    editing: Payment | null;
+    initialDepartment: DepartmentId | 'all';
+  }>({ open: false, editing: null, initialDepartment: 'all' });
   const [detailModal, setDetailModal] = useState<{
     factorId: string;
     paymentId?: string;
@@ -523,7 +532,9 @@ export default function App() {
   );
 
   const activeDepartment: DepartmentId | null =
-    view.kind === 'departments' || view.kind === 'stats' ? null : view.department;
+    view.kind === 'departments' || view.kind === 'stats' || view.kind === 'settlements'
+      ? null
+      : view.department;
 
   const medicineCompanies = useMemo(
     () => computeCompanies(snapshot.companies, computedFactors, 'medicine'),
@@ -860,6 +871,7 @@ export default function App() {
           department: factor.department,
           companyId: factor.companyId,
           factorId: factor.id,
+          serialNumber: getNextPaymentSerialNumber(snapshot.payments),
           datePaid: data.datePaid,
           amount: roundCurrency(data.amount),
           method: data.method,
@@ -1006,16 +1018,24 @@ export default function App() {
   const handleLoadSampleData = async () => {
     const baseSample = buildSampleData();
     const offset = getMaxSerialNumber(snapshot.factors.filter((f) => !f.isSample));
-    const sample: StoreSnapshot =
-      offset > 0
-        ? {
-            ...baseSample,
-            factors: baseSample.factors.map((f) => ({
+    const payOffset = getMaxSerialNumber(snapshot.payments.filter((p) => !p.isSample));
+    const normalizedSamplePayments = normalizePaymentSerials(
+      baseSample.payments.map((p, idx) => ({
+        ...p,
+        serialNumber: payOffset + idx + 1,
+      }))
+    ).payments;
+    const sample: StoreSnapshot = {
+      ...baseSample,
+      factors:
+        offset > 0
+          ? baseSample.factors.map((f) => ({
               ...f,
               serialNumber: f.serialNumber + offset,
-            })),
-          }
-        : baseSample;
+            }))
+          : baseSample.factors,
+      payments: normalizedSamplePayments,
+    };
     try {
       await storage.bulkPutSnapshot(sample);
       setSnapshot((prev) => {
@@ -1192,6 +1212,7 @@ export default function App() {
       <Header
         activeDepartment={activeDepartment}
         statsActive={view.kind === 'stats'}
+        settlementsActive={view.kind === 'settlements'}
         storageMode={storageMode}
         accountLabel={cloudUser ? cloudUser.displayName || cloudUser.email : null}
         pendingSyncCount={pendingSyncCount}
@@ -1203,6 +1224,7 @@ export default function App() {
           setView({ kind: 'departments' });
         }}
         onOpenStats={() => navigateTo({ kind: 'stats', scope: 'all' })}
+        onOpenSettlements={() => navigateTo({ kind: 'settlements', department: 'all' })}
         onSwitchDepartment={(dept) => navigateTo({ kind: 'directory', department: dept })}
         onSyncNow={
           storageMode === 'cloud' && cloudUser
@@ -1243,11 +1265,40 @@ export default function App() {
             hasSampleData={hasSampleData}
             onSelect={(department) => navigateTo({ kind: 'directory', department })}
             onOpenStats={() => navigateTo({ kind: 'stats', scope: 'all' })}
+            onOpenSettlements={() => navigateTo({ kind: 'settlements', department: 'all' })}
             onLoadSampleData={() => void handleLoadSampleData()}
             onClearSampleData={handleClearSampleData}
             onRequestResetStore={() => setConfirmState({ kind: 'reset_store' })}
             onCreateBackup={handleCreateBackup}
             onDownloadBackup={handleDownloadBackupFile}
+          />
+        ) : view.kind === 'settlements' ? (
+          <SettlementsDirectory
+            companies={snapshot.companies}
+            factors={computedFactors}
+            payments={snapshot.payments}
+            initialDepartment={view.department ?? 'all'}
+            onBack={navigateBack}
+            onAddSettlement={(dept) =>
+              setSettlementModal({
+                open: true,
+                editing: null,
+                initialDepartment: dept ?? 'all',
+              })
+            }
+            onEditSettlement={(payment) =>
+              setSettlementModal({
+                open: true,
+                editing: payment,
+                initialDepartment: payment.department,
+              })
+            }
+            onDeleteSettlement={(payment) => setConfirmState({ kind: 'delete_payment', payment })}
+            onOpenFactor={(factorId, paymentId) => setDetailModal({ factorId, paymentId })}
+            onOpenCompany={(department, companyId) => {
+              setFocusTarget(null);
+              navigateTo({ kind: 'company', department, companyId });
+            }}
           />
         ) : view.kind === 'stats' ? (
           <StatsDashboard
@@ -1524,6 +1575,17 @@ export default function App() {
       )}
 
       <ReceiptPreviewModal factor={previewFactor} onClose={() => setPreviewFactor(null)} />
+
+      <AddSettlementModal
+        open={settlementModal.open}
+        companies={snapshot.companies}
+        factors={computedFactors}
+        editingPayment={settlementModal.editing}
+        nextSerialNumber={getNextPaymentSerialNumber(snapshot.payments)}
+        initialDepartment={settlementModal.initialDepartment}
+        onClose={() => setSettlementModal((prev) => ({ ...prev, open: false }))}
+        onSavePayment={handleSavePayment}
+      />
 
       <SettingsModal
         open={settingsOpen}

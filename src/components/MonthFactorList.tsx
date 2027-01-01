@@ -174,15 +174,9 @@ export function MonthFactorList({
                 )}
 
                 <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
-                  {isFa ? (
-                    <>
-                      <span>{formatDateJalali(factor.date)}</span>
-                      <span className="text-slate-400 dark:text-slate-600">·</span>
-                      <span>{formatDateGregorian(factor.date)}</span>
-                    </>
-                  ) : (
-                    <span>{formatDateGregorian(factor.date)}</span>
-                  )}
+                  <span>{formatDateJalali(factor.date)}</span>
+                  <span className="text-slate-400 dark:text-slate-600">·</span>
+                  <span>{formatDateGregorian(factor.date)}</span>
                   <FilterableStatusPill
                     status={factor.status}
                     active={activeStatus === factor.status}

@@ -89,6 +89,7 @@ export async function ensureSchema(): Promise<void> {
         department TEXT NOT NULL,
         company_id TEXT NOT NULL,
         factor_id TEXT NOT NULL,
+        serial_number INTEGER,
         date_paid TEXT NOT NULL,
         amount DOUBLE PRECISION NOT NULL,
         method TEXT NOT NULL,
@@ -101,6 +102,8 @@ export async function ensureSchema(): Promise<void> {
       );
 
       CREATE INDEX IF NOT EXISTS idx_ff_payments_user ON ff_payments (user_id);
+
+      ALTER TABLE ff_payments ADD COLUMN IF NOT EXISTS serial_number INTEGER;
 
       CREATE TABLE IF NOT EXISTS ff_receipts (
         user_id TEXT NOT NULL REFERENCES ff_users(id) ON DELETE CASCADE,

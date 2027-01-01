@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import {
   type BackupSummary,
@@ -29,6 +30,7 @@ interface DepartmentSelectorProps {
   hasSampleData: boolean;
   onSelect: (department: DepartmentId) => void;
   onOpenStats: () => void;
+  onOpenSettlements: () => void;
   onLoadSampleData: () => void;
   onClearSampleData: () => Promise<void>;
   onRequestResetStore: () => void;
@@ -43,6 +45,7 @@ export function DepartmentSelector({
   hasSampleData,
   onSelect,
   onOpenStats,
+  onOpenSettlements,
   onLoadSampleData,
   onClearSampleData,
   onRequestResetStore,
@@ -374,6 +377,15 @@ export function DepartmentSelector({
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2">
+            <button
+              type="button"
+              id="home-settlements-btn"
+              onClick={onOpenSettlements}
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              <span>{tr('دفتر تسویه‌ها', 'Settlements')}</span>
+            </button>
             <button
               type="button"
               id="home-backup-create-btn"

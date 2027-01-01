@@ -408,7 +408,7 @@ export function StatsDashboard({
 
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
   const RowChevron = isFa ? ChevronLeft : ChevronRight;
-  const fmtDate = (iso: string) => (isFa ? formatDateJalali(iso) : formatDateGregorian(iso));
+  const fmtDate = (iso: string) => `${formatDateJalali(iso)} · ${formatDateGregorian(iso)}`;
 
   const scopeText = (target: StatsScope) => {
     if (target === 'all') {
@@ -1330,15 +1330,9 @@ export function StatsDashboard({
                                 {getDepartmentMeta(factor.department, lang).shortName}
                               </span>
                             )}
-                            {isFa ? (
-                              <>
-                                <span>{formatDateJalali(factor.date)}</span>
-                                <span className="text-slate-300 dark:text-slate-600">·</span>
-                                <span>{formatDateGregorian(factor.date)}</span>
-                              </>
-                            ) : (
-                              <span>{formatDateGregorian(factor.date)}</span>
-                            )}
+                            <span>{formatDateJalali(factor.date)}</span>
+                            <span className="text-slate-300 dark:text-slate-600">·</span>
+                            <span>{formatDateGregorian(factor.date)}</span>
                             <FilterableStatusPill
                               status={factor.status}
                               active={activeFilter.status === factor.status}

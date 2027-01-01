@@ -25,7 +25,6 @@ import {
 } from '../types';
 import {
   formatBytes,
-  formatDateJalali,
   formatDateShort,
   formatMoney,
   formatNumber,
@@ -33,6 +32,7 @@ import {
   normalizeDigits,
   todayISO,
 } from '../lib/format';
+import { JalaliDateInput } from './JalaliDateInput';
 import { cleanCompanyName, findMatchingCompany, localExtractFactorText } from '../lib/aiImport';
 import {
   getAiConfig,
@@ -88,7 +88,7 @@ export function QuickImportModal({
   onImport,
   onViewCompany,
 }: QuickImportModalProps) {
-  const { lang, isFa, tr } = useLang();
+  const { lang, tr } = useLang();
   const uploadRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -951,21 +951,14 @@ export function QuickImportModal({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="qi-date" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  {tr('تاریخ فاکتور', 'Factor Date')} <span className="text-red-500 dark:text-red-400">*</span>
+                  {tr('تاریخ فاکتور (شمسی)', 'Factor Date (Jalali)')} <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
-                <input
+                <JalaliDateInput
                   id="qi-date"
-                  type="date"
                   required
                   value={draft.date}
-                  onChange={(e) => updateDraft({ date: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
+                  onChange={(iso) => updateDraft({ date: iso })}
                 />
-                {isFa && draft.date && (
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    شمسی: {formatDateJalali(draft.date)}
-                  </p>
-                )}
               </div>
 
               <div>
