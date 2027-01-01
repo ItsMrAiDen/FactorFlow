@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import {
   type Company,
+  type FactorBalanceState,
   type FactorComputed,
+  type FactorStatus,
   type Payment,
   type PaymentMethod,
 } from '../types';
@@ -23,9 +25,13 @@ import {
   formatPercentWhole,
   formatToman,
 } from '../lib/format';
-import { getDepartmentMeta, getStatusLabel, useLang } from '../lib/i18n';
-import { BalanceStatePill } from './charts';
+import { getDepartmentMeta, useLang } from '../lib/i18n';
 import { EditableFactorTextCards } from './EditableFactorTextCards';
+import {
+  CompanyTagButton,
+  FilterableBalancePill,
+  FilterableStatusPill,
+} from './FactorFilterBar';
 import { ModalShell } from './ModalShell';
 import { Money } from './Money';
 import { SettlementsPanel } from './SettlementsPanel';
@@ -43,6 +49,9 @@ interface FactorDetailModalProps {
   ) => Promise<void>;
   onViewReceipt: (factor: FactorComputed) => void;
   onOpenCompanyLedger: (factor: FactorComputed, section?: 'details' | 'settlements') => void;
+  onFilterByStatus?: (status: FactorStatus) => void;
+  onFilterByBalanceState?: (state: FactorBalanceState) => void;
+  onFilterByCompany?: (companyId: string) => void;
   onSavePayment: (
     factor: FactorComputed,
     data: {
@@ -67,6 +76,9 @@ export function FactorDetailModal({
   onSaveFactorText,
   onViewReceipt,
   onOpenCompanyLedger,
+  onFilterByStatus,
+  onFilterByBalanceState,
+  onFilterByCompany,
   onSavePayment,
   onDeletePayment,
 }: FactorDetailModalProps) {
@@ -87,13 +99,6 @@ export function FactorDetailModal({
     factor.totalAmount > 0
       ? Math.min(100, Math.round((factor.paidAmount / factor.totalAmount) * 100))
       : 0;
-
-  const statusCls =
-    factor.status === 'settled'
-      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-      : factor.status === 'partial'
-        ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-        : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300';
 
   return (
     <ModalShell
@@ -136,11 +141,18 @@ export function FactorDetailModal({
               {meta.shortName}
             </span>
 
-            <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusCls}`}>
-              {getStatusLabel(factor.status, lang)}
-            </span>
+            {company && (
+              <CompanyTagButton
+                companyId={company.id}
+                companyName={company.name}
+                department={factor.department}
+                onClick={onFilterByCompany}
+              />
+            )}
 
-            <BalanceStatePill factor={factor} />
+            <FilterableStatusPill status={factor.status} onClick={onFilterByStatus} />
+
+            <FilterableBalancePill factor={factor} onClick={onFilterByBalanceState} />
 
             <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
               <CalendarDays className="h-3.5 w-3.5 text-slate-400" />

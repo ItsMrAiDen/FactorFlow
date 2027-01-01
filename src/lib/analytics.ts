@@ -648,17 +648,29 @@ export interface FactorStatRow {
 
 export function sortFactorRows(rows: FactorStatRow[], mode: FactorSortMode): FactorStatRow[] {
   const copy = [...rows];
+  const locale = getLang() === 'en' ? 'en' : 'fa';
   copy.sort((a, b) => {
-    if (mode === 'date_desc') {
-      return b.date.localeCompare(a.date) || b.serialNumber - a.serialNumber;
+    switch (mode) {
+      case 'date_desc':
+        return b.date.localeCompare(a.date) || b.serialNumber - a.serialNumber;
+      case 'date_asc':
+        return a.date.localeCompare(b.date) || a.serialNumber - b.serialNumber;
+      case 'amount_desc':
+        return b.totalAmount - a.totalAmount || b.date.localeCompare(a.date);
+      case 'amount_asc':
+        return a.totalAmount - b.totalAmount || b.date.localeCompare(a.date);
+      case 'remaining_desc':
+        return b.remainingAmount - a.remainingAmount || b.date.localeCompare(a.date);
+      case 'paid_desc':
+        return b.paidAmount - a.paidAmount || b.date.localeCompare(a.date);
+      case 'serial_desc':
+        return b.serialNumber - a.serialNumber;
+      case 'company_asc':
+        return (
+          a.companyName.localeCompare(b.companyName, locale) ||
+          b.date.localeCompare(a.date)
+        );
     }
-    if (mode === 'date_asc') {
-      return a.date.localeCompare(b.date) || a.serialNumber - b.serialNumber;
-    }
-    if (mode === 'remaining_desc') {
-      return b.remainingAmount - a.remainingAmount || b.date.localeCompare(a.date);
-    }
-    return b.totalAmount - a.totalAmount || b.date.localeCompare(a.date);
   });
   return copy;
 }

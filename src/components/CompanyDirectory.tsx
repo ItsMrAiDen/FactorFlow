@@ -12,6 +12,7 @@ import {
   Phone,
   Pill,
   Plus,
+  Receipt,
   Search,
   Sparkles,
   Trash2,
@@ -21,38 +22,60 @@ import {
   type CompanyComputed,
   type DepartmentId,
   type DepartmentSummary,
+  type FactorComputed,
+  type FactorStatus,
   type QuickImportMode,
 } from '../types';
+import type { FactorFilterState } from '../lib/factorFilters';
 import { formatNumber, formatPercent } from '../lib/format';
 import { getCompanyRoleLabel, getDepartmentMeta, getStatusLabel, useLang } from '../lib/i18n';
+import { DepartmentFactorsView } from './DepartmentFactorsView';
 import { Money } from './Money';
 
 interface CompanyDirectoryProps {
   department: DepartmentId;
   summary: DepartmentSummary;
   companies: CompanyComputed[];
+  factors: FactorComputed[];
+  activeTab: 'companies' | 'factors';
+  factorFilters: FactorFilterState;
+  onTabChange: (tab: 'companies' | 'factors') => void;
+  onFactorFiltersChange: (next: FactorFilterState) => void;
   onBack: () => void;
   onOpenStats: () => void;
   onSelectCompany: (companyId: string) => void;
   onAddCompany: () => void;
   onEditCompany: (company: CompanyComputed) => void;
   onDeleteCompany: (company: CompanyComputed) => void;
+  onOpenFactor: (factor: FactorComputed) => void;
+  onEditFactor: (factor: FactorComputed) => void;
+  onDeleteFactor: (factor: FactorComputed) => void;
+  onViewReceipt: (factor: FactorComputed) => void;
   /** Opens the AI quick-import dialog for a factor photo or pasted text. */
   onQuickImport: (mode: QuickImportMode) => void;
 }
 
-type FilterTab = 'all' | 'unsettled' | 'settled';
+type FilterTab = 'all' | FactorStatus;
 
 export function CompanyDirectory({
   department,
   summary,
   companies,
+  factors,
+  activeTab,
+  factorFilters,
+  onTabChange,
+  onFactorFiltersChange,
   onBack,
   onOpenStats,
   onSelectCompany,
   onAddCompany,
   onEditCompany,
   onDeleteCompany,
+  onOpenFactor,
+  onEditFactor,
+  onDeleteFactor,
+  onViewReceipt,
   onQuickImport,
 }: CompanyDirectoryProps) {
   const { lang, isFa, tr } = useLang();
@@ -66,16 +89,16 @@ export function CompanyDirectory({
   const RowChevron = isFa ? ChevronLeft : ChevronRight;
 
   const counts = useMemo(() => {
-    const unsettled = companies.filter((c) => c.factorCount > 0 && c.totalRemaining > 0.005).length;
-    const settled = companies.filter((c) => c.factorCount > 0 && c.totalRemaining <= 0.005).length;
-    return { all: companies.length, unsettled, settled };
+    const unpaid = companies.filter((c) => c.status === 'unpaid').length;
+    const partial = companies.filter((c) => c.status === 'partial').length;
+    const settled = companies.filter((c) => c.status === 'settled').length;
+    return { all: companies.length, unpaid, partial, settled };
   }, [companies]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return companies.filter((c) => {
-      if (filter === 'unsettled' && !(c.factorCount > 0 && c.totalRemaining > 0.005)) return false;
-      if (filter === 'settled' && !(c.factorCount > 0 && c.totalRemaining <= 0.005)) return false;
+      if (filter !== 'all' && c.status !== filter) return false;
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
@@ -261,8 +284,84 @@ export function CompanyDirectory({
         </div>
       </section>
 
+      {/* Section Switcher: Companies vs All Factors */}
+      <div
+        role="tablist"
+        aria-label={tr('نمای بخش', 'Department view')}
+        className="mt-5 flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:w-fit"
+      >
+        <button
+          type="button"
+          id={`dept-tab-companies-${department}`}
+          role="tab"
+          aria-selected={activeTab === 'companies'}
+          onClick={() => onTabChange('companies')}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm ${
+            activeTab === 'companies'
+              ? isMed
+                ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
+                : 'bg-rose-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+          }`}
+        >
+          <Building2 className="h-4 w-4" />
+          <span>{tr('شرکت‌ها و اشخاص', 'Companies & People')}</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+              activeTab === 'companies'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            {formatNumber(companies.length)}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          id={`dept-tab-factors-${department}`}
+          role="tab"
+          aria-selected={activeTab === 'factors'}
+          onClick={() => onTabChange('factors')}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:flex-none sm:text-sm ${
+            activeTab === 'factors'
+              ? isMed
+                ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
+                : 'bg-rose-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+          }`}
+        >
+          <Receipt className="h-4 w-4" />
+          <span>{tr('همه فاکتورها', 'All Factors')}</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+              activeTab === 'factors'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            {formatNumber(factors.length)}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === 'factors' ? (
+        <DepartmentFactorsView
+          department={department}
+          companies={companies}
+          factors={factors}
+          filterState={factorFilters}
+          onFilterStateChange={onFactorFiltersChange}
+          onOpenFactor={onOpenFactor}
+          onEditFactor={onEditFactor}
+          onDeleteFactor={onDeleteFactor}
+          onViewReceipt={onViewReceipt}
+          onOpenCompany={onSelectCompany}
+        />
+      ) : (
+        <>
       {/* Search & Filter Tabs */}
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <label htmlFor="directory-search" className="sr-only">
@@ -281,18 +380,22 @@ export function CompanyDirectory({
         <div
           role="tablist"
           aria-label={tr('فیلتر وضعیت تسویه شرکت‌ها', 'Filter companies by settlement status')}
-          className="flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+          className="flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
         >
           {(
             [
               { id: 'all', label: `${tr('همه', 'All')} (${formatNumber(counts.all)})` },
               {
-                id: 'unsettled',
-                label: `${tr('تسویه‌نشده', 'Unsettled')} (${formatNumber(counts.unsettled)})`,
+                id: 'unpaid',
+                label: `${getStatusLabel('unpaid', lang)} (${formatNumber(counts.unpaid)})`,
+              },
+              {
+                id: 'partial',
+                label: `${getStatusLabel('partial', lang)} (${formatNumber(counts.partial)})`,
               },
               {
                 id: 'settled',
-                label: `${tr('تسویه‌شده', 'Settled')} (${formatNumber(counts.settled)})`,
+                label: `${getStatusLabel('settled', lang)} (${formatNumber(counts.settled)})`,
               },
             ] as const
           ).map((tab) => {
@@ -411,11 +514,36 @@ export function CompanyDirectory({
                     )}
                   </button>
 
-                  <span
-                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
-                  >
-                    {badge.label}
-                  </span>
+                  {company.status === 'empty' ? (
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                    >
+                      {badge.label}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-pressed={filter === company.status}
+                      title={
+                        filter === company.status
+                          ? tr('حذف فیلتر وضعیت', 'Clear status filter')
+                          : tr(`نمایش فقط شرکت‌های «${badge.label}»`, `Show only "${badge.label}" companies`)
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const st = company.status;
+                        if (st === 'empty') return;
+                        setFilter((prev) => (prev === st ? 'all' : st));
+                      }}
+                      className={`shrink-0 cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all hover:brightness-95 dark:hover:brightness-110 ${badge.cls} ${
+                        filter === company.status
+                          ? 'ring-2 ring-slate-500/60 ring-offset-1 dark:ring-slate-300/70 dark:ring-offset-slate-900'
+                          : ''
+                      }`}
+                    >
+                      {badge.label}
+                    </button>
+                  )}
                 </div>
 
                 {/* Totals row */}
@@ -497,6 +625,8 @@ export function CompanyDirectory({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

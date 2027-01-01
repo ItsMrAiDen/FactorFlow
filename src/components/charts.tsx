@@ -262,9 +262,11 @@ export function FactorSortControl({ value, onChange }: FactorSortControlProps) {
   const { tr } = useLang();
   const options: Array<{ mode: FactorSortMode; label: string }> = [
     { mode: 'amount_desc', label: tr('مبلغ', 'Amount') },
+    { mode: 'amount_asc', label: tr('کمترین مبلغ', 'Lowest') },
     { mode: 'date_desc', label: tr('جدیدترین', 'Newest') },
     { mode: 'date_asc', label: tr('قدیمی‌ترین', 'Oldest') },
     { mode: 'remaining_desc', label: tr('بیشترین باقیمانده', 'Balance') },
+    { mode: 'paid_desc', label: tr('بیشترین پرداختی', 'Paid') },
   ];
   return (
     <div

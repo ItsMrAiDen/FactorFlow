@@ -50,6 +50,13 @@ import {
 } from './lib/storage';
 import { createBackup, getBackupBundle, listBackups } from './lib/backups';
 import { defaultAnalyticsUiState, type AnalyticsUiState } from './lib/analytics';
+import {
+  defaultFactorFilterState,
+  toggleBalanceFilter,
+  toggleCompanyFilter,
+  toggleStatusFilter,
+  type FactorFilterState,
+} from './lib/factorFilters';
 import { buildSampleData } from './lib/sampleData';
 import { tr as tStatic, useLang } from './lib/i18n';
 import {
@@ -88,6 +95,24 @@ export default function App() {
   const [view, setView] = useState<AppView>({ kind: 'departments' });
   const [viewHistory, setViewHistory] = useState<AppView[]>([]);
   const [statsUiState, setStatsUiState] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
+  const [statsFactorFilters, setStatsFactorFilters] = useState<FactorFilterState>(() =>
+    defaultFactorFilterState()
+  );
+  const [directoryTabByDept, setDirectoryTabByDept] = useState<
+    Record<DepartmentId, 'companies' | 'factors'>
+  >({
+    medicine: 'companies',
+    cosmetics: 'companies',
+  });
+  const [directoryFiltersByDept, setDirectoryFiltersByDept] = useState<
+    Record<DepartmentId, FactorFilterState>
+  >({
+    medicine: defaultFactorFilterState(),
+    cosmetics: defaultFactorFilterState(),
+  });
+  const [companyFiltersById, setCompanyFiltersById] = useState<Record<string, FactorFilterState>>(
+    {}
+  );
   const [snapshot, setSnapshot] = useState<StoreSnapshot>(EMPTY_SNAPSHOT);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -890,6 +915,25 @@ export default function App() {
         setViewHistory((prev) =>
           prev.filter((item) => item.kind !== 'company' || item.companyId !== companyId)
         );
+        setDirectoryFiltersByDept((prev) => ({
+          medicine:
+            prev.medicine.companyId === companyId
+              ? { ...prev.medicine, companyId: 'all' }
+              : prev.medicine,
+          cosmetics:
+            prev.cosmetics.companyId === companyId
+              ? { ...prev.cosmetics, companyId: 'all' }
+              : prev.cosmetics,
+        }));
+        setStatsFactorFilters((prev) =>
+          prev.companyId === companyId ? { ...prev, companyId: 'all' } : prev
+        );
+        setCompanyFiltersById((prev) => {
+          if (!(companyId in prev)) return prev;
+          const next = { ...prev };
+          delete next[companyId];
+          return next;
+        });
         await afterMutation();
         showToast(tr(`«${confirmState.company.name}» حذف شد.`, `Deleted "${confirmState.company.name}".`));
       } else if (confirmState.kind === 'delete_factor') {
@@ -931,6 +975,13 @@ export default function App() {
         setDetailModal(null);
         setPreviewFactor(null);
         setFocusTarget(null);
+        setStatsFactorFilters(defaultFactorFilterState());
+        setDirectoryFiltersByDept({
+          medicine: defaultFactorFilterState(),
+          cosmetics: defaultFactorFilterState(),
+        });
+        setDirectoryTabByDept({ medicine: 'companies', cosmetics: 'companies' });
+        setCompanyFiltersById({});
         setViewHistory([]);
         setView({ kind: 'departments' });
         await afterMutation();
@@ -1203,7 +1254,12 @@ export default function App() {
             factors={computedFactors}
             uiState={statsUiState}
             onUiStateChange={setStatsUiState}
-            onScopeChange={(scope) => setView({ kind: 'stats', scope })}
+            factorFilters={statsFactorFilters}
+            onFactorFiltersChange={setStatsFactorFilters}
+            onScopeChange={(scope) => {
+              setView({ kind: 'stats', scope });
+              setStatsFactorFilters((prev) => ({ ...prev, companyId: 'all' }));
+            }}
             onBack={navigateBack}
             onSelectCompany={(department, companyId) => {
               setFocusTarget(null);
@@ -1223,6 +1279,15 @@ export default function App() {
             department={view.department}
             summary={view.department === 'medicine' ? medicineSummary : cosmeticsSummary}
             companies={activeCompanies}
+            factors={computedFactors.filter((f) => f.department === view.department)}
+            activeTab={directoryTabByDept[view.department]}
+            factorFilters={directoryFiltersByDept[view.department]}
+            onTabChange={(nextTab) =>
+              setDirectoryTabByDept((prev) => ({ ...prev, [view.department]: nextTab }))
+            }
+            onFactorFiltersChange={(nextFilters) =>
+              setDirectoryFiltersByDept((prev) => ({ ...prev, [view.department]: nextFilters }))
+            }
             onBack={navigateBack}
             onOpenStats={() => navigateTo({ kind: 'stats', scope: view.department })}
             onSelectCompany={(companyId) => {
@@ -1236,6 +1301,12 @@ export default function App() {
               setCompanyModal({ open: true, department: view.department, editing: company })
             }
             onDeleteCompany={(company) => setConfirmState({ kind: 'delete_company', company })}
+            onOpenFactor={(factor) => setDetailModal({ factorId: factor.id })}
+            onEditFactor={(factor) =>
+              setFactorModal({ open: true, editing: factor, autoScan: false, autoText: false })
+            }
+            onDeleteFactor={(factor) => setConfirmState({ kind: 'delete_factor', factor })}
+            onViewReceipt={(factor) => setPreviewFactor(factor)}
             onQuickImport={(mode) =>
               setQuickImport({ open: true, mode, department: view.department })
             }
@@ -1245,6 +1316,10 @@ export default function App() {
             company={activeCompany}
             factors={activeCompanyFactors}
             focusTarget={focusTarget}
+            factorFilters={companyFiltersById[activeCompany.id] ?? defaultFactorFilterState()}
+            onFactorFiltersChange={(nextFilters) =>
+              setCompanyFiltersById((prev) => ({ ...prev, [activeCompany.id]: nextFilters }))
+            }
             onBack={navigateBack}
             onEditCompany={() =>
               setCompanyModal({
@@ -1333,6 +1408,93 @@ export default function App() {
             department: factor.department,
             companyId: factor.companyId,
           });
+        }}
+        onFilterByStatus={(status) => {
+          setDetailModal(null);
+          if (view.kind === 'stats') {
+            setStatsFactorFilters((prev) => ({
+              ...prev,
+              status: toggleStatusFilter(prev.status, status),
+            }));
+          } else if (view.kind === 'directory') {
+            setDirectoryTabByDept((prev) => ({ ...prev, [view.department]: 'factors' }));
+            setDirectoryFiltersByDept((prev) => ({
+              ...prev,
+              [view.department]: {
+                ...prev[view.department],
+                status: toggleStatusFilter(prev[view.department].status, status),
+              },
+            }));
+          } else if (view.kind === 'company') {
+            setCompanyFiltersById((prev) => {
+              const cur = prev[view.companyId] ?? defaultFactorFilterState();
+              return {
+                ...prev,
+                [view.companyId]: { ...cur, status: toggleStatusFilter(cur.status, status) },
+              };
+            });
+          }
+        }}
+        onFilterByBalanceState={(balanceState) => {
+          setDetailModal(null);
+          if (view.kind === 'stats') {
+            setStatsFactorFilters((prev) => ({
+              ...prev,
+              balanceState: toggleBalanceFilter(prev.balanceState, balanceState),
+            }));
+          } else if (view.kind === 'directory') {
+            setDirectoryTabByDept((prev) => ({ ...prev, [view.department]: 'factors' }));
+            setDirectoryFiltersByDept((prev) => ({
+              ...prev,
+              [view.department]: {
+                ...prev[view.department],
+                balanceState: toggleBalanceFilter(prev[view.department].balanceState, balanceState),
+              },
+            }));
+          } else if (view.kind === 'company') {
+            setCompanyFiltersById((prev) => {
+              const cur = prev[view.companyId] ?? defaultFactorFilterState();
+              return {
+                ...prev,
+                [view.companyId]: {
+                  ...cur,
+                  balanceState: toggleBalanceFilter(cur.balanceState, balanceState),
+                },
+              };
+            });
+          }
+        }}
+        onFilterByCompany={(companyId) => {
+          const targetCompany = snapshot.companies.find((c) => c.id === companyId);
+          setDetailModal(null);
+          if (view.kind === 'stats') {
+            setStatsFactorFilters((prev) => ({
+              ...prev,
+              companyId: toggleCompanyFilter(prev.companyId, companyId),
+            }));
+          } else if (view.kind === 'directory') {
+            setDirectoryTabByDept((prev) => ({ ...prev, [view.department]: 'factors' }));
+            setDirectoryFiltersByDept((prev) => ({
+              ...prev,
+              [view.department]: {
+                ...prev[view.department],
+                companyId: toggleCompanyFilter(prev[view.department].companyId, companyId),
+              },
+            }));
+          } else if (targetCompany) {
+            setDirectoryTabByDept((prev) => ({
+              ...prev,
+              [targetCompany.department]: 'factors',
+            }));
+            setDirectoryFiltersByDept((prev) => ({
+              ...prev,
+              [targetCompany.department]: {
+                ...defaultFactorFilterState(),
+                companyId,
+              },
+            }));
+            navigateTo({ kind: 'directory', department: targetCompany.department });
+          }
         }}
         onSavePayment={handleSavePayment}
         onDeletePayment={(payment) => setConfirmState({ kind: 'delete_payment', payment })}

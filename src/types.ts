@@ -231,7 +231,15 @@ export interface CustomDateRange {
   to: string;   // YYYY-MM-DD
 }
 
-export type FactorSortMode = 'date_desc' | 'date_asc' | 'amount_desc' | 'remaining_desc';
+export type FactorSortMode =
+  | 'date_desc'
+  | 'date_asc'
+  | 'amount_desc'
+  | 'amount_asc'
+  | 'remaining_desc'
+  | 'paid_desc'
+  | 'serial_desc'
+  | 'company_asc';
 
 export type AppView =
   | { kind: 'departments' }

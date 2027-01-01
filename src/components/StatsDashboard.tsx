@@ -29,9 +29,22 @@ import {
   type AnalyticsPeriod,
   type Company,
   type DepartmentId,
+  type FactorBalanceState,
   type FactorComputed,
+  type FactorStatus,
   type StatsScope,
 } from '../types';
+import { getFactorBalanceState } from '../lib/compute';
+import {
+  computeFactorFilterCounts,
+  defaultFactorFilterState,
+  hasActiveFactorFilters,
+  matchesFactorFilter,
+  toggleBalanceFilter,
+  toggleCompanyFilter,
+  toggleStatusFilter,
+  type FactorFilterState,
+} from '../lib/factorFilters';
 import {
   computeAnalytics,
   defaultAnalyticsUiState,
@@ -50,11 +63,16 @@ import {
 import {
   getCompanyRoleLabel,
   getDepartmentMeta,
-  getStatusLabel,
   useLang,
 } from '../lib/i18n';
 import { Money } from './Money';
 import { MonthFactorList } from './MonthFactorList';
+import {
+  CompanyTagButton,
+  FactorFilterBar,
+  FilterableBalancePill,
+  FilterableStatusPill,
+} from './FactorFilterBar';
 import {
   FactorSortControl,
   InteractivePaymentMethods,
@@ -65,7 +83,6 @@ import {
   RankBadge,
   STATUS_BAR_COLORS,
   STATUS_DOT_COLORS,
-  STATUS_PILL_COLORS,
   ShareBar,
   barWidth,
 } from './charts';
@@ -76,6 +93,8 @@ interface StatsDashboardProps {
   factors: FactorComputed[];
   uiState?: AnalyticsUiState;
   onUiStateChange?: (next: AnalyticsUiState) => void;
+  factorFilters?: FactorFilterState;
+  onFactorFiltersChange?: (next: FactorFilterState) => void;
   onScopeChange: (scope: StatsScope) => void;
   onBack: () => void;
   onSelectCompany: (department: DepartmentId, companyId: string) => void;
@@ -277,6 +296,8 @@ export function StatsDashboard({
   factors,
   uiState,
   onUiStateChange,
+  factorFilters,
+  onFactorFiltersChange,
   onScopeChange,
   onBack,
   onSelectCompany,
@@ -288,6 +309,11 @@ export function StatsDashboard({
   const [localUi, setLocalUi] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
   const activeUi = uiState ?? localUi;
   const setActiveUi = onUiStateChange ?? setLocalUi;
+  const [localFilter, setLocalFilter] = useState<FactorFilterState>(() =>
+    defaultFactorFilterState()
+  );
+  const activeFilter = factorFilters ?? localFilter;
+  const setActiveFilter = onFactorFiltersChange ?? setLocalFilter;
   const { period, customRange, selectedKeys, factorSort, drilldownSort } = activeUi;
   const [showAllSuppliers, setShowAllSuppliers] = useState(false);
   const [showAllDebtors, setShowAllDebtors] = useState(false);
@@ -309,10 +335,52 @@ export function StatsDashboard({
     [companies, factors, scope, period, customRange, selectedKeys, lang]
   );
 
-  const sortedTopFactors = useMemo(
-    () => sortFactorRows(stats.topFactors, factorSort),
-    [stats.topFactors, factorSort]
+  const filterCounts = useMemo(() => {
+    const base =
+      activeFilter.companyId !== 'all'
+        ? stats.topFactors.filter((r) => r.companyId === activeFilter.companyId)
+        : stats.topFactors;
+    return computeFactorFilterCounts(base);
+  }, [stats.topFactors, activeFilter.companyId]);
+
+  const filteredTopFactors = useMemo(
+    () =>
+      stats.topFactors.filter((row) =>
+        matchesFactorFilter(row, activeFilter, row.companyName)
+      ),
+    [stats.topFactors, activeFilter]
   );
+
+  const sortedTopFactors = useMemo(
+    () => sortFactorRows(filteredTopFactors, factorSort),
+    [filteredTopFactors, factorSort]
+  );
+
+  const selectedCompanyName = useMemo(() => {
+    if (activeFilter.companyId === 'all') return undefined;
+    return companies.find((c) => c.id === activeFilter.companyId)?.name;
+  }, [activeFilter.companyId, companies]);
+
+  const handleToggleStatus = (status: FactorStatus) => {
+    setActiveFilter({
+      ...activeFilter,
+      status: toggleStatusFilter(activeFilter.status, status),
+    });
+  };
+
+  const handleToggleBalance = (balanceState: FactorBalanceState) => {
+    setActiveFilter({
+      ...activeFilter,
+      balanceState: toggleBalanceFilter(activeFilter.balanceState, balanceState),
+    });
+  };
+
+  const handleToggleCompany = (companyId: string) => {
+    setActiveFilter({
+      ...activeFilter,
+      companyId: toggleCompanyFilter(activeFilter.companyId, companyId),
+    });
+  };
 
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
   const RowChevron = isFa ? ChevronLeft : ChevronRight;
@@ -852,7 +920,7 @@ export function StatsDashboard({
                     )}
                   </div>
                   <MonthFactorList
-                    rows={stats.topFactors}
+                    rows={filteredTopFactors}
                     showCompany
                     showDepartment={scope === 'all'}
                     sortMode={drilldownSort}
@@ -860,6 +928,12 @@ export function StatsDashboard({
                     onSelectFactor={(factorId) => onSelectFactor(factorId)}
                     onEditFactor={onEditFactor}
                     onSelectSettlements={(factorId) => onSelectFactor(factorId)}
+                    activeStatus={activeFilter.status}
+                    activeBalanceState={activeFilter.balanceState}
+                    activeCompanyId={activeFilter.companyId}
+                    onClickStatus={handleToggleStatus}
+                    onClickBalanceState={handleToggleBalance}
+                    onClickCompany={handleToggleCompany}
                   />
                 </div>
               </div>
@@ -941,29 +1015,42 @@ export function StatsDashboard({
                   label: `${status.label}: ${formatToman(status.amount)}`,
                 }))}
               />
-              <div className="mt-3 space-y-2.5">
-                {stats.statusBreakdown.map((status) => (
-                  <div key={status.status} className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          {status.label}
-                        </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                          {formatNumber(status.count)}{' '}
-                          {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
-                          {formatPercentWhole(status.sharePct)}
+              <div className="mt-3 space-y-2">
+                {stats.statusBreakdown.map((status) => {
+                  const selected = activeFilter.status === status.status;
+                  return (
+                    <button
+                      key={status.status}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleToggleStatus(status.status)}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-start transition-colors ${
+                        selected
+                          ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-500/40 dark:border-teal-500 dark:bg-teal-950/40'
+                          : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {status.label}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {formatNumber(status.count)}{' '}
+                            {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
+                            {formatPercentWhole(status.sharePct)}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="shrink-0 text-end">
-                      <Money amount={status.amount} className="text-xs font-bold text-slate-800 dark:text-slate-100" />
-                    </div>
-                  </div>
-                ))}
+                      <div className="shrink-0 text-end">
+                        <Money amount={status.amount} className="text-xs font-bold text-slate-800 dark:text-slate-100" />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </Panel>
           </div>
@@ -1120,9 +1207,32 @@ export function StatsDashboard({
                 />
               }
             >
+              <div className="mb-3">
+                <FactorFilterBar
+                  state={activeFilter}
+                  counts={filterCounts}
+                  filteredCount={filteredTopFactors.length}
+                  totalCount={stats.topFactors.length}
+                  selectedCompanyName={selectedCompanyName}
+                  department={scopedDepartment ?? undefined}
+                  compact
+                  onChange={setActiveFilter}
+                  onOpenCompany={
+                    selectedCompanyName && activeFilter.companyId !== 'all'
+                      ? (companyId) => {
+                          const match = companies.find((c) => c.id === companyId);
+                          if (match) onSelectCompany(match.department, match.id);
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+
               {visibleFactors.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-                  {tr('در این بازه فاکتوری ثبت نشده است.', 'No factors recorded in this period.')}
+                  {hasActiveFactorFilters(activeFilter)
+                    ? tr('فاکتوری با این فیلترها در این بازه پیدا نشد.', 'No factors match the active filters in this period.')
+                    : tr('در این بازه فاکتوری ثبت نشده است.', 'No factors recorded in this period.')}
                 </div>
               ) : (
                 <>
@@ -1144,18 +1254,23 @@ export function StatsDashboard({
                         <RankBadge rank={index + 1} />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                            <span className="truncate text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
-                              #{formatNumber(factor.serialNumber)}
-                              {factor.factorNumber && (
-                                <span className="ms-1 text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                                  {factor.factorNumber}
-                                </span>
-                              )}
-                              <span className="font-medium text-slate-500 dark:text-slate-400">
-                                {' '}
-                                · {factor.companyName}
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
+                                #{formatNumber(factor.serialNumber)}
+                                {factor.factorNumber && (
+                                  <span className="ms-1 text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                                    {factor.factorNumber}
+                                  </span>
+                                )}
                               </span>
-                            </span>
+                              <CompanyTagButton
+                                companyId={factor.companyId}
+                                companyName={factor.companyName}
+                                department={factor.department}
+                                active={activeFilter.companyId === factor.companyId}
+                                onClick={handleToggleCompany}
+                              />
+                            </div>
                             <div className="shrink-0">
                               <Money
                                 amount={factor.totalAmount}
@@ -1198,13 +1313,18 @@ export function StatsDashboard({
                             ) : (
                               <span>{formatDateGregorian(factor.date)}</span>
                             )}
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                STATUS_PILL_COLORS[factor.status]
-                              }`}
-                            >
-                              {getStatusLabel(factor.status, lang)}
-                            </span>
+                            <FilterableStatusPill
+                              status={factor.status}
+                              active={activeFilter.status === factor.status}
+                              onClick={handleToggleStatus}
+                              className="text-[10px]"
+                            />
+                            <FilterableBalancePill
+                              factor={factor}
+                              active={activeFilter.balanceState === getFactorBalanceState(factor)}
+                              onClick={handleToggleBalance}
+                              className="rounded-full text-[10px]"
+                            />
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
                             <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">

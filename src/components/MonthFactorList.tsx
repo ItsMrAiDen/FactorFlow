@@ -3,13 +3,19 @@ import { ChevronLeft, ChevronRight, Package, Pencil, StickyNote, Wallet } from '
 import {
   type FactorBalanceState,
   type FactorSortMode,
+  type FactorStatus,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
 import { sortFactorRows, type FactorStatRow } from '../lib/analytics';
 import { formatDateGregorian, formatDateJalali, formatNumber, formatToman } from '../lib/format';
-import { getBalanceStateLabel, getDepartmentMeta, getStatusLabel, useLang } from '../lib/i18n';
+import { getDepartmentMeta, useLang } from '../lib/i18n';
 import { Money } from './Money';
-import { BALANCE_PILL_COLORS, FactorSortControl, STATUS_PILL_COLORS } from './charts';
+import { FactorSortControl } from './charts';
+import {
+  CompanyTagButton,
+  FilterableBalancePill,
+  FilterableStatusPill,
+} from './FactorFilterBar';
 
 interface MonthFactorListProps {
   rows: FactorStatRow[];
@@ -28,6 +34,13 @@ interface MonthFactorListProps {
   onEditFactor?: (factorId: string) => void;
   /** Called when clicking a factor's settlements pill directly. */
   onSelectSettlements?: (factorId: string) => void;
+  /** Optional interactive filter callbacks for status, direction, and company tags. */
+  activeStatus?: FactorStatus | 'all';
+  activeBalanceState?: FactorBalanceState | 'all';
+  activeCompanyId?: string | 'all';
+  onClickStatus?: (status: FactorStatus) => void;
+  onClickBalanceState?: (state: FactorBalanceState) => void;
+  onClickCompany?: (companyId: string) => void;
 }
 
 /**
@@ -44,6 +57,12 @@ export function MonthFactorList({
   onSelectFactor,
   onEditFactor,
   onSelectSettlements,
+  activeStatus = 'all',
+  activeBalanceState = 'all',
+  activeCompanyId = 'all',
+  onClickStatus,
+  onClickBalanceState,
+  onClickCompany,
 }: MonthFactorListProps) {
   const { lang, isFa, tr } = useLang();
   const [localSortMode, setLocalSortMode] = useState<FactorSortMode>('date_desc');
@@ -113,9 +132,13 @@ export function MonthFactorList({
                       </span>
                     )}
                     {showCompany && (
-                      <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
-                        · {factor.companyName}
-                      </span>
+                      <CompanyTagButton
+                        companyId={factor.companyId}
+                        companyName={factor.companyName}
+                        department={factor.department}
+                        active={activeCompanyId === factor.companyId}
+                        onClick={onClickCompany}
+                      />
                     )}
                     {showDepartment && (
                       <span
@@ -160,26 +183,18 @@ export function MonthFactorList({
                   ) : (
                     <span>{formatDateGregorian(factor.date)}</span>
                   )}
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      STATUS_PILL_COLORS[factor.status]
-                    }`}
-                  >
-                    {getStatusLabel(factor.status, lang)}
-                  </span>
-                  {balanceState !== 'settled' && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        BALANCE_PILL_COLORS[balanceState]
-                      }`}
-                    >
-                      {balanceState === 'overpaid_we_are_owed'
-                        ? tr('طلبکاریم (اضافه‌پرداخت)', 'Overpaid (They Owe)')
-                        : balanceState === 'overpaid_we_owe'
-                          ? tr('ما بدهکاریم (اضافه‌پرداخت)', 'Overpaid (We Owe)')
-                          : getBalanceStateLabel(balanceState, lang)}
-                    </span>
-                  )}
+                  <FilterableStatusPill
+                    status={factor.status}
+                    active={activeStatus === factor.status}
+                    onClick={onClickStatus}
+                    className="text-[10px]"
+                  />
+                  <FilterableBalancePill
+                    factor={factor}
+                    active={activeBalanceState === balanceState}
+                    onClick={onClickBalanceState}
+                    className="rounded-full text-[10px]"
+                  />
                 </div>
 
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">

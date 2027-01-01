@@ -20,8 +20,20 @@ import {
 import {
   type AnalyticsPeriod,
   type CompanyComputed,
+  type FactorBalanceState,
   type FactorComputed,
+  type FactorStatus,
 } from '../types';
+import { getFactorBalanceState } from '../lib/compute';
+import {
+  computeFactorFilterCounts,
+  defaultFactorFilterState,
+  hasActiveFactorFilters,
+  matchesFactorFilter,
+  toggleBalanceFilter,
+  toggleStatusFilter,
+  type FactorFilterState,
+} from '../lib/factorFilters';
 import {
   computeCompanyAnalytics,
   defaultAnalyticsUiState,
@@ -36,9 +48,14 @@ import {
   formatPercentWhole,
   formatToman,
 } from '../lib/format';
-import { getStatusLabel, useLang } from '../lib/i18n';
+import { useLang } from '../lib/i18n';
 import { Money } from './Money';
 import { MonthFactorList } from './MonthFactorList';
+import {
+  FactorFilterBar,
+  FilterableBalancePill,
+  FilterableStatusPill,
+} from './FactorFilterBar';
 import {
   FactorSortControl,
   InteractivePaymentMethods,
@@ -49,7 +66,6 @@ import {
   RankBadge,
   STATUS_BAR_COLORS,
   STATUS_DOT_COLORS,
-  STATUS_PILL_COLORS,
   ShareBar,
   barWidth,
 } from './charts';
@@ -76,6 +92,9 @@ export function CompanyAnalytics({
   const [localUi, setLocalUi] = useState<AnalyticsUiState>(() => defaultAnalyticsUiState());
   const activeUi = uiState ?? localUi;
   const setActiveUi = onUiStateChange ?? setLocalUi;
+  const [filterState, setFilterState] = useState<FactorFilterState>(() =>
+    defaultFactorFilterState()
+  );
   const { period, customRange, selectedKeys, factorSort, drilldownSort } = activeUi;
   const [showAllFactors, setShowAllFactors] = useState(false);
 
@@ -90,10 +109,37 @@ export function CompanyAnalytics({
     [company, factors, period, customRange, selectedKeys, lang]
   );
 
-  const sortedTopFactors = useMemo(
-    () => sortFactorRows(analytics.topFactors, factorSort),
-    [analytics.topFactors, factorSort]
+  const filterCounts = useMemo(
+    () => computeFactorFilterCounts(analytics.topFactors),
+    [analytics.topFactors]
   );
+
+  const filteredTopFactors = useMemo(
+    () =>
+      analytics.topFactors.filter((row) =>
+        matchesFactorFilter(row, filterState, company.name)
+      ),
+    [analytics.topFactors, filterState, company.name]
+  );
+
+  const sortedTopFactors = useMemo(
+    () => sortFactorRows(filteredTopFactors, factorSort),
+    [filteredTopFactors, factorSort]
+  );
+
+  const handleToggleStatus = (status: FactorStatus) => {
+    setFilterState((prev) => ({
+      ...prev,
+      status: toggleStatusFilter(prev.status, status),
+    }));
+  };
+
+  const handleToggleBalance = (balanceState: FactorBalanceState) => {
+    setFilterState((prev) => ({
+      ...prev,
+      balanceState: toggleBalanceFilter(prev.balanceState, balanceState),
+    }));
+  };
 
   const isMed = company.department === 'medicine';
   const RowChevron = isFa ? ChevronLeft : ChevronRight;
@@ -356,7 +402,7 @@ export function CompanyAnalytics({
                 : tr(`همه فاکتورهای ${company.name} در این دوره`, `All ${company.name} Factors in This Period`)}
             </h3>
             <MonthFactorList
-              rows={analytics.topFactors}
+              rows={filteredTopFactors}
               sortMode={drilldownSort}
               onSortModeChange={(next) => setActiveUi({ ...activeUi, drilldownSort: next })}
               onSelectFactor={onSelectFactor ? (id) => onSelectFactor(id) : undefined}
@@ -364,6 +410,10 @@ export function CompanyAnalytics({
               onSelectSettlements={
                 onSelectFactor ? (id) => onSelectFactor(id) : undefined
               }
+              activeStatus={filterState.status}
+              activeBalanceState={filterState.balanceState}
+              onClickStatus={handleToggleStatus}
+              onClickBalanceState={handleToggleBalance}
             />
           </div>
         </div>
@@ -386,32 +436,45 @@ export function CompanyAnalytics({
               label: `${status.label}: ${formatToman(status.amount)}`,
             }))}
           />
-          <div className="mt-3 space-y-2.5">
-            {analytics.statusBreakdown.map((status) => (
-              <div key={status.status} className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      {status.label}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      {formatNumber(status.count)}{' '}
-                      {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
-                      {formatPercentWhole(status.sharePct)}
+          <div className="mt-3 space-y-2">
+            {analytics.statusBreakdown.map((status) => {
+              const selected = filterState.status === status.status;
+              return (
+                <button
+                  key={status.status}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handleToggleStatus(status.status)}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-start transition-colors ${
+                    selected
+                      ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-500/40 dark:border-teal-500 dark:bg-teal-950/40'
+                      : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_DOT_COLORS[status.status]}`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        {status.label}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {formatNumber(status.count)}{' '}
+                        {tr('فاکتور', status.count === 1 ? 'factor' : 'factors')} ·{' '}
+                        {formatPercentWhole(status.sharePct)}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="shrink-0 text-end">
-                  <Money
-                    amount={status.amount}
-                    className="text-xs font-bold text-slate-800 dark:text-slate-100"
-                  />
-                </div>
-              </div>
-            ))}
+                  <div className="shrink-0 text-end">
+                    <Money
+                      amount={status.amount}
+                      className="text-xs font-bold text-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </Panel>
 
@@ -451,9 +514,23 @@ export function CompanyAnalytics({
           />
         }
       >
+        <div className="mb-3">
+          <FactorFilterBar
+            state={filterState}
+            counts={filterCounts}
+            filteredCount={filteredTopFactors.length}
+            totalCount={analytics.topFactors.length}
+            department={company.department}
+            compact
+            onChange={setFilterState}
+          />
+        </div>
+
         {visibleFactors.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-            {tr('فاکتوری در بازه انتخاب‌شده وجود ندارد.', 'No factors in the selected period.')}
+            {hasActiveFactorFilters(filterState)
+              ? tr('فاکتوری با این فیلترها در این بازه پیدا نشد.', 'No factors match the active filters in this period.')
+              : tr('فاکتوری در بازه انتخاب‌شده وجود ندارد.', 'No factors in the selected period.')}
           </div>
         ) : (
           <div className="space-y-2">
@@ -484,13 +561,18 @@ export function CompanyAnalytics({
                             {factor.factorNumber}
                           </span>
                         )}
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            STATUS_PILL_COLORS[factor.status]
-                          }`}
-                        >
-                          {getStatusLabel(factor.status, lang)}
-                        </span>
+                        <FilterableStatusPill
+                          status={factor.status}
+                          active={filterState.status === factor.status}
+                          onClick={handleToggleStatus}
+                          className="text-[10px]"
+                        />
+                        <FilterableBalancePill
+                          factor={factor}
+                          active={filterState.balanceState === getFactorBalanceState(factor)}
+                          onClick={handleToggleBalance}
+                          className="rounded-full text-[10px]"
+                        />
                       </div>
                       <div className="shrink-0">
                         <Money

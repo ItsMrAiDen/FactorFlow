@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDownUp,
   ArrowLeft,
   ArrowRight,
   Camera,
@@ -24,12 +23,21 @@ import {
 import {
   type CompanyComputed,
   type FactorComputed,
-  type FactorSortMode,
   type Payment,
   type PaymentMethod,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
-import { BalanceStatePill } from './charts';
+import {
+  clearFactorFilters,
+  computeFactorFilterCounts,
+  defaultFactorFilterState,
+  hasActiveFactorFilters,
+  matchesFactorFilter,
+  sortComputedFactors,
+  toggleBalanceFilter,
+  toggleStatusFilter,
+  type FactorFilterState,
+} from '../lib/factorFilters';
 import {
   formatDateGregorian,
   formatDateJalali,
@@ -38,18 +46,22 @@ import {
   formatNumber,
   formatPercent,
   formatToman,
-  normalizeDigits,
   roundCurrency,
 } from '../lib/format';
 import {
   getCompanyRoleLabel,
   getDepartmentMeta,
-  getStatusLabel,
   useLang,
 } from '../lib/i18n';
 import { Money } from './Money';
 import { CompanyAnalytics } from './CompanyAnalytics';
 import { EditableFactorTextCards } from './EditableFactorTextCards';
+import {
+  FactorFilterBar,
+  FactorSortSelect,
+  FilterableBalancePill,
+  FilterableStatusPill,
+} from './FactorFilterBar';
 import { SettlementsPanel } from './SettlementsPanel';
 import { defaultAnalyticsUiState, type AnalyticsUiState } from '../lib/analytics';
 
@@ -64,6 +76,8 @@ interface CompanyDetailProps {
   company: CompanyComputed;
   factors: FactorComputed[];
   focusTarget?: CompanyFocusTarget | null;
+  factorFilters?: FactorFilterState;
+  onFactorFiltersChange?: (next: FactorFilterState) => void;
   onBack: () => void;
   onEditCompany: () => void;
   onSaveCompanyNotes: (company: CompanyComputed, notes: string) => Promise<void>;
@@ -88,30 +102,6 @@ interface CompanyDetailProps {
     }
   ) => Promise<void>;
   onDeletePayment: (payment: Payment) => void;
-}
-
-function StatusBadge({ status }: { status: FactorComputed['status'] }) {
-  const { lang } = useLang();
-  const label = getStatusLabel(status, lang);
-  if (status === 'settled') {
-    return (
-      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-        {label}
-      </span>
-    );
-  }
-  if (status === 'partial') {
-    return (
-      <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-        {label}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300">
-      {label}
-    </span>
-  );
 }
 
 interface ExpandedFactorDrawerProps {
@@ -197,6 +187,8 @@ export function CompanyDetail({
   company,
   factors,
   focusTarget,
+  factorFilters,
+  onFactorFiltersChange,
   onBack,
   onEditCompany,
   onSaveCompanyNotes,
@@ -210,8 +202,11 @@ export function CompanyDetail({
   onDeletePayment,
 }: CompanyDetailProps) {
   const { lang, isFa, tr } = useLang();
-  const [search, setSearch] = useState('');
-  const [sortMode, setSortMode] = useState<FactorSortMode>('date_desc');
+  const [localFilter, setLocalFilter] = useState<FactorFilterState>(() =>
+    defaultFactorFilterState('date_desc')
+  );
+  const activeFilter = factorFilters ?? localFilter;
+  const setActiveFilter = onFactorFiltersChange ?? setLocalFilter;
   const [expandedFactorId, setExpandedFactorId] = useState<string | null>(null);
   const [highlightedPaymentId, setHighlightedPaymentId] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<'factors' | 'analytics'>('factors');
@@ -271,7 +266,7 @@ export function CompanyDetail({
       }
       return 'factors';
     });
-    setSearch('');
+    setActiveFilter(clearFactorFilters(activeFilter));
     setExpandedFactorId(focusTarget.factorId);
     setHighlightedPaymentId(focusTarget.paymentId);
     const timer = setTimeout(() => {
@@ -301,35 +296,43 @@ export function CompanyDetail({
   const isMed = company.department === 'medicine';
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
 
+  const filterCounts = useMemo(() => computeFactorFilterCounts(factors), [factors]);
+
   const filteredFactors = useMemo(() => {
-    const rawQuery = normalizeDigits(search.trim()).toLowerCase();
-    // "فاکتور ۳" / "شماره 3" / "factor 3" / "#3" are treated as a direct sequential-number lookup.
-    const serialQuery = /^(?:#|فاکتور|شماره|factor|inv\.?)?\s*(\d+)$/i.exec(rawQuery);
-    const q = rawQuery;
-    return factors
-      .filter((f) => {
-        if (!q) return true;
-        if (serialQuery && String(f.serialNumber) === serialQuery[1]) return true;
-        const haystack = normalizeDigits(
-          `${f.serialNumber} #${f.serialNumber} ${f.factorNumber} ${f.items} ${f.notes} ${f.date}`
-        ).toLowerCase();
-        return haystack.includes(q);
-      })
-      .sort((a, b) => {
-        if (sortMode === 'date_asc') {
-          const cmp = a.date.localeCompare(b.date);
-          return cmp !== 0 ? cmp : a.serialNumber - b.serialNumber;
-        }
-        if (sortMode === 'amount_desc') {
-          return b.totalAmount - a.totalAmount || b.date.localeCompare(a.date);
-        }
-        if (sortMode === 'remaining_desc') {
-          return b.remainingAmount - a.remainingAmount || b.date.localeCompare(a.date);
-        }
-        const cmp = b.date.localeCompare(a.date);
-        return cmp !== 0 ? cmp : b.createdAt.localeCompare(a.createdAt);
-      });
-  }, [factors, search, sortMode]);
+    const matches = factors.filter((f) => matchesFactorFilter(f, activeFilter, company.name));
+    return sortComputedFactors(matches, activeFilter.sortMode, undefined, lang);
+  }, [factors, activeFilter, company.name, lang]);
+
+  const filteredTotals = useMemo(() => {
+    let totalBilled = 0;
+    let totalPaid = 0;
+    let totalRemaining = 0;
+    for (const f of filteredFactors) {
+      totalBilled += f.totalAmount;
+      totalPaid += f.paidAmount;
+      totalRemaining += f.remainingAmount;
+    }
+    return {
+      totalBilled: roundCurrency(totalBilled),
+      totalPaid: roundCurrency(totalPaid),
+      totalRemaining: roundCurrency(totalRemaining),
+    };
+  }, [filteredFactors]);
+
+  const handleToggleStatus = (status: FactorComputed['status']) => {
+    setActiveFilter({
+      ...activeFilter,
+      status: toggleStatusFilter(activeFilter.status, status),
+    });
+  };
+
+  const handleToggleBalance = (balanceState: FactorFilterState['balanceState']) => {
+    if (balanceState === 'all') return;
+    setActiveFilter({
+      ...activeFilter,
+      balanceState: toggleBalanceFilter(activeFilter.balanceState, balanceState),
+    });
+  };
 
   const paidPct =
     company.totalBilled > 0
@@ -685,8 +688,8 @@ export function CompanyDetail({
             <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={activeFilter.search}
+              onChange={(e) => setActiveFilter({ ...activeFilter, search: e.target.value })}
               placeholder={tr(
                 'جستجوی شماره ترتیبی، شماره فاکتور یا نام کالا...',
                 'Search serial #, factor #, or items...'
@@ -695,28 +698,33 @@ export function CompanyDetail({
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <ArrowDownUp className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
-            <select
-              aria-label={tr('مرتب‌سازی فاکتورها', 'Sort factors')}
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as FactorSortMode)}
-              className="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-teal-500"
-            >
-              <option value="date_desc">{tr('جدیدترین تاریخ', 'Newest Date')}</option>
-              <option value="date_asc">{tr('قدیمی‌ترین تاریخ', 'Oldest Date')}</option>
-              <option value="amount_desc">{tr('بیشترین مبلغ', 'Highest Total')}</option>
-              <option value="remaining_desc">{tr('بیشترین باقیمانده', 'Highest Remaining')}</option>
-            </select>
-          </div>
+          <FactorSortSelect
+            value={activeFilter.sortMode}
+            onChange={(sortMode) => setActiveFilter({ ...activeFilter, sortMode })}
+          />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           {tr(
-            'برای دیدن شرح کامل اقلام و ثبت پرداخت تسویه، روی هر ردیف کلیک کنید.',
-            'Click any factor row to view full items & manage settlement payments.'
+            'روی وضعیت یا جهت کلیک کنید تا فاکتورهای هم‌وضعیت فیلتر شوند.',
+            'Click any status or direction badge to filter matching factors.'
           )}
         </p>
       </div>
+
+      {/* Status & Direction Filter Bar */}
+      {factors.length > 0 && (
+        <div className="mt-3">
+          <FactorFilterBar
+            state={activeFilter}
+            counts={filterCounts}
+            filteredCount={filteredFactors.length}
+            totalCount={factors.length}
+            filteredTotals={hasActiveFactorFilters(activeFilter) ? filteredTotals : undefined}
+            department={company.department}
+            onChange={setActiveFilter}
+          />
+        </div>
+      )}
 
       {/* Factors Empty State */}
       {filteredFactors.length === 0 ? (
@@ -738,7 +746,7 @@ export function CompanyDetail({
                   'Try another serial number, factor number, or product name.'
                 )}
           </p>
-          {factors.length === 0 && (
+          {factors.length === 0 ? (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
@@ -767,6 +775,16 @@ export function CompanyDetail({
                 {tr('ورود متن', 'Import Text')}
               </button>
             </div>
+          ) : (
+            hasActiveFactorFilters(activeFilter) && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter(clearFactorFilters(activeFilter))}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                {tr('پاک‌کردن همه فیلترها', 'Clear All Filters')}
+              </button>
+            )
           )}
         </div>
       ) : (
@@ -860,7 +878,11 @@ export function CompanyDetail({
                           )}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap text-xs">
-                          <BalanceStatePill factor={f} />
+                          <FilterableBalancePill
+                            factor={f}
+                            active={activeFilter.balanceState === getFactorBalanceState(f)}
+                            onClick={handleToggleBalance}
+                          />
                         </td>
                         <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
                           <Money amount={f.totalAmount} />
@@ -907,7 +929,11 @@ export function CompanyDetail({
                           )}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
-                          <StatusBadge status={f.status} />
+                          <FilterableStatusPill
+                            status={f.status}
+                            active={activeFilter.status === f.status}
+                            onClick={handleToggleStatus}
+                          />
                         </td>
                         <td
                           className="px-3 py-3 text-center"
@@ -1013,8 +1039,16 @@ export function CompanyDetail({
                                 {f.factorNumber}
                               </span>
                             )}
-                            <StatusBadge status={f.status} />
-                            <BalanceStatePill factor={f} />
+                            <FilterableStatusPill
+                              status={f.status}
+                              active={activeFilter.status === f.status}
+                              onClick={handleToggleStatus}
+                            />
+                            <FilterableBalancePill
+                              factor={f}
+                              active={activeFilter.balanceState === getFactorBalanceState(f)}
+                              onClick={handleToggleBalance}
+                            />
                           </div>
                           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             <div>{formatDateShort(f.date)}</div>
