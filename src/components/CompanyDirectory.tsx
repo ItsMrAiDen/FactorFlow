@@ -27,6 +27,7 @@ import {
   type QuickImportMode,
 } from '../types';
 import type { FactorFilterState } from '../lib/factorFilters';
+import { useCompanyColor } from '../lib/companyColors';
 import { formatNumber, formatPercent } from '../lib/format';
 import { getCompanyRoleLabel, getDepartmentMeta, getStatusLabel, useLang } from '../lib/i18n';
 import { DepartmentFactorsView } from './DepartmentFactorsView';
@@ -86,7 +87,6 @@ export function CompanyDirectory({
   const meta = getDepartmentMeta(department, lang);
   const Icon = isMed ? Pill : Sparkles;
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
-  const RowChevron = isFa ? ChevronLeft : ChevronRight;
 
   const counts = useMemo(() => {
     const unpaid = companies.filter((c) => c.status === 'unpaid').length;
@@ -456,178 +456,219 @@ export function CompanyDirectory({
         </div>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {filtered.map((company) => {
-            const badge =
-              company.status === 'settled'
-                ? {
-                    label: getStatusLabel('settled', lang),
-                    cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-                  }
-                : company.status === 'partial'
-                  ? {
-                      label: getStatusLabel('partial', lang),
-                      cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-                    }
-                  : company.status === 'unpaid'
-                    ? {
-                        label: getStatusLabel('unpaid', lang),
-                        cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800',
-                      }
-                    : {
-                        label: getStatusLabel('empty', lang),
-                        cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-                      };
-
-            return (
-              <article
-                key={company.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onSelectCompany(company.id)}
-                    className="group min-w-0 flex-1 text-start"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-base font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
-                        {company.name}
-                      </h2>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        {getCompanyRoleLabel(company.role, lang)}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-                      {company.phone && (
-                        <span className="inline-flex items-center gap-1" dir="ltr">
-                          <Phone className="h-3 w-3 text-slate-400 dark:text-slate-500" />
-                          {company.phone}
-                        </span>
-                      )}
-                      <span>
-                        {formatNumber(company.factorCount)}{' '}
-                        {tr('فاکتور', company.factorCount === 1 ? 'factor' : 'factors')}
-                      </span>
-                    </div>
-                    {company.notes && (
-                      <p className="mt-1.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{company.notes}</p>
-                    )}
-                  </button>
-
-                  {company.status === 'empty' ? (
-                    <span
-                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
-                    >
-                      {badge.label}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-pressed={filter === company.status}
-                      title={
-                        filter === company.status
-                          ? tr('حذف فیلتر وضعیت', 'Clear status filter')
-                          : tr(`نمایش فقط شرکت‌های «${badge.label}»`, `Show only "${badge.label}" companies`)
-                      }
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const st = company.status;
-                        if (st === 'empty') return;
-                        setFilter((prev) => (prev === st ? 'all' : st));
-                      }}
-                      className={`shrink-0 cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all hover:brightness-95 dark:hover:brightness-110 ${badge.cls} ${
-                        filter === company.status
-                          ? 'ring-2 ring-slate-500/60 ring-offset-1 dark:ring-slate-300/70 dark:ring-offset-slate-900'
-                          : ''
-                      }`}
-                    >
-                      {badge.label}
-                    </button>
-                  )}
-                </div>
-
-                {/* Totals row */}
-                <button
-                  type="button"
-                  onClick={() => onSelectCompany(company.id)}
-                  className="mt-3.5 grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-start transition-colors hover:bg-slate-100/75 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 lg:grid-cols-3"
-                >
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {tr('مجموع', 'Total')}
-                    </div>
-                    <div className="text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
-                      <Money amount={company.totalBilled} />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {tr('پرداختی', 'Paid')}
-                    </div>
-                    <div className="text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-                      <Money amount={company.totalPaid} rialClassName="text-emerald-700/75 dark:text-emerald-400/75" />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {tr('باقیمانده', 'Remaining')}
-                    </div>
-                    <div
-                      className={`text-sm font-bold tabular-nums ${
-                        company.totalRemaining > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
-                      }`}
-                    >
-                      <Money
-                        amount={company.totalRemaining}
-                        rialClassName={
-                          company.totalRemaining > 0 ? 'text-red-600/80 dark:text-red-400/80' : 'text-emerald-700/75 dark:text-emerald-400/75'
-                        }
-                      />
-                    </div>
-                  </div>
-                </button>
-
-                {/* Actions row */}
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onEditCompany(company)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>{tr('ویرایش', 'Edit')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteCompany(company)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>{tr('حذف', 'Delete')}</span>
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectCompany(company.id)}
-                    className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold ${
-                      isMed
-                        ? 'bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60'
-                        : 'bg-rose-50 text-rose-800 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/60'
-                    }`}
-                  >
-                    <span>{tr('مشاهده فاکتورها', 'View Factors')}</span>
-                    <RowChevron className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+          {filtered.map((company) => (
+            <CompanyDirectoryCard
+              key={company.id}
+              company={company}
+              department={department}
+              filter={filter}
+              onFilterChange={setFilter}
+              onSelectCompany={onSelectCompany}
+              onEditCompany={onEditCompany}
+              onDeleteCompany={onDeleteCompany}
+            />
+          ))}
         </div>
       )}
         </>
       )}
     </div>
+  );
+}
+
+function CompanyDirectoryCard({
+  company,
+  department,
+  filter,
+  onFilterChange,
+  onSelectCompany,
+  onEditCompany,
+  onDeleteCompany,
+}: {
+  company: CompanyComputed;
+  department: DepartmentId;
+  filter: FilterTab;
+  onFilterChange: (next: FilterTab) => void;
+  onSelectCompany: (companyId: string) => void;
+  onEditCompany: (company: CompanyComputed) => void;
+  onDeleteCompany: (company: CompanyComputed) => void;
+}) {
+  const { lang, isFa, tr } = useLang();
+  const RowChevron = isFa ? ChevronLeft : ChevronRight;
+  const color = useCompanyColor(company.id, department);
+
+  const badge =
+    company.status === 'settled'
+      ? {
+          label: getStatusLabel('settled', lang),
+          cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+        }
+      : company.status === 'partial'
+        ? {
+            label: getStatusLabel('partial', lang),
+            cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+          }
+        : company.status === 'unpaid'
+          ? {
+              label: getStatusLabel('unpaid', lang),
+              cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800',
+            }
+          : {
+              label: getStatusLabel('empty', lang),
+              cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+            };
+
+  return (
+    <article
+      className={`flex flex-col justify-between rounded-2xl border border-s-4 border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 ${color.cardBorder}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onSelectCompany(company.id)}
+          className="group min-w-0 flex-1 text-start"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color.dot}`} aria-hidden="true" />
+            <h2 className="truncate text-base font-bold text-slate-900 group-hover:underline dark:text-slate-100">
+              {company.name}
+            </h2>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              {getCompanyRoleLabel(company.role, lang)}
+            </span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+            {company.phone && (
+              <span className="inline-flex items-center gap-1" dir="ltr">
+                <Phone className="h-3 w-3 text-slate-400 dark:text-slate-500" />
+                {company.phone}
+              </span>
+            )}
+            <span>
+              {formatNumber(company.factorCount)}{' '}
+              {tr('فاکتور', company.factorCount === 1 ? 'factor' : 'factors')}
+            </span>
+          </div>
+          {company.notes && (
+            <p className="mt-1.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
+              {company.notes}
+            </p>
+          )}
+        </button>
+
+        {company.status === 'empty' ? (
+          <span
+            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+          >
+            {badge.label}
+          </span>
+        ) : (
+          <button
+            type="button"
+            aria-pressed={filter === company.status}
+            title={
+              filter === company.status
+                ? tr('حذف فیلتر وضعیت', 'Clear status filter')
+                : tr(
+                    `نمایش فقط شرکت‌های «${badge.label}»`,
+                    `Show only "${badge.label}" companies`
+                  )
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              const st = company.status;
+              if (st === 'empty') return;
+              onFilterChange(filter === st ? 'all' : st);
+            }}
+            className={`shrink-0 cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all hover:brightness-95 dark:hover:brightness-110 ${badge.cls} ${
+              filter === company.status
+                ? 'ring-2 ring-slate-500/60 ring-offset-1 dark:ring-slate-300/70 dark:ring-offset-slate-900'
+                : ''
+            }`}
+          >
+            {badge.label}
+          </button>
+        )}
+      </div>
+
+      {/* Totals row */}
+      <button
+        type="button"
+        onClick={() => onSelectCompany(company.id)}
+        className="mt-3.5 grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-start transition-colors hover:bg-slate-100/75 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 lg:grid-cols-3"
+      >
+        <div>
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            {tr('مجموع', 'Total')}
+          </div>
+          <div className="text-sm font-bold text-slate-900 tabular-nums dark:text-slate-100">
+            <Money amount={company.totalBilled} />
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            {tr('پرداختی', 'Paid')}
+          </div>
+          <div className="text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+            <Money
+              amount={company.totalPaid}
+              rialClassName="text-emerald-700/75 dark:text-emerald-400/75"
+            />
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            {tr('باقیمانده', 'Remaining')}
+          </div>
+          <div
+            className={`text-sm font-bold tabular-nums ${
+              company.totalRemaining > 0
+                ? 'text-red-700 dark:text-red-400'
+                : 'text-emerald-700 dark:text-emerald-400'
+            }`}
+          >
+            <Money
+              amount={company.totalRemaining}
+              rialClassName={
+                company.totalRemaining > 0
+                  ? 'text-red-600/80 dark:text-red-400/80'
+                  : 'text-emerald-700/75 dark:text-emerald-400/75'
+              }
+            />
+          </div>
+        </div>
+      </button>
+
+      {/* Actions row */}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onEditCompany(company)}
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>{tr('ویرایش', 'Edit')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onDeleteCompany(company)}
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>{tr('حذف', 'Delete')}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onSelectCompany(company.id)}
+          className={`inline-flex items-center gap-1 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${color.pill}`}
+        >
+          <span>{tr('مشاهده فاکتورها', 'View Factors')}</span>
+          <RowChevron className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </article>
   );
 }

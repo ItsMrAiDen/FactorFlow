@@ -2,7 +2,6 @@ import {
   ArrowDownUp,
   ArrowLeft,
   ArrowRight,
-  Building2,
   Image as ImageIcon,
   RotateCcw,
   Tag,
@@ -16,6 +15,7 @@ import type {
   FactorStatus,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
+import { useCompanyColor } from '../lib/companyColors';
 import {
   clearFactorFilters,
   getFactorSortOptions,
@@ -160,27 +160,19 @@ export function CompanyTagButton({
   className = '',
 }: CompanyTagButtonProps) {
   const { tr } = useLang();
-  const isMed = department === 'medicine';
-  const isCos = department === 'cosmetics';
+  const color = useCompanyColor(companyId, department);
 
-  const colorCls = active
-    ? isMed
-      ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-      : isCos
-        ? 'border-rose-600 bg-rose-600 text-white dark:border-rose-500 dark:bg-rose-600'
-        : 'border-slate-800 bg-slate-800 text-white dark:border-teal-500 dark:bg-teal-600'
-    : isMed
-      ? 'border-teal-200/90 bg-teal-50/70 text-teal-900 hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/50 dark:text-teal-200 dark:hover:bg-teal-900/60'
-      : isCos
-        ? 'border-rose-200/90 bg-rose-50/70 text-rose-900 hover:bg-rose-100 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/60'
-        : 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
-
-  const baseCls = `inline-flex max-w-[180px] items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors ${colorCls} ${className}`;
+  const baseCls = `inline-flex max-w-[190px] items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+    active ? color.pillActive : color.pill
+  } ${className}`;
 
   if (!onClick) {
     return (
       <span className={baseCls}>
-        <Building2 className="h-3 w-3 shrink-0 opacity-75" />
+        <span
+          className={`h-2 w-2 shrink-0 rounded-full ${active ? 'bg-white' : color.dot}`}
+          aria-hidden="true"
+        />
         <span className="truncate">{companyName}</span>
       </span>
     );
@@ -201,7 +193,10 @@ export function CompanyTagButton({
       }}
       className={`${baseCls} cursor-pointer`}
     >
-      <Building2 className="h-3 w-3 shrink-0 opacity-80" />
+      <span
+        className={`h-2 w-2 shrink-0 rounded-full ${active ? 'bg-white' : color.dot}`}
+        aria-hidden="true"
+      />
       <span className="truncate">{companyName}</span>
     </button>
   );
@@ -276,6 +271,7 @@ export function FactorFilterBar({
   const { lang, isFa, tr } = useLang();
   const ForwardArrow = isFa ? ArrowLeft : ArrowRight;
   const activeFilters = hasActiveFactorFilters(state);
+  const selectedCompanyColor = useCompanyColor(state.companyId, department);
 
   const chipCls = (active: boolean, activeClasses: string) =>
     `inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
@@ -481,13 +477,10 @@ export function FactorFilterBar({
               onClick={() =>
                 onChange({ ...state, companyId: toggleCompanyFilter(state.companyId, state.companyId) })
               }
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 ${
-                department === 'cosmetics'
-                  ? 'border-rose-600 bg-rose-600'
-                  : 'border-teal-700 bg-teal-700 dark:border-teal-500 dark:bg-teal-600'
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-90 ${selectedCompanyColor.chipActive}`}
               title={tr('حذف فیلتر شرکت', 'Clear company filter')}
             >
+              <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />
               <span>{selectedCompanyName}</span>
               <X className="h-3 w-3" />
             </button>

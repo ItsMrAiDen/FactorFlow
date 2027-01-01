@@ -35,6 +35,7 @@ import {
   type StatsScope,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
+import { useCompanyColor } from '../lib/companyColors';
 import {
   computeFactorFilterCounts,
   defaultFactorFilterState,
@@ -166,103 +167,126 @@ function SupplierRankList({
   showDepartment: boolean;
   onSelectCompany: (department: DepartmentId, companyId: string) => void;
 }) {
-  const { lang, isFa, tr } = useLang();
-  const RowChevron = isFa ? ChevronLeft : ChevronRight;
   const isDebt = mode === 'debt';
 
   return (
     <div className="-mx-1 space-y-0.5">
-      {rows.map((row, index) => {
-        const value = isDebt ? row.weOweRemaining : row.totalBilled;
-        const pct = isDebt ? row.debtSharePct : row.sharePct;
-        return (
-          <button
-            key={row.companyId}
-            type="button"
-            onClick={() => onSelectCompany(row.department, row.companyId)}
-            className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
-          >
-            <RankBadge rank={index + 1} tone={isDebt ? 'danger' : 'gold'} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <span
-                  className={`truncate text-sm font-bold text-slate-900 dark:text-slate-100 ${
-                    isDebt
-                      ? 'group-hover:text-red-700 dark:group-hover:text-red-400'
-                      : 'group-hover:text-teal-700 dark:group-hover:text-teal-400'
-                  }`}
-                >
-                  {row.name}
-                </span>
-                <div className="shrink-0">
-                  <Money
-                    amount={value}
-                    className={`text-xs font-bold sm:text-sm ${
-                      isDebt
-                        ? 'text-red-700 dark:text-red-400'
-                        : 'text-slate-900 dark:text-slate-100'
-                    }`}
-                    rialClassName={isDebt ? 'text-red-400 dark:text-red-400/80' : undefined}
-                  />
-                </div>
-              </div>
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div
-                    className={`h-full rounded-full ${
-                      isDebt
-                        ? 'bg-gradient-to-l from-red-600 to-rose-400'
-                        : 'bg-gradient-to-l from-teal-600 to-teal-400'
-                    }`}
-                    style={{ width: barWidth(pct) }}
-                  />
-                </div>
-                <span className="w-9 shrink-0 text-end text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-                  {formatPercentWhole(pct)}
-                </span>
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                {showDepartment && (
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      row.department === 'medicine'
-                        ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                        : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                    }`}
-                  >
-                    {getDepartmentMeta(row.department, lang).shortName}
-                  </span>
-                )}
-                <span>{getCompanyRoleLabel(row.role, lang)}</span>
-                <span className="text-slate-300 dark:text-slate-600">·</span>
-                <span>
-                  {formatNumber(row.factorCount)}{' '}
-                  {tr('فاکتور', row.factorCount === 1 ? 'factor' : 'factors')}
-                </span>
-                {isDebt ? (
-                  <>
-                    <span className="text-slate-300 dark:text-slate-600">·</span>
-                    <span>
-                      {tr('کل خرید:', 'Total billed:')} {formatToman(row.totalBilled)}
-                    </span>
-                  </>
-                ) : (
-                  row.totalRemaining > 0 && (
-                    <>
-                      <span className="text-slate-300 dark:text-slate-600">·</span>
-                      <span className="font-medium text-red-700 dark:text-red-400">
-                        {tr('مانده:', 'Due:')} {formatToman(row.totalRemaining)}
-                      </span>
-                    </>
-                  )
-                )}
-              </div>
-            </div>
-            <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
-          </button>
-        );
-      })}
+      {rows.map((row, index) => (
+        <SupplierRankRow
+          key={row.companyId}
+          row={row}
+          index={index}
+          isDebt={isDebt}
+          showDepartment={showDepartment}
+          onSelectCompany={onSelectCompany}
+        />
+      ))}
     </div>
+  );
+}
+
+function SupplierRankRow({
+  row,
+  index,
+  isDebt,
+  showDepartment,
+  onSelectCompany,
+}: {
+  row: CompanyStatRow;
+  index: number;
+  isDebt: boolean;
+  showDepartment: boolean;
+  onSelectCompany: (department: DepartmentId, companyId: string) => void;
+}) {
+  const { lang, isFa, tr } = useLang();
+  const RowChevron = isFa ? ChevronLeft : ChevronRight;
+  const color = useCompanyColor(row.companyId, row.department);
+  const value = isDebt ? row.weOweRemaining : row.totalBilled;
+  const pct = isDebt ? row.debtSharePct : row.sharePct;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelectCompany(row.department, row.companyId)}
+      className="group flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-800/60"
+    >
+      <RankBadge rank={index + 1} tone={isDebt ? 'danger' : 'gold'} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color.dot}`} aria-hidden="true" />
+            <span
+              className={`truncate text-sm font-bold text-slate-900 dark:text-slate-100 ${
+                isDebt
+                  ? 'group-hover:text-red-700 dark:group-hover:text-red-400'
+                  : 'group-hover:text-teal-700 dark:group-hover:text-teal-400'
+              }`}
+            >
+              {row.name}
+            </span>
+          </span>
+          <div className="shrink-0">
+            <Money
+              amount={value}
+              className={`text-xs font-bold sm:text-sm ${
+                isDebt
+                  ? 'text-red-700 dark:text-red-400'
+                  : 'text-slate-900 dark:text-slate-100'
+              }`}
+              rialClassName={isDebt ? 'text-red-400 dark:text-red-400/80' : undefined}
+            />
+          </div>
+        </div>
+        <div className="mt-1.5 flex items-center gap-2">
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div
+              className={`h-full rounded-full ${color.bar}`}
+              style={{ width: barWidth(pct) }}
+            />
+          </div>
+          <span className="w-9 shrink-0 text-end text-[10px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+            {formatPercentWhole(pct)}
+          </span>
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          {showDepartment && (
+            <span
+              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                row.department === 'medicine'
+                  ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                  : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+              }`}
+            >
+              {getDepartmentMeta(row.department, lang).shortName}
+            </span>
+          )}
+          <span>{getCompanyRoleLabel(row.role, lang)}</span>
+          <span className="text-slate-300 dark:text-slate-600">·</span>
+          <span>
+            {formatNumber(row.factorCount)}{' '}
+            {tr('فاکتور', row.factorCount === 1 ? 'factor' : 'factors')}
+          </span>
+          {isDebt ? (
+            <>
+              <span className="text-slate-300 dark:text-slate-600">·</span>
+              <span>
+                {tr('کل خرید:', 'Total billed:')} {formatToman(row.totalBilled)}
+              </span>
+            </>
+          ) : (
+            row.totalRemaining > 0 && (
+              <>
+                <span className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="font-medium text-red-700 dark:text-red-400">
+                  {tr('مانده:', 'Due:')} {formatToman(row.totalRemaining)}
+                </span>
+              </>
+            )
+          )}
+        </div>
+      </div>
+      <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500 dark:text-slate-600 dark:group-hover:text-slate-300" />
+    </button>
   );
 }
 
@@ -1157,9 +1181,11 @@ export function StatsDashboard({
                         onClick={() => onSelectCompany(row.department, row.companyId)}
                         className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-start text-xs transition-colors hover:bg-slate-100/70 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800"
                       >
-                        <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
-                          {row.name}
-                        </span>
+                        <CompanyTagButton
+                          companyId={row.companyId}
+                          companyName={row.name}
+                          department={row.department}
+                        />
                         <Money
                           amount={row.theyOweRemaining}
                           className="shrink-0 text-xs font-bold text-indigo-700 dark:text-indigo-400"

@@ -57,6 +57,7 @@ import {
   toggleStatusFilter,
   type FactorFilterState,
 } from './lib/factorFilters';
+import { CompanyColorProvider } from './lib/companyColors';
 import { buildSampleData } from './lib/sampleData';
 import { tr as tStatic, useLang } from './lib/i18n';
 import {
@@ -1180,6 +1181,7 @@ export default function App() {
   };
 
   return (
+    <CompanyColorProvider companies={snapshot.companies}>
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <a
         href="#main-content"
@@ -1615,5 +1617,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </CompanyColorProvider>
   );
 }

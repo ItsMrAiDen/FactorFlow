@@ -27,6 +27,7 @@ import {
   type PaymentMethod,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
+import { useCompanyColor } from '../lib/companyColors';
 import {
   clearFactorFilters,
   computeFactorFilterCounts,
@@ -295,6 +296,7 @@ export function CompanyDetail({
 
   const isMed = company.department === 'medicine';
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
+  const companyColor = useCompanyColor(company.id, company.department);
 
   const filterCounts = useMemo(() => computeFactorFilterCounts(factors), [factors]);
 
@@ -371,6 +373,10 @@ export function CompanyDetail({
           </button>
           <div>
             <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`h-3.5 w-3.5 shrink-0 rounded-full ${companyColor.dot}`}
+                aria-hidden="true"
+              />
               <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 sm:text-2xl">{company.name}</h1>
               <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 {getCompanyRoleLabel(company.role, lang)}
