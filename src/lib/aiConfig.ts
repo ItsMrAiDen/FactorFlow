@@ -61,8 +61,8 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     name: 'Groq (Ultra-Fast Free Tier)',
     shortName: 'Groq',
     baseUrl: 'https://api.groq.com/openai/v1',
-    defaultModel: 'llama-3.3-70b-versatile',
-    modelPlaceholder: 'llama-3.3-70b-versatile',
+    defaultModel: 'openai/gpt-oss-120b',
+    modelPlaceholder: 'openai/gpt-oss-120b',
     keyPlaceholder: 'gsk_...',
     corsDirect: false,
     supportsRelay: true,
@@ -272,7 +272,14 @@ export function getAiConfig(): AiConfig {
     if (parsed.models && typeof parsed.models === 'object') {
       for (const p of AI_PROVIDERS) {
         const val = parsed.models[p.id];
-        if (typeof val === 'string' && val.trim()) models[p.id] = val.trim();
+        if (typeof val === 'string' && val.trim()) {
+          const trimmed = val.trim();
+          // Groq retired llama-3.3-70b-versatile for free/developer tiers; auto-migrate.
+          models[p.id] =
+            p.id === 'groq' && trimmed === 'llama-3.3-70b-versatile'
+              ? 'openai/gpt-oss-120b'
+              : trimmed;
+        }
       }
     }
     const customBaseUrl =

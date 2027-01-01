@@ -696,7 +696,7 @@ export async function testAiConnection(config: AiConfig): Promise<{ model: strin
   const reply = await callOpenAiCompatibleChat(
     config,
     [{ role: 'user', content: 'Respond with exact JSON: {"ok":true}' }],
-    64
+    256
   );
   if (!reply) throw new Error(tr('پاسخ خالی دریافت شد.', 'Received empty response.'));
   return { model, ok: true };
