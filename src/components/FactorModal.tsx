@@ -31,12 +31,16 @@ import {
   type ParsedFactorText,
 } from '../lib/factorTextParser';
 import {
+  getAiConfig,
+  getProviderMeta,
+  isAiProviderConfigured,
+} from '../lib/aiConfig';
+import {
   compressForScan,
   compressForStorage,
-  describeGeminiError,
-  extractFactorFromTextWithGemini,
-  extractFactorWithGemini,
-  getSavedGeminiKey,
+  describeAiError,
+  extractFactorFromTextWithAi,
+  extractFactorWithAi,
   type CompressedImage,
 } from '../lib/scanner';
 import { getDirectionOptionLabel, useLang } from '../lib/i18n';
@@ -110,7 +114,9 @@ export function FactorModal({
   const [manualError, setManualError] = useState('');
   const [manualBusy, setManualBusy] = useState(false);
 
-  const apiKey = getSavedGeminiKey();
+  const aiConfig = getAiConfig();
+  const providerMeta = getProviderMeta(aiConfig.provider);
+  const apiKey = isAiProviderConfigured(aiConfig);
   const isMed = department === 'medicine';
 
   useEffect(() => {
@@ -192,10 +198,10 @@ export function FactorModal({
     const sep = tr('، ', ', ');
 
     try {
-      const key = getSavedGeminiKey();
-      if (key) {
+      const cfg = getAiConfig();
+      if (isAiProviderConfigured(cfg)) {
         try {
-          const ext = await extractFactorFromTextWithGemini(text, department, key);
+          const ext = await extractFactorFromTextWithAi(text, department, cfg);
           if (ext.factorNumber) {
             setFactorNumber(ext.factorNumber);
             highlight.add('factorNumber');
@@ -249,8 +255,8 @@ export function FactorModal({
         } catch (err) {
           setManualError(
             tr(
-              `تحلیل با هوش مصنوعی ناموفق بود: ${describeGeminiError(err)} تحلیل ساده انجام شد؛ لطفاً مقادیر را با دقت بررسی کنید.`,
-              `AI analysis failed: ${describeGeminiError(err)} Basic local parsing was used instead; please double-check the fields.`
+              `تحلیل با هوش مصنوعی ناموفق بود: ${describeAiError(err)} تحلیل ساده انجام شد؛ لطفاً مقادیر را با دقت بررسی کنید.`,
+              `AI analysis failed: ${describeAiError(err)} Basic local parsing was used instead; please double-check the fields.`
             )
           );
         }
@@ -294,11 +300,11 @@ export function FactorModal({
       setFormError('');
 
       if (applied.length === 0 && !company) {
-        if (!key) {
+        if (!isAiProviderConfigured(cfg)) {
           setManualError(
             tr(
-              'هیچ فیلدی از این متن تشخیص داده نشد. متن را با برچسب‌هایی مثل «شماره فاکتور:»، «تاریخ:»، «مبلغ کل:» و «اقلام:» وارد کنید، فیلدها را دستی پر کنید یا برای تحلیل متن‌های شلوغ، کلید Gemini را در تنظیمات وارد کنید.',
-              'Could not extract fields from this text. Format with labels (Invoice #:, Date:, Total:, Items:) or add your Gemini API key in Settings for smart extraction.'
+              'هیچ فیلدی از این متن تشخیص داده نشد. متن را با برچسب‌هایی مثل «شماره فاکتور:»، «تاریخ:»، «مبلغ کل:» و «اقلام:» وارد کنید، فیلدها را دستی پر کنید یا برای تحلیل متن‌های شلوغ، سرویس هوش مصنوعی را در تنظیمات فعال کنید.',
+              'Could not extract fields from this text. Format with labels (Invoice #:, Date:, Total:, Items:) or configure an AI provider in Settings for smart extraction.'
             )
           );
         }
@@ -345,20 +351,26 @@ export function FactorModal({
       setAttachPhoto(true);
       setRemoveExistingReceipt(false);
 
-      const currentKey = getSavedGeminiKey();
-      if (!currentKey) {
+      const cfg = getAiConfig();
+      if (!isAiProviderConfigured(cfg)) {
         setScanStatus(
           tr(
-            `عکس پیوست شد (${formatBytes(forStore.sizeBytes)}). برای فعال شدن اسکن خودکار، کلید API جمنای را در تنظیمات وارد کنید.`,
-            `Photo attached (${formatBytes(forStore.sizeBytes)}). Add your Gemini API key in Settings to enable auto-scanning.`
+            `عکس پیوست شد (${formatBytes(forStore.sizeBytes)}). برای فعال شدن اسکن خودکار، یک سرویس هوش مصنوعی در تنظیمات اضافه کنید.`,
+            `Photo attached (${formatBytes(forStore.sizeBytes)}). Configure an AI provider in Settings to enable auto-scanning.`
           )
         );
         setScanning(false);
         return;
       }
 
-      setScanStatus(tr('در حال خواندن فاکتور با Gemini...', 'Reading invoice with Gemini AI...'));
-      const extracted = await extractFactorWithGemini(forScan, department, currentKey);
+      const activeName = getProviderMeta(cfg.provider).shortName;
+      setScanStatus(
+        tr(
+          `در حال خواندن فاکتور با ${activeName}...`,
+          `Reading invoice with ${activeName}...`
+        )
+      );
+      const extracted = await extractFactorWithAi(forScan, department, cfg);
       const highlighted = new Set<HighlightableField>();
 
       if (extracted.factorNumber) {
@@ -521,7 +533,7 @@ export function FactorModal({
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   {tr('اسکنر هوشمند عکس', 'Smart Photo Scanner')}{' '}
                   {apiKey
-                    ? tr('(آماده با Gemini)', '(Gemini Ready)')
+                    ? tr(`(آماده با ${providerMeta.shortName})`, `(${providerMeta.shortName} Ready)`)
                     : tr('(حالت دستی عکس)', '(Manual Photo Mode)')}
                 </span>
               </div>
@@ -566,8 +578,8 @@ export function FactorModal({
             {!apiKey && (
               <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
                 {tr(
-                  'هنوز کلید API جمنای تنظیم نشده است. می‌توانید عکس رسید را به‌صورت دستی پیوست کنید یا',
-                  'No Gemini API key configured yet. You can still attach photos manually or'
+                  'هنوز سرویس هوش مصنوعی تنظیم نشده است. می‌توانید عکس رسید را به‌صورت دستی پیوست کنید یا',
+                  'No AI provider configured yet. You can still attach photos manually or'
                 )}{' '}
                 <button
                   type="button"
@@ -693,7 +705,7 @@ export function FactorModal({
                     onClick={onOpenSettings}
                     className="font-semibold text-teal-700 underline hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
                   >
-                    {tr('کلید Gemini را در تنظیمات وارد کنید', 'add your Gemini key in Settings')}
+                    {tr('سرویس هوش مصنوعی را در تنظیمات تنظیم کنید', 'configure an AI provider in Settings')}
                   </button>
                   .
                 </>

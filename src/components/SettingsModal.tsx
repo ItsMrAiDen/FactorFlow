@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  CheckCircle2,
   Cloud,
   Database,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   HardDrive,
   KeyRound,
+  Loader2,
   Lock,
   LogOut,
   Monitor,
@@ -19,7 +22,6 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  GEMINI_MODEL,
   type BackupReason,
   type BackupSummary,
   type DepartmentId,
@@ -35,7 +37,20 @@ import {
   verifyPin,
 } from '../lib/auth';
 import { changeAccountPassword, describeAuthError, type CloudUser } from '../lib/cloudAuth';
-import { getRawLocalGeminiKey, isGeminiKeyFromEnv, saveGeminiKey } from '../lib/scanner';
+import {
+  AI_PROVIDERS,
+  CUSTOM_ENDPOINT_PRESETS,
+  getAiConfig,
+  getProviderMeta,
+  getProviderModel,
+  getProviderSummary,
+  isAiProviderConfigured,
+  isGeminiKeyFromEnv,
+  saveAiConfig,
+  type AiConfig,
+  type AiProviderId,
+} from '../lib/aiConfig';
+import { describeAiError, testAiConnection } from '../lib/scanner';
 import { exportCsv, exportJsonBackup, parseImportBundle } from '../lib/storage';
 import { MAX_AUTO_BACKUPS, MAX_PROTECTED_BACKUPS, downloadBackup, listBackups } from '../lib/backups';
 import { formatBytes, formatDateTimeShort, formatNumber } from '../lib/format';
@@ -128,9 +143,10 @@ export function SettingsModal({
   const [confirmPin, setConfirmPin] = useState('');
   const [pinMsg, setPinMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
-  // Gemini key state
-  const [geminiKey, setGeminiKey] = useState('');
-  const [geminiMsg, setGeminiMsg] = useState('');
+  // Multi-provider AI config state
+  const [aiConfig, setAiConfig] = useState<AiConfig>(() => getAiConfig());
+  const [aiMsg, setAiMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [aiTesting, setAiTesting] = useState(false);
 
   // Backup/import state
   const [includeReceiptsInExport, setIncludeReceiptsInExport] = useState(true);
@@ -153,8 +169,9 @@ export function SettingsModal({
     setNewPin('');
     setConfirmPin('');
     setPinMsg(null);
-    setGeminiKey(getRawLocalGeminiKey());
-    setGeminiMsg('');
+    setAiConfig(getAiConfig());
+    setAiMsg(null);
+    setAiTesting(false);
     setDataMsg(null);
     setBackupMsg(null);
     setRestoreCandidateId(null);
@@ -358,14 +375,45 @@ export function SettingsModal({
     });
   };
 
-  const handleSaveGeminiKey = (e: FormEvent) => {
+  const handleSaveAiConfig = (e: FormEvent) => {
     e.preventDefault();
-    saveGeminiKey(geminiKey);
-    setGeminiMsg(
-      geminiKey.trim()
-        ? tr('کلید API جمنای روی این دستگاه ذخیره شد.', 'Gemini API key saved on this device.')
-        : tr('کلید ذخیره‌شده از این دستگاه پاک شد.', 'Stored Gemini key cleared from this device.')
-    );
+    saveAiConfig(aiConfig);
+    const meta = getProviderMeta(aiConfig.provider);
+    setAiMsg({
+      kind: 'ok',
+      text: tr(
+        `تنظیمات هوش مصنوعی ذخیره شد (فعال: ${meta.shortName}).`,
+        `AI settings saved on this device (active: ${meta.shortName}).`
+      ),
+    });
+  };
+
+  const handleTestAi = async () => {
+    setAiTesting(true);
+    setAiMsg(null);
+    try {
+      saveAiConfig(aiConfig);
+      const res = await testAiConnection(aiConfig);
+      setAiMsg({
+        kind: 'ok',
+        text: tr(
+          `اتصال موفق! مدل «${res.model}» آماده تحلیل فاکتورهاست.`,
+          `Connected! Model "${res.model}" is ready to parse invoices.`
+        ),
+      });
+    } catch (err) {
+      setAiMsg({
+        kind: 'err',
+        text: describeAiError(err),
+      });
+    } finally {
+      setAiTesting(false);
+    }
+  };
+
+  const selectAiProvider = (id: AiProviderId) => {
+    setAiConfig((prev) => ({ ...prev, provider: id }));
+    setAiMsg(null);
   };
 
   const handleExportJson = async () => {
@@ -456,8 +504,8 @@ export function SettingsModal({
       titleId="settings-modal-title"
       title={tr('تنظیمات و پشتیبان‌گیری', 'Settings & Backups')}
       subtitle={tr(
-        'مدیریت حساب کاربری، قفل پین، کلید Gemini، پشتیبان‌ها و خروجی اکسل.',
-        'Manage your account, device PIN lock, Gemini AI key, backups, and CSV exports.'
+        'مدیریت حساب کاربری، قفل پین، سرویس‌های هوش مصنوعی، پشتیبان‌ها و خروجی اکسل.',
+        'Manage your account, device PIN lock, AI providers, backups, and CSV exports.'
       )}
       maxWidthClass="max-w-2xl"
       busy={busy || backupWorking || accountBusy}
@@ -858,68 +906,259 @@ export function SettingsModal({
           </>
         )}
 
-        {activeTab === 'ai' && (
-          <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                {tr('تحلیل هوشمند عکس و متن فاکتور (Gemini API)', 'Smart AI Photo & Text Scanner (Gemini API)')}
-              </h3>
-            </div>
-            <p className="mt-1.5 text-xs leading-6 text-slate-600 dark:text-slate-300">
-              {tr('از مدل', 'Uses')}{' '}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800 dark:text-slate-200">{GEMINI_MODEL}</code>{' '}
-              {tr(
-                'برای خواندن عکس فاکتور و تحلیل متن‌های شلوغ (تشخیص بخش، شرکت/شخص، تاریخ، مبلغ و محصولات) استفاده می‌کند. کلید فقط در مرورگر همین دستگاه ذخیره می‌شود. دریافت کلید رایگان از',
-                'to extract department, supplier, date, amount, and items from invoice photos or pasted text. Stored on this device only. Get a free key from'
-              )}{' '}
-              <a
-                href="https://aistudio.google.com/app/apikey"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-teal-700 underline hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+        {activeTab === 'ai' && (() => {
+          const activeMeta = getProviderMeta(aiConfig.provider);
+          const activeInfo = getProviderSummary(activeMeta, lang);
+          const activeKey = aiConfig.keys[aiConfig.provider] ?? '';
+          const activeModel = aiConfig.models[aiConfig.provider] ?? activeMeta.defaultModel;
+
+          return (
+            <section className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {tr('ارائه‌دهنده هوش مصنوعی (تحلیل متن و عکس)', 'AI Provider Settings (Text & Photo)')}
+                  </h3>
+                </div>
+                <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                  {tr(
+                    'همه کلیدها و تنظیمات فقط در مرورگر همین دستگاه ذخیره می‌شوند. برای صرفه‌جویی در سهمیه و سرعت بالا روی فاکتورهای زیاد، می‌توانید متن کپی‌شده یا خروجی OCR را با مدل‌های رایگان متنی تحلیل کنید.',
+                    'Keys stay strictly on this device. For high-volume invoices with generous free quotas, pick a lightweight text-focused provider and paste scanned text or OCR output.'
+                  )}
+                </p>
+              </div>
+
+              {/* Provider Selector Grid */}
+              <div
+                role="radiogroup"
+                aria-label={tr('انتخاب سرویس هوش مصنوعی', 'Select AI provider')}
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
               >
-                Google AI Studio
-              </a>
-              .
-            </p>
-            {envGemini && (
-              <p className="mt-2 rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
-                {tr('یک کلید محیطی', 'An environment key')} (
-                <code className="font-mono">VITE_GEMINI_API_KEY</code>){' '}
-                {tr(
-                  'فعال است. وارد کردن کلید در زیر، آن را روی این دستگاه جایگزین می‌کند.',
-                  'is active. Saving a key below overrides it on this device.'
+                {AI_PROVIDERS.map((p) => {
+                  const selected = aiConfig.provider === p.id;
+                  const configured = isAiProviderConfigured(aiConfig, p.id);
+                  const info = getProviderSummary(p, lang);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => selectAiProvider(p.id)}
+                      className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-start transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-teal-600 bg-teal-50/70 ring-1 ring-teal-500/40 dark:border-teal-500 dark:bg-teal-950/40'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                          {p.shortName}
+                        </span>
+                        {configured && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                            <CheckCircle2 className="h-2.5 w-2.5" />
+                            {tr('فعال', 'Ready')}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                        {info.badge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Active Provider Configuration Form */}
+              <form
+                onSubmit={handleSaveAiConfig}
+                className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-950/70"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {activeMeta.name}
+                    </h4>
+                    <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                      {activeInfo.summary}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {activeInfo.region}
+                    </p>
+                  </div>
+                  <a
+                    href={activeMeta.docsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                  >
+                    <span>{activeMeta.docsLabel}</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                {activeMeta.id === 'gemini' && envGemini && (
+                  <p className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                    {tr('یک کلید محیطی', 'An environment key')} (
+                    <code className="font-mono">VITE_GEMINI_API_KEY</code>){' '}
+                    {tr(
+                      'فعال است. وارد کردن کلید در زیر، آن را روی این دستگاه جایگزین می‌کند.',
+                      'is active. Saving a key below overrides it on this device.'
+                    )}
+                  </p>
                 )}
-              </p>
-            )}
-            <form onSubmit={handleSaveGeminiKey} className="mt-3 flex flex-col gap-2 sm:flex-row">
-              <label htmlFor="settings-gemini-key" className="sr-only">
-                {tr('کلید API جمنای', 'Gemini API Key')}
-              </label>
-              <input
-                id="settings-gemini-key"
-                type="password"
-                value={geminiKey}
-                onChange={(e) => setGeminiKey(e.target.value)}
-                placeholder={tr('کلید API جمنای خود را بچسبانید (AIza...)', 'Paste your Gemini API Key (AIza...)')}
-                className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
-                autoComplete="off"
-              />
-              <button
-                type="submit"
-                className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
-              >
-                {tr('ذخیره کلید', 'Save Key')}
-              </button>
-            </form>
-            {geminiMsg && (
-              <p role="status" className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                {geminiMsg}
-              </p>
-            )}
-          </section>
-        )}
+
+                {activeMeta.id === 'custom' && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        {tr('پیش‌تنظیم سریع:', 'Quick Presets:')}
+                      </span>
+                      {CUSTOM_ENDPOINT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setAiConfig((prev) => ({
+                              ...prev,
+                              customBaseUrl: preset.baseUrl,
+                              models: { ...prev.models, custom: preset.model },
+                            }));
+                            setAiMsg(null);
+                          }}
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-teal-600 dark:hover:bg-teal-950/60 dark:hover:text-teal-200"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="settings-ai-baseurl"
+                        className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                      >
+                        {tr('آدرس پایه (OpenAI-Compatible Base URL)', 'Base URL (OpenAI-Compatible)')}
+                      </label>
+                      <input
+                        id="settings-ai-baseurl"
+                        type="url"
+                        dir="ltr"
+                        value={aiConfig.customBaseUrl}
+                        onChange={(e) =>
+                          setAiConfig((prev) => ({ ...prev, customBaseUrl: e.target.value }))
+                        }
+                        placeholder="http://localhost:11434/v1"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-start font-mono text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="settings-ai-key"
+                      className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      {activeMeta.keyOptional
+                        ? tr('کلید API (اختیاری)', 'API Key (optional)')
+                        : tr('کلید API', 'API Key')}
+                    </label>
+                    <input
+                      id="settings-ai-key"
+                      type="password"
+                      dir="ltr"
+                      value={activeKey}
+                      onChange={(e) =>
+                        setAiConfig((prev) => ({
+                          ...prev,
+                          keys: { ...prev.keys, [activeMeta.id]: e.target.value },
+                        }))
+                      }
+                      placeholder={activeMeta.keyPlaceholder}
+                      autoComplete="off"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-start font-mono text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="settings-ai-model"
+                      className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      {tr('شناسه مدل (Model ID)', 'Model ID')}
+                    </label>
+                    <input
+                      id="settings-ai-model"
+                      type="text"
+                      dir="ltr"
+                      value={activeModel}
+                      onChange={(e) =>
+                        setAiConfig((prev) => ({
+                          ...prev,
+                          models: { ...prev.models, [activeMeta.id]: e.target.value },
+                        }))
+                      }
+                      placeholder={activeMeta.modelPlaceholder}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-start font-mono text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+                  >
+                    {tr('ذخیره و فعال‌سازی', 'Save & Activate')}
+                  </button>
+                  <button
+                    type="button"
+                    id="settings-ai-test-btn"
+                    onClick={() => void handleTestAi()}
+                    disabled={aiTesting}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    {aiTesting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>{tr('تست اتصال', 'Test Connection')}</span>
+                  </button>
+                  {activeModel !== activeMeta.defaultModel && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAiConfig((prev) => ({
+                          ...prev,
+                          models: {
+                            ...prev.models,
+                            [activeMeta.id]: activeMeta.defaultModel,
+                          },
+                        }))
+                      }
+                      className="text-[11px] font-medium text-slate-500 underline hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    >
+                      {tr('بازگشت به مدل پیش‌فرض', 'Reset model')} ({getProviderModel({ ...aiConfig, models: {} }, activeMeta.id)})
+                    </button>
+                  )}
+                </div>
+
+                {aiMsg && (
+                  <p
+                    role="status"
+                    className={`rounded-lg px-3 py-2 text-xs font-medium ${
+                      aiMsg.kind === 'ok'
+                        ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                    }`}
+                  >
+                    {aiMsg.text}
+                  </p>
+                )}
+              </form>
+            </section>
+          );
+        })()}
 
         {activeTab === 'backups' && (
           <>

@@ -35,13 +35,17 @@ import {
 } from '../lib/format';
 import { cleanCompanyName, findMatchingCompany, localExtractFactorText } from '../lib/aiImport';
 import {
+  getAiConfig,
+  getProviderMeta,
+  isAiProviderConfigured,
+  saveProviderQuickKey,
+} from '../lib/aiConfig';
+import {
   compressForScan,
   compressForStorage,
-  describeGeminiError,
-  extractFactorFromTextWithGemini,
-  extractFactorWithGemini,
-  getSavedGeminiKey,
-  saveGeminiKey,
+  describeAiError,
+  extractFactorFromTextWithAi,
+  extractFactorWithAi,
   type CompressedImage,
 } from '../lib/scanner';
 import { getDepartmentMeta, getDirectionOptionLabel, useLang } from '../lib/i18n';
@@ -110,7 +114,7 @@ export function QuickImportModal({
     if (!open) return;
     setMode(initialMode);
     setStage('input');
-    setApiKey(getSavedGeminiKey());
+    setApiKey(isAiProviderConfigured(getAiConfig()) ? 'ready' : '');
     setKeyInput('');
     setKeyMsg(null);
     setText('');
@@ -186,19 +190,24 @@ export function QuickImportModal({
 
   const handleSaveInlineKey = (e: FormEvent) => {
     e.preventDefault();
+    const cfg = getAiConfig();
+    const meta = getProviderMeta(cfg.provider);
     const trimmed = keyInput.trim();
     if (!trimmed) {
-      setKeyMsg({ kind: 'err', text: tr('کلید Gemini را وارد کنید.', 'Enter a Gemini API key.') });
+      setKeyMsg({
+        kind: 'err',
+        text: tr(`کلید ${meta.shortName} را وارد کنید.`, `Enter an API key for ${meta.shortName}.`),
+      });
       return;
     }
-    saveGeminiKey(trimmed);
-    setApiKey(trimmed);
+    saveProviderQuickKey(trimmed, cfg.provider);
+    setApiKey('ready');
     setKeyInput('');
     setKeyMsg({
       kind: 'ok',
       text: tr(
-        'کلید Gemini ذخیره شد؛ حالا تحلیل با هوش مصنوعی فعال است.',
-        'Gemini key saved — AI extraction is now active.'
+        `کلید ${meta.shortName} ذخیره شد؛ حالا تحلیل با هوش مصنوعی فعال است.`,
+        `${meta.shortName} key saved — AI extraction is now active.`
       ),
     });
   };
@@ -225,11 +234,12 @@ export function QuickImportModal({
     if (!source || analyzing) return;
     setAnalyzing(true);
     setError('');
-    const key = getSavedGeminiKey();
+    const cfg = getAiConfig();
+    const configured = isAiProviderConfigured(cfg);
     try {
-      if (key) {
+      if (configured) {
         try {
-          const ext = await extractFactorFromTextWithGemini(source, initialDepartment, key);
+          const ext = await extractFactorFromTextWithAi(source, initialDepartment, cfg);
           applyExtraction(
             ext,
             true,
@@ -246,16 +256,16 @@ export function QuickImportModal({
               local,
               false,
               tr(
-                `تحلیل هوش مصنوعی ناموفق بود: ${describeGeminiError(err)} به‌جای آن تحلیل ساده روی متن انجام شد؛ لطفاً مقادیر را با دقت بررسی و در صورت نیاز ویرایش کنید.`,
-                `AI analysis failed: ${describeGeminiError(err)} Basic local parsing was used instead; please carefully review all fields.`
+                `تحلیل هوش مصنوعی ناموفق بود: ${describeAiError(err)} به‌جای آن تحلیل ساده روی متن انجام شد؛ لطفاً مقادیر را با دقت بررسی و در صورت نیاز ویرایش کنید.`,
+                `AI analysis failed: ${describeAiError(err)} Basic local parsing was used instead; please carefully review all fields.`
               )
             );
             return;
           }
           setError(
             tr(
-              `تحلیل هوش مصنوعی ناموفق بود: ${describeGeminiError(err)}`,
-              `AI analysis failed: ${describeGeminiError(err)}`
+              `تحلیل هوش مصنوعی ناموفق بود: ${describeAiError(err)}`,
+              `AI analysis failed: ${describeAiError(err)}`
             )
           );
           return;
@@ -266,8 +276,8 @@ export function QuickImportModal({
       if (!local) {
         setError(
           tr(
-            'هیچ اطلاعات مفیدی از این متن پیدا نشد. مطمئن شوید متن فاکتور (نام فروشنده، تاریخ، مبلغ یا اقلام) را چسبانده‌اید یا بخش‌های لازم را دستی وارد کنید.',
-            'No invoice fields could be detected from this text. Ensure it contains supplier, date, amount, or items, or add a Gemini key above.'
+            'هیچ اطلاعات مفیدی از این متن پیدا نشد. مطمئن شوید متن فاکتور (نام فروشنده، تاریخ، مبلغ یا اقلام) را چسبانده‌اید یا کلید هوش مصنوعی را در بالا وارد کنید.',
+            'No invoice fields could be detected from this text. Ensure it contains supplier, date, amount, or items, or add an AI key above.'
           )
         );
         return;
@@ -276,8 +286,8 @@ export function QuickImportModal({
         local,
         false,
         tr(
-          'کلید Gemini تنظیم نشده است؛ متن با تحلیل ساده بررسی شد. برای تحلیل دقیق متن‌های شلوغ با هوش مصنوعی، کلید Gemini را در کادر بالا وارد کنید.',
-          'No Gemini key configured — parsed locally. Enter your Gemini key above for smarter extraction on messy text.'
+          'کلید هوش مصنوعی تنظیم نشده است؛ متن با تحلیل ساده بررسی شد. برای تحلیل دقیق متن‌های شلوغ با هوش مصنوعی، کلید سرویس خود را در کادر بالا وارد کنید.',
+          'No AI key configured — parsed locally. Enter your API key above (or choose a provider in Settings) for smarter extraction on messy text.'
         )
       );
     } finally {
@@ -285,8 +295,8 @@ export function QuickImportModal({
     }
   };
 
-  const runPhotoAnalysis = async (forScan: CompressedImage, key: string) => {
-    const ext = await extractFactorWithGemini(forScan, initialDepartment, key);
+  const runPhotoAnalysis = async (forScan: CompressedImage) => {
+    const ext = await extractFactorWithAi(forScan, initialDepartment, getAiConfig());
     const extracted: AiFactorExtraction = {
       department: ext.department ?? initialDepartment,
       companyName: ext.companyName,
@@ -326,12 +336,13 @@ export function QuickImportModal({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || analyzing) return;
-    const key = getSavedGeminiKey();
-    if (!key) {
+    const cfg = getAiConfig();
+    if (!isAiProviderConfigured(cfg)) {
+      const meta = getProviderMeta(cfg.provider);
       setError(
         tr(
-          'برای خواندن عکس فاکتور با هوش مصنوعی، ابتدا کلید Gemini را در کادر بالا وارد کنید.',
-          'Enter your Gemini API key above first to scan invoice photos with AI.'
+          `برای خواندن عکس فاکتور با هوش مصنوعی، ابتدا کلید ${meta.shortName} را در کادر بالا وارد کنید (یا از تب متن استفاده کنید).`,
+          `Enter your ${meta.shortName} API key above first to scan photos (or switch to Paste Text).`
         )
       );
       return;
@@ -346,9 +357,9 @@ export function QuickImportModal({
       ]);
       setPhoto(forStore);
       setAttachPhoto(true);
-      await runPhotoAnalysis(forScan, key);
+      await runPhotoAnalysis(forScan);
     } catch (err) {
-      setError(describeGeminiError(err));
+      setError(describeAiError(err));
     } finally {
       setAnalyzing(false);
     }
@@ -356,12 +367,13 @@ export function QuickImportModal({
 
   const handleReanalyzePhoto = async () => {
     if (!photo || analyzing) return;
-    const key = getSavedGeminiKey();
-    if (!key) {
+    const cfg = getAiConfig();
+    if (!isAiProviderConfigured(cfg)) {
+      const meta = getProviderMeta(cfg.provider);
       setError(
         tr(
-          'برای خواندن عکس فاکتور با هوش مصنوعی، ابتدا کلید Gemini را در کادر بالا وارد کنید.',
-          'Enter your Gemini API key above first to scan invoice photos with AI.'
+          `برای خواندن عکس فاکتور با هوش مصنوعی، ابتدا کلید ${meta.shortName} را در کادر بالا وارد کنید.`,
+          `Enter your ${meta.shortName} API key above first to scan photos with AI.`
         )
       );
       return;
@@ -369,9 +381,9 @@ export function QuickImportModal({
     setAnalyzing(true);
     setError('');
     try {
-      await runPhotoAnalysis(photo, key);
+      await runPhotoAnalysis(photo);
     } catch (err) {
-      setError(describeGeminiError(err));
+      setError(describeAiError(err));
     } finally {
       setAnalyzing(false);
     }
@@ -450,27 +462,43 @@ export function QuickImportModal({
     }
   };
 
+  const activeAiMeta = getProviderMeta(getAiConfig().provider);
   const keySetupBox = !apiKey ? (
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/45 dark:text-amber-200">
       <div className="flex items-start gap-2">
         <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
         <div>
           <div className="font-bold">
-            {tr('کلید Gemini تنظیم نشده است', 'Gemini API Key Not Set')}
+            {tr(
+              `کلید ${activeAiMeta.shortName} تنظیم نشده است`,
+              `${activeAiMeta.shortName} API Key Not Set`
+            )}
           </div>
           <p className="mt-0.5">
             {tr(
-              'برای تحلیل هوشمند عکس و متن‌های شلوغ، کلید رایگان Gemini را از Google AI Studio بگیرید و همین‌جا بچسبانید. کلید فقط در همین مرورگر ذخیره می‌شود و تحلیل به اینترنت نیاز دارد.',
-              'For AI extraction on photos and cluttered text, paste your free Gemini API key from Google AI Studio below. It stays saved only on this device.'
-            )}{' '}
+              `برای تحلیل هوشمند، کلید رایگان ${activeAiMeta.shortName} را از `,
+              `For smart AI extraction, grab a free ${activeAiMeta.shortName} key from `
+            )}
+            <a
+              href={activeAiMeta.docsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold underline"
+            >
+              {activeAiMeta.docsLabel}
+            </a>
+            {tr(
+              ' بگیرید و بچسبانید (یا از تنظیمات → هوش مصنوعی سرویس‌های دیگر مثل OpenRouter، Groq، Mistral، Hugging Face، Gemini یا Ollama را انتخاب کنید). ',
+              ' and paste it below (or open Settings → AI to switch between OpenRouter, Groq, Mistral, Hugging Face, Gemini, or local Ollama). '
+            )}
             {mode === 'text'
               ? tr(
                   'تا وقتی کلید وارد نشده، متن با تحلیل ساده بررسی می‌شود.',
                   'Without a key, text will be parsed with basic local rules.'
                 )
               : tr(
-                  'تا وقتی کلید وارد نشده، عکس خوانده نمی‌شود.',
-                  'A Gemini key is required to scan photos automatically.'
+                  'برای اسکن عکس کلید نیاز است.',
+                  'An API key is required to scan photos automatically.'
                 )}
           </p>
         </div>
@@ -478,14 +506,15 @@ export function QuickImportModal({
       <form onSubmit={handleSaveInlineKey} className="mt-2.5 flex flex-col gap-2 sm:flex-row">
         <input
           type="password"
+          dir="ltr"
           value={keyInput}
           onChange={(e) => {
             setKeyInput(e.target.value);
             setKeyMsg(null);
           }}
-          placeholder={tr('کلید API جمنای (AIza...)', 'Gemini API Key (AIza...)')}
+          placeholder={`${activeAiMeta.shortName} API Key (${activeAiMeta.keyPlaceholder})`}
           autoComplete="off"
-          aria-label={tr('کلید API جمنای', 'Gemini API Key')}
+          aria-label={tr(`کلید API ${activeAiMeta.shortName}`, `${activeAiMeta.shortName} API Key`)}
           className="flex-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-slate-900 focus:border-amber-500 focus:outline-none dark:border-amber-700 dark:bg-slate-950 dark:text-slate-100"
         />
         <button
@@ -763,7 +792,12 @@ export function QuickImportModal({
                 {analyzing && (
                   <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     <Loader2 className="h-4 w-4 animate-spin text-teal-700 dark:text-teal-400" />
-                    <span>{tr('در حال خواندن عکس فاکتور با هوش مصنوعی...', 'Reading invoice photo with Gemini AI...')}</span>
+                    <span>
+                      {tr(
+                        `در حال خواندن عکس فاکتور با ${activeAiMeta.shortName}...`,
+                        `Reading invoice photo with ${activeAiMeta.shortName}...`
+                      )}
+                    </span>
                   </div>
                 )}
               </div>
