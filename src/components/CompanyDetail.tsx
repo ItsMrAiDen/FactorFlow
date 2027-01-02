@@ -28,6 +28,8 @@ import {
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
 import { useCompanyColor } from '../lib/companyColors';
+import { useCurrency } from '../lib/currency';
+import { buildDuplicateFactorIds } from '../lib/duplicates';
 import {
   clearFactorFilters,
   computeFactorFilterCounts,
@@ -43,10 +45,8 @@ import {
   formatDateGregorian,
   formatDateJalali,
   formatDateShort,
-  formatMoney,
   formatNumber,
   formatPercent,
-  formatToman,
   roundCurrency,
 } from '../lib/format';
 import {
@@ -58,10 +58,15 @@ import { Money } from './Money';
 import { CompanyAnalytics } from './CompanyAnalytics';
 import { EditableFactorTextCards } from './EditableFactorTextCards';
 import {
+  DuplicateBadge,
   FactorFilterBar,
   FactorSortSelect,
   FilterableBalancePill,
   FilterableStatusPill,
+  HasNoteBadge,
+  NOTED_CARD_CLASS,
+  NOTED_ROW_CLASS,
+  SortableTh,
 } from './FactorFilterBar';
 import { SettlementsPanel } from './SettlementsPanel';
 import { defaultAnalyticsUiState, type AnalyticsUiState } from '../lib/analytics';
@@ -76,6 +81,8 @@ export interface CompanyFocusTarget {
 interface CompanyDetailProps {
   company: CompanyComputed;
   factors: FactorComputed[];
+  /** Optional store-wide factors for duplicate detection. */
+  allFactors?: FactorComputed[];
   focusTarget?: CompanyFocusTarget | null;
   factorFilters?: FactorFilterState;
   onFactorFiltersChange?: (next: FactorFilterState) => void;
@@ -187,6 +194,7 @@ function ExpandedFactorDrawer({
 export function CompanyDetail({
   company,
   factors,
+  allFactors,
   focusTarget,
   factorFilters,
   onFactorFiltersChange,
@@ -203,8 +211,9 @@ export function CompanyDetail({
   onDeletePayment,
 }: CompanyDetailProps) {
   const { lang, isFa, tr } = useLang();
+  const { formatPrimary } = useCurrency();
   const [localFilter, setLocalFilter] = useState<FactorFilterState>(() =>
-    defaultFactorFilterState('date_desc')
+    defaultFactorFilterState('factor_num_desc')
   );
   const activeFilter = factorFilters ?? localFilter;
   const setActiveFilter = onFactorFiltersChange ?? setLocalFilter;
@@ -298,12 +307,26 @@ export function CompanyDetail({
   const BackArrow = isFa ? ArrowRight : ArrowLeft;
   const companyColor = useCompanyColor(company.id, company.department);
 
-  const filterCounts = useMemo(() => computeFactorFilterCounts(factors), [factors]);
+  const duplicateIds = useMemo(
+    () => buildDuplicateFactorIds(allFactors ?? factors),
+    [allFactors, factors]
+  );
+
+  const filterCounts = useMemo(
+    () => computeFactorFilterCounts(factors, duplicateIds),
+    [factors, duplicateIds]
+  );
 
   const filteredFactors = useMemo(() => {
-    const matches = factors.filter((f) => matchesFactorFilter(f, activeFilter, company.name));
+    const matches = factors.filter((f) =>
+      matchesFactorFilter(f, activeFilter, company.name, duplicateIds)
+    );
     return sortComputedFactors(matches, activeFilter.sortMode, undefined, lang);
-  }, [factors, activeFilter, company.name, lang]);
+  }, [factors, activeFilter, company.name, duplicateIds, lang]);
+
+  const handleSort = (sortMode: FactorFilterState['sortMode']) => {
+    setActiveFilter({ ...activeFilter, sortMode });
+  };
 
   const filteredTotals = useMemo(() => {
     let totalBilled = 0;
@@ -358,7 +381,7 @@ export function CompanyDetail({
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-6">
+    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-5 sm:py-6">
       {/* Header Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-3">
@@ -424,7 +447,7 @@ export function CompanyDetail({
                       'شرایط پرداخت، نام ویزیتور، روز تحویل...',
                       'Payment terms, sales rep name, delivery days...'
                     )}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500 dark:focus:bg-slate-950"
                   />
                   {companyNoteError && (
                     <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
@@ -550,12 +573,12 @@ export function CompanyDetail({
               <div
                 className="h-full bg-emerald-600"
                 style={{ width: `${paidPct}%` }}
-                title={`${tr('پرداخت‌شده:', 'Paid:')} ${formatMoney(company.totalPaid)} (${formatPercent(paidPct)})`}
+                title={`${tr('پرداخت‌شده:', 'Paid:')} ${formatPrimary(company.totalPaid)} (${formatPercent(paidPct)})`}
               />
               <div
                 className="h-full bg-red-500"
                 style={{ width: `${remainingPct}%` }}
-                title={`${tr('باقیمانده:', 'Remaining:')} ${formatMoney(company.totalRemaining)} (${formatPercent(remainingPct)})`}
+                title={`${tr('باقیمانده:', 'Remaining:')} ${formatPrimary(company.totalRemaining)} (${formatPercent(remainingPct)})`}
               />
             </>
           ) : (
@@ -795,37 +818,60 @@ export function CompanyDetail({
         </div>
       ) : (
         <>
-          {/* Desktop Table (lg+) */}
+          {/* Compact Non-Clipping Desktop Table (lg+) */}
           <div className="mt-4 hidden overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:block">
-            <table className="w-full border-collapse text-start text-sm">
+            <table className="w-full border-collapse text-start text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
-                  <th className="w-8 px-3 py-3" />
-                  <th className="px-3 py-3">{tr('تاریخ', 'Date')}</th>
-                  <th className="px-3 py-3">{tr('شماره ترتیبی / فاکتور', 'Serial / Factor #')}</th>
-                  <th className="px-3 py-3">{tr('محصولات / اقلام', 'Products / Items')}</th>
-                  <th className="px-3 py-3">{tr('جهت', 'Direction')}</th>
-                  <th className="px-3 py-3 text-end">{tr('مبلغ کل', 'Total')}</th>
-                  <th className="px-3 py-3 text-end">{tr('پرداخت‌شده', 'Paid')}</th>
-                  <th className="px-3 py-3 text-end">{tr('باقیمانده', 'Remaining')}</th>
-                  <th className="px-3 py-3">{tr('وضعیت', 'Status')}</th>
-                  <th className="px-3 py-3 text-center">{tr('عکس', 'Photo')}</th>
-                  <th className="px-3 py-3 text-end">{tr('عملیات', 'Actions')}</th>
+                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/70">
+                  <th className="w-7 px-2 py-2.5" />
+                  <SortableTh column="date" sortMode={activeFilter.sortMode} onSort={handleSort}>
+                    {tr('تاریخ', 'Date')}
+                  </SortableTh>
+                  <SortableTh column="factorNumber" sortMode={activeFilter.sortMode} onSort={handleSort}>
+                    {tr('شماره فاکتور / ثبت', 'Invoice #')}
+                  </SortableTh>
+                  <th className="px-2 py-2.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    {tr('اقلام / یادداشت', 'Items / Note')}
+                  </th>
+                  <SortableTh column="direction" sortMode={activeFilter.sortMode} onSort={handleSort}>
+                    {tr('جهت', 'Dir')}
+                  </SortableTh>
+                  <SortableTh column="total" sortMode={activeFilter.sortMode} onSort={handleSort} className="text-end">
+                    {tr('مبلغ کل', 'Total')}
+                  </SortableTh>
+                  <SortableTh column="paid" sortMode={activeFilter.sortMode} onSort={handleSort} className="text-end">
+                    {tr('پرداختی', 'Paid')}
+                  </SortableTh>
+                  <SortableTh column="remaining" sortMode={activeFilter.sortMode} onSort={handleSort} className="text-end">
+                    {tr('باقیمانده', 'Remaining')}
+                  </SortableTh>
+                  <SortableTh column="status" sortMode={activeFilter.sortMode} onSort={handleSort}>
+                    {tr('وضعیت', 'Status')}
+                  </SortableTh>
+                  <th className="px-2 py-2.5 text-end text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    {tr('عملیات', 'Actions')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {filteredFactors.map((f) => {
                   const expanded = expandedFactorId === f.id;
+                  const hasNotes = Boolean(f.notes.trim());
+                  const isDup = duplicateIds.has(f.id);
                   return (
                     <Fragment key={f.id}>
                       <tr
                         id={`detail-dt-factor-${f.id}`}
                         onClick={() => toggleExpand(f.id)}
-                        className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
-                          expanded ? 'bg-slate-50 dark:bg-slate-800/60' : 'bg-white dark:bg-slate-900'
+                        className={`cursor-pointer transition-colors ${
+                          hasNotes
+                            ? NOTED_ROW_CLASS
+                            : expanded
+                              ? 'bg-slate-50 dark:bg-slate-800/60'
+                              : 'bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/50'
                         }`}
                       >
-                        <td className="px-3 py-3 text-slate-500 dark:text-slate-400">
+                        <td className="px-2 py-2.5 text-slate-500 dark:text-slate-400">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -844,7 +890,7 @@ export function CompanyDetail({
                                     `Expand settlements for factor #${f.serialNumber}`
                                   )
                             }
-                            className="rounded-md p-1 hover:bg-slate-200/60 dark:hover:bg-slate-700"
+                            className="rounded-md p-0.5 hover:bg-slate-200/60 dark:hover:bg-slate-700"
                           >
                             {expanded ? (
                               <ChevronUp className="h-4 w-4" />
@@ -853,42 +899,65 @@ export function CompanyDetail({
                             )}
                           </button>
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200">
+                        <td className="px-2 py-2.5 whitespace-nowrap text-[11px] font-medium text-slate-700 tabular-nums dark:text-slate-200">
                           <div>{formatDateJalali(f.date)}</div>
-                          <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                          <div className="text-[10px] font-normal text-slate-400">
                             {formatDateGregorian(f.date)}
                           </div>
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">
-                            #{formatNumber(f.serialNumber)}
+                        <td className="px-2 py-2.5 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-extrabold text-slate-900 tabular-nums dark:text-slate-50">
+                              {f.factorNumber || `#${formatNumber(f.serialNumber)}`}
+                            </span>
+                            {isDup && (
+                              <DuplicateBadge
+                                active={activeFilter.duplicatesOnly}
+                                onClick={() =>
+                                  setActiveFilter({
+                                    ...activeFilter,
+                                    duplicatesOnly: !activeFilter.duplicatesOnly,
+                                  })
+                                }
+                              />
+                            )}
                           </div>
-                          {f.factorNumber && (
-                            <div className="mt-0.5 text-[11px] font-normal text-slate-500">
-                              {tr('فاکتور:', 'Inv:')} {f.factorNumber}
-                            </div>
-                          )}
+                          <div className="mt-0.5 text-[10px] font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                            {tr('ترتیب ثبت:', 'Entry')} #{formatNumber(f.serialNumber)}
+                          </div>
                         </td>
-                        <td className="max-w-xs px-3 py-3 text-xs text-slate-700 dark:text-slate-200">
+                        <td className="max-w-[200px] px-2 py-2.5 text-[11px] text-slate-700 dark:text-slate-200">
                           <div className="line-clamp-2">{f.items || '—'}</div>
-                          {f.notes && (
-                            <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400">
-                              {f.notes}
+                          {hasNotes && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              <HasNoteBadge
+                                active={activeFilter.hasNotesOnly}
+                                notePreview={f.notes}
+                                onClick={() =>
+                                  setActiveFilter({
+                                    ...activeFilter,
+                                    hasNotesOnly: !activeFilter.hasNotesOnly,
+                                  })
+                                }
+                              />
+                              <span className="truncate text-[10px] font-medium text-red-700 dark:text-red-300">
+                                {f.notes}
+                              </span>
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-xs">
+                        <td className="px-2 py-2.5 whitespace-nowrap">
                           <FilterableBalancePill
                             factor={f}
                             active={activeFilter.balanceState === getFactorBalanceState(f)}
                             onClick={handleToggleBalance}
                           />
                         </td>
-                        <td className="px-3 py-3 text-end font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
-                          <Money amount={f.totalAmount} />
+                        <td className="px-2 py-2.5 text-end font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                          <Money amount={f.totalAmount} rialClassName="text-[10px] text-slate-400" />
                         </td>
                         <td
-                          className="px-3 py-3 text-end font-semibold whitespace-nowrap text-emerald-700 tabular-nums dark:text-emerald-400"
+                          className="px-2 py-2.5 text-end font-semibold whitespace-nowrap text-emerald-700 tabular-nums dark:text-emerald-400"
                           onClick={(e) => {
                             e.stopPropagation();
                             setExpandedFactorId(f.id);
@@ -901,34 +970,36 @@ export function CompanyDetail({
                         >
                           <button
                             type="button"
-                            className="inline-flex flex-col items-end rounded-md px-1.5 py-0.5 text-end transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                            className="inline-flex flex-col items-end rounded-md px-1 py-0.5 text-end transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
                             title={tr('رفتن به پرداخت‌های تسویه', 'Jump to settlement payments')}
                           >
-                            <Money amount={f.paidAmount} rialClassName="text-emerald-600/70 dark:text-emerald-400/75" />
-                            <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                            <Money amount={f.paidAmount} rialClassName="text-[10px] text-emerald-600/70 dark:text-emerald-400/70" />
+                            <span className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-medium text-teal-700 dark:text-teal-400">
                               <Wallet className="h-2.5 w-2.5" />
-                              {formatNumber(f.payments.length)} {tr('پرداخت', 'paid')}
+                              {formatNumber(f.payments.length)}
                             </span>
                           </button>
                         </td>
                         <td
-                          className={`px-3 py-3 text-end font-bold whitespace-nowrap tabular-nums ${
+                          className={`px-2 py-2.5 text-end font-bold whitespace-nowrap tabular-nums ${
                             f.remainingAmount > 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
                           <Money
                             amount={f.remainingAmount}
                             rialClassName={
-                              f.remainingAmount > 0 ? 'text-red-400 dark:text-red-400/80' : 'text-emerald-600/70 dark:text-emerald-400/75'
+                              f.remainingAmount > 0
+                                ? 'text-[10px] text-red-400 dark:text-red-400/80'
+                                : 'text-[10px] text-emerald-600/70 dark:text-emerald-400/70'
                             }
                           />
                           {f.overpaidAmount > 0.005 && (
                             <div className="mt-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
-                              {tr('اضافه‌پرداخت:', 'Overpaid:')} {formatToman(f.overpaidAmount)}
+                              +{formatPrimary(f.overpaidAmount)}
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
+                        <td className="px-2 py-2.5 whitespace-nowrap">
                           <FilterableStatusPill
                             status={f.status}
                             active={activeFilter.status === f.status}
@@ -936,32 +1007,25 @@ export function CompanyDetail({
                           />
                         </td>
                         <td
-                          className="px-3 py-3 text-center"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {f.hasReceipt ? (
-                            <button
-                              type="button"
-                              onClick={() => onViewReceipt(f)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-teal-700 transition-colors hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-400 dark:hover:bg-teal-950/60"
-                              title={tr('مشاهده عکس رسید', 'View receipt photo')}
-                              aria-label={tr('مشاهده عکس رسید', 'View receipt photo')}
-                            >
-                              <ImageIcon className="h-4 w-4" />
-                            </button>
-                          ) : (
-                            <span className="text-xs text-slate-300 dark:text-slate-600">—</span>
-                          )}
-                        </td>
-                        <td
-                          className="px-3 py-3 text-end whitespace-nowrap"
+                          className="px-2 py-2.5 text-end whitespace-nowrap"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="inline-flex items-center gap-1">
+                            {f.hasReceipt && (
+                              <button
+                                type="button"
+                                onClick={() => onViewReceipt(f)}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-teal-700 transition-colors hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-400 dark:hover:bg-teal-950/60"
+                                title={tr('مشاهده عکس رسید', 'View receipt photo')}
+                                aria-label={tr('مشاهده عکس رسید', 'View receipt photo')}
+                              >
+                                <ImageIcon className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => onEditFactor(f)}
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                               title={tr('ویرایش فاکتور', 'Edit factor')}
                               aria-label={tr('ویرایش فاکتور', 'Edit factor')}
                             >
@@ -970,7 +1034,7 @@ export function CompanyDetail({
                             <button
                               type="button"
                               onClick={() => onDeleteFactor(f)}
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-800 dark:hover:bg-red-950/60"
                               title={tr('حذف فاکتور', 'Delete factor')}
                               aria-label={tr('حذف فاکتور', 'Delete factor')}
                             >
@@ -981,7 +1045,7 @@ export function CompanyDetail({
                       </tr>
                       {expanded && (
                         <tr>
-                          <td colSpan={11} className="p-0">
+                          <td colSpan={10} className="p-0">
                             <ExpandedFactorDrawer
                               factor={f}
                               isMed={isMed}
@@ -1009,11 +1073,17 @@ export function CompanyDetail({
           <div className="mt-4 space-y-3 lg:hidden">
             {filteredFactors.map((f) => {
               const expanded = expandedFactorId === f.id;
+              const hasNotes = Boolean(f.notes.trim());
+              const isDup = duplicateIds.has(f.id);
               return (
                 <div
                   key={f.id}
                   id={`detail-mob-factor-${f.id}`}
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                  className={`overflow-hidden rounded-xl border ${
+                    hasNotes
+                      ? NOTED_CARD_CLASS
+                      : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                  }`}
                 >
                   <div className="p-4">
                     <div
@@ -1031,14 +1101,12 @@ export function CompanyDetail({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-base font-bold text-slate-900 dark:text-slate-100">
-                              {tr('فاکتور', 'Factor')} #{formatNumber(f.serialNumber)}
+                            <span className="text-base font-extrabold text-slate-900 tabular-nums dark:text-slate-50">
+                              {f.factorNumber || `#${formatNumber(f.serialNumber)}`}
                             </span>
-                            {f.factorNumber && (
-                              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                {f.factorNumber}
-                              </span>
-                            )}
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                              #{formatNumber(f.serialNumber)}
+                            </span>
                             <FilterableStatusPill
                               status={f.status}
                               active={activeFilter.status === f.status}
@@ -1049,6 +1117,28 @@ export function CompanyDetail({
                               active={activeFilter.balanceState === getFactorBalanceState(f)}
                               onClick={handleToggleBalance}
                             />
+                            {hasNotes && (
+                              <HasNoteBadge
+                                active={activeFilter.hasNotesOnly}
+                                onClick={() =>
+                                  setActiveFilter({
+                                    ...activeFilter,
+                                    hasNotesOnly: !activeFilter.hasNotesOnly,
+                                  })
+                                }
+                              />
+                            )}
+                            {isDup && (
+                              <DuplicateBadge
+                                active={activeFilter.duplicatesOnly}
+                                onClick={() =>
+                                  setActiveFilter({
+                                    ...activeFilter,
+                                    duplicatesOnly: !activeFilter.duplicatesOnly,
+                                  })
+                                }
+                              />
+                            )}
                           </div>
                           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             <div>{formatDateShort(f.date)}</div>
@@ -1066,7 +1156,12 @@ export function CompanyDetail({
                       </div>
 
                       <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">{f.items || '—'}</p>
-                      {f.notes && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{f.notes}</p>}
+                      {hasNotes && (
+                        <p className="mt-1 flex items-center gap-1 text-xs font-medium text-red-700 dark:text-red-300">
+                          <StickyNote className="h-3.5 w-3.5 shrink-0" />
+                          <span>{f.notes}</span>
+                        </p>
+                      )}
 
                       <div className="mt-3 grid grid-cols-1 gap-1.5 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-800/60 sm:grid-cols-3 sm:gap-2">
                         <div>
@@ -1102,7 +1197,7 @@ export function CompanyDetail({
                             />
                             {f.overpaidAmount > 0.005 && (
                               <div className="mt-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
-                                {tr('اضافه‌پرداخت:', 'Overpaid:')} {formatToman(f.overpaidAmount)}
+                                +{formatPrimary(f.overpaidAmount)}
                               </div>
                             )}
                           </div>

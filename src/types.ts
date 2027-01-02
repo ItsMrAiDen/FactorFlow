@@ -233,18 +233,52 @@ export interface CustomDateRange {
   to: string;   // YYYY-MM-DD
 }
 
+export type CurrencyUnit = 'toman' | 'rial';
+
+export interface SuggestionItem {
+  id: string;
+  text: string;
+  status: 'open' | 'done';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DeletedEntryKind = 'company' | 'factor' | 'payment';
+
+export interface DeletedEntry {
+  id: string;
+  kind: DeletedEntryKind;
+  label: string;
+  detail: string;
+  deletedAt: string;
+  department?: DepartmentId;
+  companies: Company[];
+  factors: Factor[];
+  payments: Payment[];
+  receipts: ReceiptImage[];
+}
+
 export type FactorSortMode =
+  | 'factor_num_desc'
+  | 'factor_num_asc'
   | 'date_desc'
   | 'date_asc'
   | 'amount_desc'
   | 'amount_asc'
   | 'remaining_desc'
+  | 'remaining_asc'
   | 'paid_desc'
+  | 'paid_asc'
   | 'serial_desc'
-  | 'company_asc';
+  | 'serial_asc'
+  | 'company_asc'
+  | 'company_desc'
+  | 'status_asc'
+  | 'direction_asc';
 
 export type AppView =
   | { kind: 'departments' }
+  | { kind: 'factors' }
   | { kind: 'stats'; scope: StatsScope }
   | { kind: 'settlements'; department?: DepartmentId | 'all' }
   | { kind: 'directory'; department: DepartmentId }

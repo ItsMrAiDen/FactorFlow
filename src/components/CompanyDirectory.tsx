@@ -38,6 +38,7 @@ interface CompanyDirectoryProps {
   summary: DepartmentSummary;
   companies: CompanyComputed[];
   factors: FactorComputed[];
+  allFactors?: FactorComputed[];
   activeTab: 'companies' | 'factors';
   factorFilters: FactorFilterState;
   onTabChange: (tab: 'companies' | 'factors') => void;
@@ -63,6 +64,7 @@ export function CompanyDirectory({
   summary,
   companies,
   factors,
+  allFactors,
   activeTab,
   factorFilters,
   onTabChange,
@@ -117,7 +119,7 @@ export function CompanyDirectory({
       : 0;
 
   return (
-    <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-6">
+    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-5 sm:py-6">
       {/* Top Heading Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
@@ -350,6 +352,7 @@ export function CompanyDirectory({
           department={department}
           companies={companies}
           factors={factors}
+          allFactors={allFactors}
           filterState={factorFilters}
           onFilterStateChange={onFactorFiltersChange}
           onOpenFactor={onOpenFactor}

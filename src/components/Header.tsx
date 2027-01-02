@@ -10,9 +10,11 @@ import {
   RefreshCw,
   Settings,
   Sparkles,
+  Trash2,
   Wallet,
 } from 'lucide-react';
 import type { DepartmentId, StorageMode } from '../types';
+import { useCurrency } from '../lib/currency';
 import { getDepartmentMeta, useLang } from '../lib/i18n';
 import { formatNumber } from '../lib/format';
 import { LangToggleButton } from './LangToggleButton';
@@ -20,16 +22,20 @@ import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface HeaderProps {
   activeDepartment: DepartmentId | null;
+  allFactorsActive: boolean;
   statsActive: boolean;
   settlementsActive: boolean;
+  deletedCount?: number;
   storageMode: StorageMode;
   accountLabel?: string | null;
   pendingSyncCount?: number;
   syncing?: boolean;
   showLockButton: boolean;
   onGoHome: () => void;
+  onOpenAllFactors: () => void;
   onOpenStats: () => void;
   onOpenSettlements: () => void;
+  onOpenTrash?: () => void;
   onSwitchDepartment: (target: DepartmentId) => void;
   onSyncNow?: () => void;
   onOpenSettings: () => void;
@@ -38,22 +44,27 @@ interface HeaderProps {
 
 export function Header({
   activeDepartment,
+  allFactorsActive,
   statsActive,
   settlementsActive,
+  deletedCount = 0,
   storageMode,
   accountLabel,
   pendingSyncCount = 0,
   syncing = false,
   showLockButton,
   onGoHome,
+  onOpenAllFactors,
   onOpenStats,
   onOpenSettlements,
+  onOpenTrash,
   onSwitchDepartment,
   onSyncNow,
   onOpenSettings,
   onLock,
 }: HeaderProps) {
   const { lang, tr } = useLang();
+  const { isRial, toggleUnit } = useCurrency();
   const otherDepartment: DepartmentId | null =
     activeDepartment === 'medicine'
       ? 'cosmetics'
@@ -65,7 +76,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 px-2.5 py-1.5 sm:px-6 sm:py-0">
+      <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 px-2.5 py-1.5 sm:px-5 sm:py-0">
         {/* Brand + Active Department Badge */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
@@ -172,15 +183,62 @@ export function Header({
             </span>
           )}
 
+          <button
+            type="button"
+            id="header-currency-toggle"
+            onClick={toggleUnit}
+            aria-label={
+              isRial
+                ? tr('نمایش و ورود به ریال — کلیک برای تغییر به تومان', 'Displaying in Rial — click to switch to Toman')
+                : tr('نمایش و ورود به تومان — کلیک برای تغییر به ریال', 'Displaying in Toman — click to switch to Rial')
+            }
+            title={
+              isRial
+                ? tr('واحد فعال: ریال (کلیک برای تومان)', 'Active unit: Rial (click for Toman)')
+                : tr('واحد فعال: تومان (کلیک برای ریال)', 'Active unit: Toman (click for Rial)')
+            }
+            className={`inline-flex min-h-9 items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition-colors sm:px-2.5 ${
+              isRial
+                ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+            }`}
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5 opacity-70" />
+            <span>{isRial ? tr('ریال', 'Rial') : tr('تومان', 'Toman')}</span>
+          </button>
+
           <ThemeToggleButton compactOnMobile />
           <LangToggleButton />
+
+          <button
+            type="button"
+            id="header-all-factors-btn"
+            onClick={onOpenAllFactors}
+            aria-current={allFactorsActive ? 'page' : undefined}
+            aria-pressed={allFactorsActive}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 sm:text-sm ${
+              allFactorsActive
+                ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600 dark:text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+            }`}
+            aria-label={tr('همه فاکتورها', 'All Factors')}
+            title={tr(
+              'مشاهده همه فاکتورهای دارو و آرایشی‌بهداشتی',
+              'View every factor across Medicine and Cosmetics'
+            )}
+          >
+            <Receipt
+              className={`h-4 w-4 ${allFactorsActive ? 'text-white' : 'text-teal-700 dark:text-teal-400'}`}
+            />
+            <span className="hidden lg:inline">{tr('فاکتورها', 'Factors')}</span>
+          </button>
 
           <button
             type="button"
             onClick={onOpenSettlements}
             aria-current={settlementsActive ? 'page' : undefined}
             aria-pressed={settlementsActive}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 sm:text-sm ${
               settlementsActive
                 ? 'border-emerald-700 bg-emerald-700 text-white dark:border-emerald-500 dark:bg-emerald-600 dark:text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
@@ -194,7 +252,7 @@ export function Header({
             <Wallet
               className={`h-4 w-4 ${settlementsActive ? 'text-white' : 'text-emerald-700 dark:text-emerald-400'}`}
             />
-            <span className="hidden sm:inline">{tr('تسویه‌ها', 'Settlements')}</span>
+            <span className="hidden lg:inline">{tr('تسویه‌ها', 'Settlements')}</span>
           </button>
 
           <button
@@ -202,7 +260,7 @@ export function Header({
             onClick={onOpenStats}
             aria-current={statsActive ? 'page' : undefined}
             aria-pressed={statsActive}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 sm:text-sm ${
               statsActive
                 ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-500 dark:bg-teal-600 dark:text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
@@ -214,8 +272,25 @@ export function Header({
             )}
           >
             <ChartColumn className={`h-4 w-4 ${statsActive ? 'text-white' : 'text-slate-600 dark:text-slate-300'}`} />
-            <span className="hidden sm:inline">{tr('آمار', 'Analytics')}</span>
+            <span className="hidden lg:inline">{tr('آمار', 'Analytics')}</span>
           </button>
+
+          {deletedCount > 0 && onOpenTrash && (
+            <button
+              type="button"
+              id="header-trash-btn"
+              onClick={onOpenTrash}
+              aria-label={tr('حذف‌شده‌های اخیر', 'Recently Deleted')}
+              title={tr(
+                `${formatNumber(deletedCount)} مورد در حذف‌شده‌های اخیر`,
+                `${deletedCount} item${deletedCount > 1 ? 's' : ''} in Recently Deleted`
+              )}
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2 py-1.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span className="tabular-nums">{formatNumber(deletedCount)}</span>
+            </button>
+          )}
 
           <button
             type="button"

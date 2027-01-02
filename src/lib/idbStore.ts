@@ -10,7 +10,7 @@ import type {
 } from '../types';
 
 const DB_NAME = 'factorflow_db_v1';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 const STORES = {
   companies: 'companies',
@@ -22,6 +22,7 @@ const STORES = {
   cloudSnapshots: 'cloudSnapshots',
   syncOutbox: 'syncOutbox',
   cloudReceipts: 'cloudReceipts',
+  meta: 'meta',
 } as const;
 
 export interface CloudSnapshotCache extends StoreSnapshot {
@@ -86,6 +87,9 @@ function openDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORES.cloudReceipts)) {
         const s = db.createObjectStore(STORES.cloudReceipts, { keyPath: 'key' });
         s.createIndex('uid', 'uid', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORES.meta)) {
+        db.createObjectStore(STORES.meta, { keyPath: 'key' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -415,6 +419,21 @@ export const idbStore = {
           receipt: r,
         } satisfies CloudReceiptEntry);
       }
+    });
+  },
+
+  async getMeta<T>(key: string): Promise<T | null> {
+    const db = await openDB();
+    const tx = db.transaction([STORES.meta], 'readonly');
+    const row = await reqToPromise<{ key: string; value: T } | undefined>(
+      tx.objectStore(STORES.meta).get(key)
+    );
+    return row ? row.value : null;
+  },
+
+  async putMeta<T>(key: string, value: T): Promise<void> {
+    await runTx([STORES.meta], 'readwrite', (tx) => {
+      tx.objectStore(STORES.meta).put({ key, value });
     });
   },
 };

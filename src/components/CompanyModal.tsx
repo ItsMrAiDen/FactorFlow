@@ -8,6 +8,7 @@ import {
 } from '../types';
 import { ModalShell } from './ModalShell';
 import { getCompanyRoleLabel, getDepartmentMeta, useLang } from '../lib/i18n';
+import { handleRapidFormKeyDown } from '../lib/keyboardNav';
 
 interface CompanyModalProps {
   open: boolean;
@@ -102,7 +103,11 @@ export function CompanyModal({
         </div>
       }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        onKeyDown={handleRapidFormKeyDown}
+        className="space-y-4 p-5"
+      >
         <div>
           <label htmlFor="co-name" className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
             {tr('نام', 'Name')} <span className="text-red-600 dark:text-red-400">*</span>

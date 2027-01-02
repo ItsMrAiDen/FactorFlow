@@ -8,6 +8,7 @@ import {
   Download,
   Loader2,
   Pill,
+  Receipt,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -29,6 +30,7 @@ interface DepartmentSelectorProps {
   hasAnyData: boolean;
   hasSampleData: boolean;
   onSelect: (department: DepartmentId) => void;
+  onOpenAllFactors: () => void;
   onOpenStats: () => void;
   onOpenSettlements: () => void;
   onLoadSampleData: () => void;
@@ -44,6 +46,7 @@ export function DepartmentSelector({
   hasAnyData,
   hasSampleData,
   onSelect,
+  onOpenAllFactors,
   onOpenStats,
   onOpenSettlements,
   onLoadSampleData,
@@ -162,15 +165,27 @@ export function DepartmentSelector({
             )}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenStats}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-slate-800"
-        >
-          <ChartColumn className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-          <span>{tr('داشبورد آمار و تحلیل', 'Analytics Dashboard')}</span>
-          <ForwardArrow className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="home-all-factors-btn"
+            onClick={onOpenAllFactors}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-900 shadow-xs transition-colors hover:border-teal-300 hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/60"
+          >
+            <Receipt className="h-4 w-4" />
+            <span>{tr('همه فاکتورها', 'All Factors')}</span>
+            <ForwardArrow className="h-4 w-4 opacity-70" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenStats}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+          >
+            <ChartColumn className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <span>{tr('داشبورد آمار و تحلیل', 'Analytics Dashboard')}</span>
+            <ForwardArrow className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+          </button>
+        </div>
       </div>
 
       {/* Two Department Cards */}

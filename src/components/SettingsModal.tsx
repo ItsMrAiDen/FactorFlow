@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  ArrowLeftRight,
   CheckCircle2,
   Cloud,
   Database,
@@ -24,10 +25,12 @@ import {
 import {
   type BackupReason,
   type BackupSummary,
+  type DeletedEntry,
   type DepartmentId,
   type StorageMode,
   type StoreSnapshot,
 } from '../types';
+import { useCurrency } from '../lib/currency';
 import {
   clearStoredPin,
   hasStoredPin,
@@ -65,16 +68,18 @@ const BACKUP_REASON_STYLES: Record<BackupReason, string> = {
   'pre-import': 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
 };
 
-type SettingsTab = 'security' | 'ai' | 'backups' | 'sample';
+export type SettingsTab = 'security' | 'ai' | 'backups' | 'trash' | 'sample';
 
 interface SettingsModalProps {
   open: boolean;
+  initialTab?: SettingsTab;
   storageMode: StorageMode;
   cloudAvailable: boolean;
   cloudUser: CloudUser | null;
   pendingSyncCount?: number;
   syncing?: boolean;
   snapshot: StoreSnapshot;
+  deletedItems: DeletedEntry[];
   hasSampleData: boolean;
   hasAnyData: boolean;
   backupVersion: number;
@@ -89,16 +94,22 @@ interface SettingsModalProps {
   onImportBundle: (rawJson: string, replaceExisting: boolean) => Promise<void>;
   onCreateBackup: () => Promise<BackupSummary>;
   onRestoreBackup: (id: string) => Promise<void>;
+  onRestoreDeleted: (id: string) => Promise<void>;
+  onPermanentDelete: (id: string) => Promise<void>;
+  onEmptyTrash: () => Promise<void>;
+  onConvertCurrency: (mode: 'rial_to_toman' | 'toman_to_rial') => Promise<void>;
 }
 
 export function SettingsModal({
   open,
+  initialTab = 'security',
   storageMode,
   cloudAvailable,
   cloudUser,
   pendingSyncCount = 0,
   syncing = false,
   snapshot,
+  deletedItems,
   hasSampleData,
   hasAnyData,
   backupVersion,
@@ -113,11 +124,19 @@ export function SettingsModal({
   onImportBundle,
   onCreateBackup,
   onRestoreBackup,
+  onRestoreDeleted,
+  onPermanentDelete,
+  onEmptyTrash,
+  onConvertCurrency,
 }: SettingsModalProps) {
   const { lang, tr } = useLang();
+  const { unit, setUnit, formatPrimary } = useCurrency();
   const { preference, setTheme, resetThemeToSystem } = useTheme();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [activeTab, setActiveTab] = useState<SettingsTab>('security');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [currencyConfirm, setCurrencyConfirm] = useState<'rial_to_toman' | 'toman_to_rial' | null>(null);
+  const [trashBusyId, setTrashBusyId] = useState<string | null>(null);
+  const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
 
   // Local self-backup state
   const [backups, setBackups] = useState<BackupSummary[]>([]);
@@ -175,7 +194,10 @@ export function SettingsModal({
     setDataMsg(null);
     setBackupMsg(null);
     setRestoreCandidateId(null);
-  }, [open]);
+    setCurrencyConfirm(null);
+    setConfirmEmptyTrash(false);
+    setActiveTab(initialTab);
+  }, [open, initialTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -491,11 +513,17 @@ export function SettingsModal({
     }
   };
 
-  const tabs: Array<{ id: SettingsTab; label: string; icon: typeof KeyRound }> = [
+  const tabs: Array<{ id: SettingsTab; label: string; icon: typeof KeyRound; badge?: number }> = [
     { id: 'security', label: tr('حساب و امنیت', 'Account & Security'), icon: KeyRound },
     { id: 'ai', label: tr('هوش مصنوعی', 'AI Scanner'), icon: Sparkles },
-    { id: 'backups', label: tr('پشتیبان و خروجی', 'Backups & Export'), icon: Database },
-    { id: 'sample', label: tr('داده‌های آزمایشی و بازنشانی', 'Test Data & Reset'), icon: ShieldCheck },
+    { id: 'backups', label: tr('پشتیبان و واحد پول', 'Backups & Currency'), icon: Database },
+    {
+      id: 'trash',
+      label: tr('حذف‌شده‌های اخیر', 'Recently Deleted'),
+      icon: Trash2,
+      badge: deletedItems.length || undefined,
+    },
+    { id: 'sample', label: tr('داده آزمایشی و بازنشانی', 'Test Data & Reset'), icon: ShieldCheck },
   ];
 
   return (
@@ -541,6 +569,17 @@ export function SettingsModal({
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{tab.label}</span>
+                {tab.badge !== undefined && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      active
+                        ? 'bg-white/25 text-white'
+                        : 'bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300'
+                    }`}
+                  >
+                    {formatNumber(tab.badge)}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1162,6 +1201,158 @@ export function SettingsModal({
 
         {activeTab === 'backups' && (
           <>
+            {/* Currency Unit & Account Rial->Toman Conversion Fixer */}
+            <section className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-900/70 dark:bg-amber-950/25">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <ArrowLeftRight className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {tr('واحد نمایش / ورود (تومان ↔ ریال)', 'Currency Unit (Toman ↔ Rial)')}
+                    </h3>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                    {tr(
+                      'تغییر واحد فقط نحوه نمایش و ورود را عوض می‌کند؛ ارقام ذخیره‌شده بدون تغییر می‌مانند.',
+                      'Switching this unit changes how amounts are displayed and typed without modifying stored numbers.'
+                    )}
+                  </p>
+                </div>
+                <div className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-950">
+                  <button
+                    type="button"
+                    aria-pressed={unit === 'toman'}
+                    onClick={() => setUnit('toman')}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                      unit === 'toman'
+                        ? 'bg-white text-teal-800 shadow-xs dark:bg-slate-800 dark:text-teal-300'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {tr('تومان', 'Toman')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={unit === 'rial'}
+                    onClick={() => setUnit('rial')}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                      unit === 'rial'
+                        ? 'bg-white text-amber-800 shadow-xs dark:bg-slate-800 dark:text-amber-300'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {tr('ریال', 'Rial')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-3 border-t border-amber-200/70 pt-3 dark:border-amber-900/60">
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  {tr(
+                    'اصلاح حسابی که اشتباهاً به ریال وارد شده (تقسیم همه مبالغ بر ۱۰)',
+                    'Fix Account Entered in Rial (Convert Existing Data ÷ 10)'
+                  )}
+                </h4>
+                <p className="mt-1 text-[11px] leading-5 text-slate-600 dark:text-slate-300">
+                  {tr(
+                    'اگر فاکتورها و پرداخت‌های این حساب قبلاً با یک صفر اضافه (ریال) وارد شده‌اند، این دکمه همه مبالغ را بر ۱۰ تقسیم می‌کند تا درست به تومان ثبت شوند. پیش از تبدیل، پشتیبان ایمنی خودکار ذخیره می‌شود.',
+                    'If factors and payments were entered with an extra zero (in Rial), divide every stored amount by 10 to convert them cleanly to Toman. A safety snapshot is automatically saved first.'
+                  )}
+                </p>
+
+                {!currencyConfirm ? (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      id="settings-convert-rial-to-toman"
+                      disabled={busy || (snapshot.factors.length === 0 && snapshot.payments.length === 0)}
+                      onClick={() => setCurrencyConfirm('rial_to_toman')}
+                      className="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      {tr('تبدیل ریال به تومان (÷ ۱۰)', 'Convert Rial → Toman (÷ 10)')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || (snapshot.factors.length === 0 && snapshot.payments.length === 0)}
+                      onClick={() => setCurrencyConfirm('toman_to_rial')}
+                      className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {tr('تبدیل معکوس (× ۱۰)', 'Reverse Convert (× 10)')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-2.5 rounded-lg border border-amber-300 bg-white p-3 text-xs dark:border-amber-700 dark:bg-slate-900">
+                    <p className="font-semibold text-slate-800 dark:text-slate-100">
+                      {currencyConfirm === 'rial_to_toman'
+                        ? tr(
+                            `آیا مطمئنید؟ همه ${formatNumber(snapshot.factors.length)} فاکتور و ${formatNumber(snapshot.payments.length)} پرداخت بر ۱۰ تقسیم می‌شوند (یک صفر حذف می‌شود).`,
+                            `Confirm: Divide all ${snapshot.factors.length} factors and ${snapshot.payments.length} payments by 10 (removes one trailing zero).`
+                          )
+                        : tr(
+                            `آیا مطمئنید؟ همه ${formatNumber(snapshot.factors.length)} فاکتور و ${formatNumber(snapshot.payments.length)} پرداخت در ۱۰ ضرب می‌شوند.`,
+                            `Confirm: Multiply all ${snapshot.factors.length} factors and ${snapshot.payments.length} payments by 10.`
+                          )}
+                    </p>
+                    {snapshot.factors[0] && (
+                      <p className="mt-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                        {tr('نمونه:', 'Example:')} {formatPrimary(snapshot.factors[0].totalAmount)} →{' '}
+                        {formatPrimary(
+                          currencyConfirm === 'rial_to_toman'
+                            ? Math.round(snapshot.factors[0].totalAmount / 10)
+                            : Math.round(snapshot.factors[0].totalAmount * 10)
+                        )}
+                      </p>
+                    )}
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          setDataMsg(null);
+                          try {
+                            await onConvertCurrency(currencyConfirm);
+                            setCurrencyConfirm(null);
+                            setDataMsg({
+                              kind: 'ok',
+                              text:
+                                currencyConfirm === 'rial_to_toman'
+                                  ? tr(
+                                      'همه مبالغ با موفقیت بر ۱۰ تقسیم و به تومان اصلاح شدند (پشتیبان ایمنی قبل از تغییر ذخیره شد).',
+                                      'Converted all amounts from Rial to Toman (÷ 10). Pre-conversion backup saved.'
+                                    )
+                                  : tr(
+                                      'همه مبالغ در ۱۰ ضرب شدند (پشتیبان ایمنی قبل از تغییر ذخیره شد).',
+                                      'Multiplied all amounts by 10. Pre-conversion backup saved.'
+                                    ),
+                            });
+                          } catch (err) {
+                            setDataMsg({
+                              kind: 'err',
+                              text: err instanceof Error ? err.message : tr('تبدیل ناموفق بود.', 'Conversion failed.'),
+                            });
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                      >
+                        {tr('بله، انجام شود', 'Yes, Convert Now')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setCurrencyConfirm(null)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {tr('انصراف', 'Cancel')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+
             {/* Local Self-Backup Section */}
             <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1409,6 +1600,152 @@ export function SettingsModal({
               </div>
             </section>
           </>
+        )}
+
+        {activeTab === 'trash' && (
+          <section className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {tr('حذف‌شده‌های اخیر (سطل زباله)', 'Recently Deleted')}
+                  </h3>
+                </div>
+                <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                  {tr(
+                    'هر شرکت، فاکتور یا پرداختی که حذف می‌کنید ابتدا به این بخش می‌آید تا بتوانید آن را بازیابی یا برای همیشه حذف کنید.',
+                    'Deleted companies, factors, and settlements land here first so you can restore or permanently delete them anytime.'
+                  )}
+                </p>
+              </div>
+              {deletedItems.length > 0 && !confirmEmptyTrash && (
+                <button
+                  type="button"
+                  disabled={trashBusyId !== null}
+                  onClick={() => setConfirmEmptyTrash(true)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{tr('خالی‌کردن سطل زباله', 'Empty Trash')}</span>
+                </button>
+              )}
+            </div>
+
+            {confirmEmptyTrash && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200">
+                <span className="font-semibold">
+                  {tr(
+                    `همه ${formatNumber(deletedItems.length)} مورد برای همیشه پاک شوند؟`,
+                    `Permanently delete all ${deletedItems.length} item(s)?`
+                  )}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={trashBusyId !== null}
+                    onClick={async () => {
+                      setTrashBusyId('all');
+                      try {
+                        await onEmptyTrash();
+                        setConfirmEmptyTrash(false);
+                      } finally {
+                        setTrashBusyId(null);
+                      }
+                    }}
+                    className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-700"
+                  >
+                    {tr('بله، پاک شوند', 'Delete Permanently')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmEmptyTrash(false)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {tr('انصراف', 'Cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {deletedItems.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
+                {tr('سطل زباله خالی است.', 'Recently Deleted is empty.')}
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {deletedItems.map((entry) => {
+                  const isBusy = trashBusyId === entry.id || trashBusyId === 'all';
+                  const kindLabel =
+                    entry.kind === 'company'
+                      ? tr('شرکت', 'Company')
+                      : entry.kind === 'factor'
+                        ? tr('فاکتور', 'Factor')
+                        : tr('پرداخت تسویه', 'Settlement');
+                  return (
+                    <li
+                      key={entry.id}
+                      className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                            {kindLabel}
+                          </span>
+                          <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+                            {entry.label}
+                          </span>
+                        </div>
+                        {entry.detail && (
+                          <p className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-slate-300">
+                            {entry.detail}
+                          </p>
+                        )}
+                        <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                          {tr('حذف‌شده در:', 'Deleted:')} {formatDateTimeShort(entry.deletedAt)}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            setTrashBusyId(entry.id);
+                            try {
+                              await onRestoreDeleted(entry.id);
+                            } finally {
+                              setTrashBusyId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>{tr('بازیابی', 'Restore')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            setTrashBusyId(entry.id);
+                            try {
+                              await onPermanentDelete(entry.id);
+                            } finally {
+                              setTrashBusyId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/70 dark:bg-slate-900 dark:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>{tr('حذف دائمی', 'Delete')}</span>
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         )}
 
         {activeTab === 'sample' && (

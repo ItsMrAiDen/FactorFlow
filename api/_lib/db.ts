@@ -116,6 +116,28 @@ export async function ensureSchema(): Promise<void> {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (user_id, id)
       );
+
+      CREATE TABLE IF NOT EXISTS ff_suggestions (
+        user_id TEXT NOT NULL REFERENCES ff_users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        text TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ff_suggestions_user ON ff_suggestions (user_id);
+
+      CREATE TABLE IF NOT EXISTS ff_deleted_items (
+        user_id TEXT NOT NULL REFERENCES ff_users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        payload JSONB NOT NULL,
+        deleted_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_ff_deleted_items_user ON ff_deleted_items (user_id);
     `);
   })().catch((err) => {
     schemaReadyPromise = null;

@@ -7,15 +7,16 @@ import {
   type PaymentMethod,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
+import { useCurrency } from '../lib/currency';
 import {
   formatDateShort,
   formatNumber,
-  formatRial,
-  formatToman,
   roundCurrency,
   todayISO,
 } from '../lib/format';
 import { getBalanceStateLabel, getPaymentMethodLabel, useLang } from '../lib/i18n';
+import { handleRapidFormKeyDown } from '../lib/keyboardNav';
+import { AmountInput } from './AmountInput';
 import { JalaliDateInput } from './JalaliDateInput';
 import { Money } from './Money';
 
@@ -47,6 +48,7 @@ export function SettlementsPanel({
   onDeletePayment,
 }: SettlementsPanelProps) {
   const { lang, tr } = useLang();
+  const { formatPrimary } = useCurrency();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [datePaid, setDatePaid] = useState(todayISO());
   const [amount, setAmount] = useState('');
@@ -57,7 +59,10 @@ export function SettlementsPanel({
   const [saving, setSaving] = useState(false);
 
   const formRef = useRef<HTMLFormElement | null>(null);
-  const amountInputRef = useRef<HTMLInputElement | null>(null);
+  const focusAmount = () => {
+    const el = document.getElementById(`${idPrefix}pay-amount-${factor.id}`);
+    el?.focus();
+  };
 
   useEffect(() => {
     if (!highlightedPaymentId) return;
@@ -96,7 +101,7 @@ export function SettlementsPanel({
     setError('');
     setTimeout(() => {
       formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      amountInputRef.current?.focus();
+      focusAmount();
     }, 50);
   };
 
@@ -107,7 +112,7 @@ export function SettlementsPanel({
     setError('');
     setTimeout(() => {
       formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      amountInputRef.current?.focus();
+      focusAmount();
     }, 50);
   };
 
@@ -117,8 +122,8 @@ export function SettlementsPanel({
     if (!Number.isFinite(numeric) || numeric <= 0) {
       setError(
         tr(
-          `مبلغ پرداخت معتبری بزرگ‌تر از ${formatToman(0)} وارد کنید.`,
-          `Enter a valid payment amount greater than ${formatToman(0)}.`
+          `مبلغ پرداخت معتبری بزرگ‌تر از ${formatPrimary(0)} وارد کنید.`,
+          `Enter a valid payment amount greater than ${formatPrimary(0)}.`
         )
       );
       return;
@@ -148,7 +153,6 @@ export function SettlementsPanel({
     }
   };
 
-  const amountNumber = Number(amount);
   const balanceState = getFactorBalanceState(factor);
   const isOverpaid = factor.overpaidAmount > 0.005;
 
@@ -174,7 +178,7 @@ export function SettlementsPanel({
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span>
-              {tr('تسویه باقیمانده', 'Settle Remaining')} ({formatToman(factor.remainingAmount)})
+              {tr('تسویه باقیمانده', 'Settle Remaining')} ({formatPrimary(factor.remainingAmount)})
             </span>
           </button>
         )}
@@ -309,6 +313,7 @@ export function SettlementsPanel({
       <form
         ref={formRef}
         onSubmit={(e) => void handleSubmit(e)}
+        onKeyDown={handleRapidFormKeyDown}
         className="mt-3 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
       >
         <div className="mb-2 flex items-center justify-between">
@@ -348,29 +353,15 @@ export function SettlementsPanel({
               htmlFor={`${idPrefix}pay-amount-${factor.id}`}
               className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300"
             >
-              {tr('مبلغ (تومان)', 'Amount (Toman)')}
+              {tr('مبلغ', 'Amount')}
             </label>
-            <input
-              ref={amountInputRef}
+            <AmountInput
               id={`${idPrefix}pay-amount-${factor.id}`}
-              type="number"
-              step="1"
-              min="1"
               required
+              compact
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={
-                factor.remainingAmount > 0
-                  ? formatNumber(Math.round(factor.remainingAmount))
-                  : '0'
-              }
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
+              onChange={setAmount}
             />
-            {Number.isFinite(amountNumber) && amountNumber > 0 && (
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(amountNumber)}
-              </p>
-            )}
           </div>
 
           <div>

@@ -6,6 +6,7 @@ import type {
   Company,
   CompanyComputed,
   CompanyRole,
+  DeletedEntry,
   DepartmentId,
   Factor,
   FactorComputed,
@@ -17,6 +18,7 @@ import type {
   QuickImportResult,
   ReceiptImage,
   StoreSnapshot,
+  SuggestionItem,
 } from './types';
 import {
   getLocalOnlyOverride,
@@ -42,6 +44,16 @@ import {
 import { formatNumber, generateId, roundCurrency } from './lib/format';
 import { cleanCompanyName, findMatchingCompany, inferCompanyRole } from './lib/aiImport';
 import { computeCompanies, computeDepartmentSummary, computeFactors } from './lib/compute';
+import { CurrencyProvider } from './lib/currency';
+import { buildDuplicateFactorIds } from './lib/duplicates';
+import {
+  clearDeletedEntries,
+  deleteSuggestionItem,
+  loadExtras,
+  removeDeletedEntry,
+  saveDeletedEntry,
+  saveSuggestionList,
+} from './lib/extrasStore';
 import {
   exportJsonBackup,
   parseImportBundle,
@@ -72,6 +84,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { PinLockScreen } from './components/PinLockScreen';
 import { Header } from './components/Header';
 import { DepartmentSelector } from './components/DepartmentSelector';
+import { AllFactorsView } from './components/AllFactorsView';
 import { CompanyDirectory } from './components/CompanyDirectory';
 import { CompanyDetail, type CompanyFocusTarget } from './components/CompanyDetail';
 import { CompanyModal } from './components/CompanyModal';
@@ -79,7 +92,8 @@ import { FactorDetailModal } from './components/FactorDetailModal';
 import { FactorModal } from './components/FactorModal';
 import { QuickImportModal } from './components/QuickImportModal';
 import { ReceiptPreviewModal } from './components/ReceiptPreviewModal';
-import { SettingsModal } from './components/SettingsModal';
+import { SettingsModal, type SettingsTab } from './components/SettingsModal';
+import { SuggestionBox } from './components/SuggestionBox';
 import { ConfirmModal } from './components/ConfirmModal';
 import { StatsDashboard } from './components/StatsDashboard';
 import { SettlementsDirectory } from './components/SettlementsDirectory';
@@ -118,6 +132,11 @@ export default function App() {
   const [companyFiltersById, setCompanyFiltersById] = useState<Record<string, FactorFilterState>>(
     {}
   );
+  const [allFactorsFilter, setAllFactorsFilter] = useState<FactorFilterState>(() =>
+    defaultFactorFilterState('factor_num_desc')
+  );
+  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
+  const [deletedItems, setDeletedItems] = useState<DeletedEntry[]>([]);
   const [snapshot, setSnapshot] = useState<StoreSnapshot>(EMPTY_SNAPSHOT);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -126,6 +145,7 @@ export default function App() {
 
   // Modals state
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('security');
   const [companyModal, setCompanyModal] = useState<{
     open: boolean;
     department: DepartmentId;
@@ -384,6 +404,24 @@ export default function App() {
     };
   }, [readyForData, storageMode, cloudUser, syncCloudData]);
 
+  // Load account-synced suggestions & recently deleted items
+  useEffect(() => {
+    if (!readyForData) return;
+    let active = true;
+    loadExtras(storageMode, backupOwnerId)
+      .then((res) => {
+        if (!active) return;
+        setSuggestions(res.suggestions);
+        setDeletedItems(res.deletedItems);
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      active = false;
+    };
+  }, [readyForData, storageMode, backupOwnerId]);
+
   // Automatic local self-backup scoped to active owner
   const autoBackupReady = readyForData && !loading && !loadError;
   useEffect(() => {
@@ -521,6 +559,11 @@ export default function App() {
     [snapshot.factors, snapshot.payments]
   );
 
+  const duplicateFactorIds = useMemo(
+    () => buildDuplicateFactorIds(computedFactors),
+    [computedFactors]
+  );
+
   const medicineSummary = useMemo(
     () => computeDepartmentSummary(snapshot.companies, computedFactors, 'medicine'),
     [snapshot.companies, computedFactors]
@@ -532,7 +575,10 @@ export default function App() {
   );
 
   const activeDepartment: DepartmentId | null =
-    view.kind === 'departments' || view.kind === 'stats' || view.kind === 'settlements'
+    view.kind === 'departments' ||
+    view.kind === 'stats' ||
+    view.kind === 'settlements' ||
+    view.kind === 'factors'
       ? null
       : view.department;
 
@@ -667,19 +713,49 @@ export default function App() {
       direction: FactorDirection;
       totalAmount: number;
       notes: string;
+      department?: DepartmentId;
+      companyId?: string;
     },
     receipt: ReceiptImage | null,
     removeExistingReceipt: boolean
   ) => {
     const editing = factorModal.editing;
-    const targetCompany = editing
+    const baseCompany = editing
       ? snapshot.companies.find((c) => c.id === editing.companyId) ?? activeCompany
       : activeCompany;
-    if (!targetCompany) return;
+    if (!baseCompany) return;
     const now = new Date().toISOString();
-    const factorId = editing?.id ?? generateId('fa');
 
-    const finalReceipt = receipt ? { ...receipt, id: factorId } : null;
+    const targetDept: DepartmentId = data.department ?? baseCompany.department;
+    let targetCompany: Company | undefined = data.companyId
+      ? snapshot.companies.find((c) => c.id === data.companyId && c.department === targetDept)
+      : undefined;
+    let createdTargetCompany: Company | null = null;
+
+    if (!targetCompany) {
+      if (targetDept === baseCompany.department) {
+        targetCompany = baseCompany;
+      } else {
+        targetCompany = findMatchingCompany(snapshot.companies, baseCompany.name, targetDept) ?? undefined;
+        if (!targetCompany) {
+          targetCompany = {
+            id: generateId('co'),
+            department: targetDept,
+            name: baseCompany.name,
+            role: baseCompany.role,
+            phone: baseCompany.phone,
+            notes: baseCompany.notes,
+            createdAt: now,
+            updatedAt: now,
+          };
+          createdTargetCompany = targetCompany;
+          await storage.saveCompany(targetCompany);
+        }
+      }
+    }
+
+    const factorId = editing?.id ?? generateId('fa');
+    const finalReceipt = receipt ? { ...receipt, id: factorId, department: targetDept } : null;
     const hasReceipt = finalReceipt
       ? true
       : removeExistingReceipt
@@ -694,7 +770,13 @@ export default function App() {
     const factor: Factor = editing
       ? {
           ...editing,
-          ...data,
+          factorNumber: data.factorNumber,
+          date: data.date,
+          items: data.items,
+          direction: data.direction,
+          notes: data.notes,
+          department: targetDept,
+          companyId: targetCompany.id,
           serialNumber: editing.serialNumber,
           totalAmount: roundCurrency(data.totalAmount),
           hasReceipt,
@@ -703,10 +785,14 @@ export default function App() {
         }
       : {
           id: factorId,
-          department: targetCompany.department,
+          department: targetDept,
           companyId: targetCompany.id,
           serialNumber: getNextSerialNumber(snapshot.factors),
-          ...data,
+          factorNumber: data.factorNumber,
+          date: data.date,
+          items: data.items,
+          direction: data.direction,
+          notes: data.notes,
           totalAmount: roundCurrency(data.totalAmount),
           hasReceipt,
           receiptSizeBytes,
@@ -714,18 +800,47 @@ export default function App() {
           updatedAt: now,
         };
 
+    const movedCompanyOrDept =
+      editing &&
+      (editing.department !== factor.department || editing.companyId !== factor.companyId);
+
+    const updatedPayments: Payment[] = [];
+    if (movedCompanyOrDept) {
+      for (const p of snapshot.payments) {
+        if (p.factorId === factor.id) {
+          const movedPay: Payment = {
+            ...p,
+            department: factor.department,
+            companyId: factor.companyId,
+            updatedAt: now,
+          };
+          updatedPayments.push(movedPay);
+        }
+      }
+    }
+
     try {
       await storage.saveFactor(factor, finalReceipt, removeExistingReceipt);
+      for (const p of updatedPayments) {
+        await storage.savePayment(p);
+      }
+      const updatedPayMap = new Map(updatedPayments.map((p) => [p.id, p]));
       setSnapshot((prev) => ({
-        ...prev,
+        companies: createdTargetCompany ? [...prev.companies, createdTargetCompany] : prev.companies,
         factors: editing
           ? prev.factors.map((f) => (f.id === factor.id ? factor : f))
           : [...prev.factors, factor],
+        payments:
+          updatedPayments.length > 0
+            ? prev.payments.map((p) => updatedPayMap.get(p.id) ?? p)
+            : prev.payments,
       }));
       await afterMutation();
       showToast(
         editing
-          ? tr('فاکتور به‌روزرسانی شد.', 'Factor updated.')
+          ? movedCompanyOrDept
+            ? tr('فاکتور و پرداخت‌های مرتبط به بخش/شرکت جدید منتقل شدند.', 'Factor and linked payments moved.')
+            : tr('فاکتور به‌روزرسانی شد.', 'Factor updated.')
           : tr(
               `فاکتور با شماره ترتیبی ${formatNumber(factor.serialNumber)} ذخیره شد.`,
               `Factor #${formatNumber(factor.serialNumber)} saved.`
@@ -734,6 +849,72 @@ export default function App() {
     } catch (err) {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
+    }
+  };
+
+  const handleChangeFactorDepartment = async (
+    targetFactor: FactorComputed,
+    newDept: DepartmentId
+  ) => {
+    if (targetFactor.department === newDept) return;
+    const existing = snapshot.factors.find((f) => f.id === targetFactor.id);
+    const sourceCompany = snapshot.companies.find((c) => c.id === targetFactor.companyId);
+    if (!existing || !sourceCompany) return;
+    const now = new Date().toISOString();
+
+    let targetCompany =
+      findMatchingCompany(snapshot.companies, sourceCompany.name, newDept) ?? null;
+    let createdCompany: Company | null = null;
+    if (!targetCompany) {
+      targetCompany = {
+        id: generateId('co'),
+        department: newDept,
+        name: sourceCompany.name,
+        role: sourceCompany.role,
+        phone: sourceCompany.phone,
+        notes: sourceCompany.notes,
+        createdAt: now,
+        updatedAt: now,
+      };
+      createdCompany = targetCompany;
+      await storage.saveCompany(targetCompany);
+    }
+
+    const updatedFactor: Factor = {
+      ...existing,
+      department: newDept,
+      companyId: targetCompany.id,
+      updatedAt: now,
+    };
+    const updatedPayments: Payment[] = snapshot.payments
+      .filter((p) => p.factorId === existing.id)
+      .map((p) => ({
+        ...p,
+        department: newDept,
+        companyId: targetCompany!.id,
+        updatedAt: now,
+      }));
+
+    try {
+      await storage.saveFactor(updatedFactor, null, false);
+      for (const p of updatedPayments) {
+        await storage.savePayment(p);
+      }
+      const payMap = new Map(updatedPayments.map((p) => [p.id, p]));
+      setSnapshot((prev) => ({
+        companies: createdCompany ? [...prev.companies, createdCompany] : prev.companies,
+        factors: prev.factors.map((f) => (f.id === updatedFactor.id ? updatedFactor : f)),
+        payments: prev.payments.map((p) => payMap.get(p.id) ?? p),
+      }));
+      await afterMutation();
+      showToast(
+        newDept === 'medicine'
+          ? tr('فاکتور به بخش دارو منتقل شد.', 'Factor moved to Medicine.')
+          : tr('فاکتور به بخش آرایشی و بهداشتی منتقل شد.', 'Factor moved to Cosmetics.')
+      );
+    } catch (err) {
+      if (err instanceof CloudUnauthorizedError) handleUnauthorized();
+      else showToast(err instanceof Error ? err.message : tr('انتقال ناموفق بود.', 'Move failed.'), 'err');
     }
   };
 
@@ -907,14 +1088,48 @@ export default function App() {
     try {
       if (confirmState.kind === 'delete_company') {
         const companyId = confirmState.company.id;
-        const factorIds = snapshot.factors
-          .filter((f) => f.companyId === companyId)
-          .map((f) => f.id);
+        const companyObj = snapshot.companies.find((c) => c.id === companyId);
+        const factorObjs = snapshot.factors.filter((f) => f.companyId === companyId);
+        const factorIds = factorObjs.map((f) => f.id);
         const factorIdSet = new Set(factorIds);
-        const paymentIds = snapshot.payments
-          .filter((p) => p.companyId === companyId || factorIdSet.has(p.factorId))
-          .map((p) => p.id);
+        const paymentObjs = snapshot.payments.filter(
+          (p) => p.companyId === companyId || factorIdSet.has(p.factorId)
+        );
+        const paymentIds = paymentObjs.map((p) => p.id);
         const paymentIdSet = new Set(paymentIds);
+
+        // Capture receipt photos into Recently Deleted before cascade deletion.
+        const savedReceipts: ReceiptImage[] = [];
+        for (const f of factorObjs) {
+          if (!f.hasReceipt) continue;
+          try {
+            const img = await storage.getReceipt(f.id);
+            if (img) savedReceipts.push(img);
+          } catch {
+            // ignore missing photo
+          }
+        }
+
+        if (companyObj) {
+          const entry: DeletedEntry = {
+            id: generateId('del'),
+            kind: 'company',
+            label: companyObj.name,
+            detail: tr(
+              `${formatNumber(factorObjs.length)} فاکتور · ${formatNumber(paymentObjs.length)} پرداخت`,
+              `${factorObjs.length} factor(s) · ${paymentObjs.length} payment(s)`
+            ),
+            department: companyObj.department,
+            deletedAt: new Date().toISOString(),
+            companies: [companyObj],
+            factors: factorObjs,
+            payments: paymentObjs,
+            receipts: savedReceipts,
+          };
+          const nextDeleted = [entry, ...deletedItems];
+          setDeletedItems(nextDeleted);
+          void saveDeletedEntry(storageMode, backupOwnerId, nextDeleted, entry);
+        }
 
         await storage.deleteCompanyCascade(companyId, factorIds, paymentIds);
         setSnapshot((prev) => ({
@@ -941,6 +1156,9 @@ export default function App() {
         setStatsFactorFilters((prev) =>
           prev.companyId === companyId ? { ...prev, companyId: 'all' } : prev
         );
+        setAllFactorsFilter((prev) =>
+          prev.companyId === companyId ? { ...prev, companyId: 'all' } : prev
+        );
         setCompanyFiltersById((prev) => {
           if (!(companyId in prev)) return prev;
           const next = { ...prev };
@@ -948,13 +1166,48 @@ export default function App() {
           return next;
         });
         await afterMutation();
-        showToast(tr(`«${confirmState.company.name}» حذف شد.`, `Deleted "${confirmState.company.name}".`));
+        showToast(
+          tr(
+            `«${confirmState.company.name}» به حذف‌شده‌های اخیر منتقل شد.`,
+            `"${confirmState.company.name}" moved to Recently Deleted.`
+          )
+        );
       } else if (confirmState.kind === 'delete_factor') {
         const factorId = confirmState.factor.id;
-        const paymentIds = snapshot.payments
-          .filter((p) => p.factorId === factorId)
-          .map((p) => p.id);
+        const factorObj = snapshot.factors.find((f) => f.id === factorId);
+        const paymentObjs = snapshot.payments.filter((p) => p.factorId === factorId);
+        const paymentIds = paymentObjs.map((p) => p.id);
         const paymentIdSet = new Set(paymentIds);
+
+        const savedReceipts: ReceiptImage[] = [];
+        if (factorObj?.hasReceipt) {
+          try {
+            const img = await storage.getReceipt(factorId);
+            if (img) savedReceipts.push(img);
+          } catch {
+            // ignore
+          }
+        }
+        if (factorObj) {
+          const coName = snapshot.companies.find((c) => c.id === factorObj.companyId)?.name ?? '';
+          const entry: DeletedEntry = {
+            id: generateId('del'),
+            kind: 'factor',
+            label: factorObj.factorNumber
+              ? `${factorObj.factorNumber} (#${formatNumber(factorObj.serialNumber)})`
+              : tr(`فاکتور #${formatNumber(factorObj.serialNumber)}`, `Factor #${factorObj.serialNumber}`),
+            detail: `${coName ? `${coName} · ` : ''}${factorObj.items ? factorObj.items.slice(0, 60) : formatNumber(factorObj.totalAmount)}`,
+            department: factorObj.department,
+            deletedAt: new Date().toISOString(),
+            companies: [],
+            factors: [factorObj],
+            payments: paymentObjs,
+            receipts: savedReceipts,
+          };
+          const nextDeleted = [entry, ...deletedItems];
+          setDeletedItems(nextDeleted);
+          void saveDeletedEntry(storageMode, backupOwnerId, nextDeleted, entry);
+        }
 
         await storage.deleteFactorCascade(factorId, paymentIds);
         setSnapshot((prev) => ({
@@ -963,16 +1216,38 @@ export default function App() {
           payments: prev.payments.filter((p) => !paymentIdSet.has(p.id)),
         }));
         await afterMutation();
-        showToast(tr('فاکتور حذف شد.', 'Factor deleted.'));
+        showToast(tr('فاکتور به حذف‌شده‌های اخیر منتقل شد.', 'Factor moved to Recently Deleted.'));
       } else if (confirmState.kind === 'delete_payment') {
         const paymentId = confirmState.payment.id;
+        const payObj = snapshot.payments.find((p) => p.id === paymentId);
+        if (payObj) {
+          const coName = snapshot.companies.find((c) => c.id === payObj.companyId)?.name ?? '';
+          const entry: DeletedEntry = {
+            id: generateId('del'),
+            kind: 'payment',
+            label: payObj.serialNumber
+              ? tr(`تسویه #${formatNumber(payObj.serialNumber)}`, `Settlement #${payObj.serialNumber}`)
+              : tr('پرداخت تسویه', 'Settlement Payment'),
+            detail: `${coName ? `${coName} · ` : ''}${formatNumber(payObj.amount)} ${tr('تومان', 'Toman')}`,
+            department: payObj.department,
+            deletedAt: new Date().toISOString(),
+            companies: [],
+            factors: [],
+            payments: [payObj],
+            receipts: [],
+          };
+          const nextDeleted = [entry, ...deletedItems];
+          setDeletedItems(nextDeleted);
+          void saveDeletedEntry(storageMode, backupOwnerId, nextDeleted, entry);
+        }
+
         await storage.deletePayment(paymentId);
         setSnapshot((prev) => ({
           ...prev,
           payments: prev.payments.filter((p) => p.id !== paymentId),
         }));
         await afterMutation();
-        showToast(tr('پرداخت حذف شد.', 'Payment deleted.'));
+        showToast(tr('پرداخت به حذف‌شده‌های اخیر منتقل شد.', 'Payment moved to Recently Deleted.'));
       } else if (confirmState.kind === 'reset_store') {
         try {
           await createBackup(snapshot, 'pre-restore', {
@@ -1080,6 +1355,119 @@ export default function App() {
       if (err instanceof CloudUnauthorizedError) handleUnauthorized();
       else throw err;
     }
+  };
+
+  const handleAddSuggestion = async (text: string) => {
+    const now = new Date().toISOString();
+    const item: SuggestionItem = {
+      id: generateId('sug'),
+      text,
+      status: 'open',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const next = [item, ...suggestions];
+    setSuggestions(next);
+    await saveSuggestionList(storageMode, backupOwnerId, next, item);
+    showToast(tr('پیشنهاد شما ثبت شد.', 'Suggestion saved.'));
+  };
+
+  const handleToggleSuggestionDone = async (id: string) => {
+    const target = suggestions.find((s) => s.id === id);
+    if (!target) return;
+    const updated: SuggestionItem = {
+      ...target,
+      status: target.status === 'done' ? 'open' : 'done',
+      updatedAt: new Date().toISOString(),
+    };
+    const next = suggestions.map((s) => (s.id === id ? updated : s));
+    setSuggestions(next);
+    await saveSuggestionList(storageMode, backupOwnerId, next, updated);
+  };
+
+  const handleDeleteSuggestion = async (id: string) => {
+    const next = suggestions.filter((s) => s.id !== id);
+    setSuggestions(next);
+    await deleteSuggestionItem(storageMode, backupOwnerId, next, id);
+  };
+
+  const handleRestoreDeleted = async (id: string) => {
+    const entry = deletedItems.find((d) => d.id === id);
+    if (!entry) return;
+    const restoreSnap: StoreSnapshot = {
+      companies: entry.companies,
+      factors: entry.factors,
+      payments: entry.payments,
+    };
+    await storage.bulkPutSnapshot(restoreSnap, entry.receipts);
+    setSnapshot((prev) => {
+      const cMap = new Map(prev.companies.map((c) => [c.id, c]));
+      for (const c of restoreSnap.companies) cMap.set(c.id, c);
+      const fMap = new Map(prev.factors.map((f) => [f.id, f]));
+      for (const f of restoreSnap.factors) fMap.set(f.id, f);
+      const pMap = new Map(prev.payments.map((p) => [p.id, p]));
+      for (const p of restoreSnap.payments) pMap.set(p.id, p);
+      return {
+        companies: Array.from(cMap.values()),
+        factors: Array.from(fMap.values()),
+        payments: Array.from(pMap.values()),
+      };
+    });
+    const nextDeleted = deletedItems.filter((d) => d.id !== id);
+    setDeletedItems(nextDeleted);
+    await removeDeletedEntry(storageMode, backupOwnerId, nextDeleted, id);
+    await afterMutation();
+    showToast(tr(`«${entry.label}» بازیابی شد.`, `Restored "${entry.label}".`));
+  };
+
+  const handlePermanentDelete = async (id: string) => {
+    const nextDeleted = deletedItems.filter((d) => d.id !== id);
+    setDeletedItems(nextDeleted);
+    await removeDeletedEntry(storageMode, backupOwnerId, nextDeleted, id);
+    showToast(tr('برای همیشه حذف شد.', 'Permanently deleted.'));
+  };
+
+  const handleEmptyTrash = async () => {
+    setDeletedItems([]);
+    await clearDeletedEntries(storageMode, backupOwnerId);
+    showToast(tr('سطل زباله خالی شد.', 'Trash emptied.'));
+  };
+
+  const handleConvertCurrency = async (mode: 'rial_to_toman' | 'toman_to_rial') => {
+    try {
+      await createBackup(snapshot, 'manual', {
+        ownerId: backupOwnerId,
+        force: true,
+        getReceipts: () => storage.getAllReceipts(),
+      });
+    } catch (err) {
+      console.warn('Pre-conversion safety backup failed:', err);
+    }
+    const factorMult = mode === 'rial_to_toman' ? 0.1 : 10;
+    const now = new Date().toISOString();
+    const converted: StoreSnapshot = {
+      companies: snapshot.companies,
+      factors: snapshot.factors.map((f) => ({
+        ...f,
+        totalAmount: Math.round(f.totalAmount * factorMult),
+        updatedAt: now,
+      })),
+      payments: snapshot.payments.map((p) => ({
+        ...p,
+        amount: Math.round(p.amount * factorMult),
+        updatedAt: now,
+      })),
+    };
+    const receipts = await storage.getAllReceipts();
+    await storage.replaceAll(converted, receipts);
+    setSnapshot(converted);
+    setBackupVersion((v) => v + 1);
+    await afterMutation();
+    showToast(
+      mode === 'rial_to_toman'
+        ? tr('همه مبالغ به تومان تبدیل شدند (÷ ۱۰).', 'All amounts converted to Toman (÷ 10).')
+        : tr('همه مبالغ در ۱۰ ضرب شدند.', 'All amounts multiplied by 10.')
+    );
   };
 
   const handleImportBundle = async (rawJson: string, replaceExisting: boolean) => {
@@ -1201,6 +1589,7 @@ export default function App() {
   };
 
   return (
+    <CurrencyProvider>
     <CompanyColorProvider companies={snapshot.companies}>
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <a
@@ -1211,8 +1600,10 @@ export default function App() {
       </a>
       <Header
         activeDepartment={activeDepartment}
+        allFactorsActive={view.kind === 'factors'}
         statsActive={view.kind === 'stats'}
         settlementsActive={view.kind === 'settlements'}
+        deletedCount={deletedItems.length}
         storageMode={storageMode}
         accountLabel={cloudUser ? cloudUser.displayName || cloudUser.email : null}
         pendingSyncCount={pendingSyncCount}
@@ -1223,15 +1614,23 @@ export default function App() {
           setViewHistory([]);
           setView({ kind: 'departments' });
         }}
+        onOpenAllFactors={() => navigateTo({ kind: 'factors' })}
         onOpenStats={() => navigateTo({ kind: 'stats', scope: 'all' })}
         onOpenSettlements={() => navigateTo({ kind: 'settlements', department: 'all' })}
+        onOpenTrash={() => {
+          setSettingsInitialTab('trash');
+          setSettingsOpen(true);
+        }}
         onSwitchDepartment={(dept) => navigateTo({ kind: 'directory', department: dept })}
         onSyncNow={
           storageMode === 'cloud' && cloudUser
             ? () => void syncCloudData(cloudUser.uid, true)
             : undefined
         }
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          setSettingsInitialTab('security');
+          setSettingsOpen(true);
+        }}
         onLock={handleLock}
       />
 
@@ -1264,6 +1663,7 @@ export default function App() {
             hasAnyData={hasAnyData}
             hasSampleData={hasSampleData}
             onSelect={(department) => navigateTo({ kind: 'directory', department })}
+            onOpenAllFactors={() => navigateTo({ kind: 'factors' })}
             onOpenStats={() => navigateTo({ kind: 'stats', scope: 'all' })}
             onOpenSettlements={() => navigateTo({ kind: 'settlements', department: 'all' })}
             onLoadSampleData={() => void handleLoadSampleData()}
@@ -1271,6 +1671,24 @@ export default function App() {
             onRequestResetStore={() => setConfirmState({ kind: 'reset_store' })}
             onCreateBackup={handleCreateBackup}
             onDownloadBackup={handleDownloadBackupFile}
+          />
+        ) : view.kind === 'factors' ? (
+          <AllFactorsView
+            companies={[...medicineCompanies, ...cosmeticsCompanies]}
+            factors={computedFactors}
+            filterState={allFactorsFilter}
+            onFilterStateChange={setAllFactorsFilter}
+            onBack={navigateBack}
+            onOpenFactor={(factor) => setDetailModal({ factorId: factor.id })}
+            onEditFactor={(factor) =>
+              setFactorModal({ open: true, editing: factor, autoScan: false, autoText: false })
+            }
+            onDeleteFactor={(factor) => setConfirmState({ kind: 'delete_factor', factor })}
+            onViewReceipt={(factor) => setPreviewFactor(factor)}
+            onOpenCompany={(department, companyId) => {
+              setFocusTarget(null);
+              navigateTo({ kind: 'company', department, companyId });
+            }}
           />
         ) : view.kind === 'settlements' ? (
           <SettlementsDirectory
@@ -1333,6 +1751,7 @@ export default function App() {
             summary={view.department === 'medicine' ? medicineSummary : cosmeticsSummary}
             companies={activeCompanies}
             factors={computedFactors.filter((f) => f.department === view.department)}
+            allFactors={computedFactors}
             activeTab={directoryTabByDept[view.department]}
             factorFilters={directoryFiltersByDept[view.department]}
             onTabChange={(nextTab) =>
@@ -1368,6 +1787,7 @@ export default function App() {
           <CompanyDetail
             company={activeCompany}
             factors={activeCompanyFactors}
+            allFactors={computedFactors}
             focusTarget={focusTarget}
             factorFilters={companyFiltersById[activeCompany.id] ?? defaultFactorFilterState()}
             onFactorFiltersChange={(nextFilters) =>
@@ -1419,6 +1839,7 @@ export default function App() {
         initialMode={quickImport.mode}
         initialDepartment={quickImport.department}
         companies={snapshot.companies}
+        allFactors={computedFactors}
         nextSerialNumber={getNextSerialNumber(snapshot.factors)}
         onClose={() => setQuickImport((prev) => ({ ...prev, open: false }))}
         onImport={handleQuickImportSave}
@@ -1439,6 +1860,7 @@ export default function App() {
               })()
             : null
         }
+        isDuplicate={Boolean(detailModal && duplicateFactorIds.has(detailModal.factorId))}
         highlightedPaymentId={detailModal?.paymentId}
         childModalOpen={factorModal.open || Boolean(previewFactor)}
         onClose={() => setDetailModal(null)}
@@ -1446,6 +1868,7 @@ export default function App() {
           setFactorModal({ open: true, editing: factor, autoScan: false, autoText: false })
         }
         onSaveFactorText={handleUpdateFactorText}
+        onChangeDepartment={handleChangeFactorDepartment}
         onViewReceipt={(factor) => setPreviewFactor(factor)}
         onOpenCompanyLedger={(factor, section) => {
           const paymentId = detailModal?.paymentId;
@@ -1461,6 +1884,38 @@ export default function App() {
             department: factor.department,
             companyId: factor.companyId,
           });
+        }}
+        onFilterByDepartment={(dept) => {
+          setDetailModal(null);
+          setAllFactorsFilter({ ...defaultFactorFilterState('factor_num_desc'), department: dept });
+          navigateTo({ kind: 'factors' });
+        }}
+        onFilterHasNotes={() => {
+          setDetailModal(null);
+          if (view.kind === 'factors') {
+            setAllFactorsFilter((prev) => ({ ...prev, hasNotesOnly: !prev.hasNotesOnly }));
+          } else if (view.kind === 'directory') {
+            setDirectoryTabByDept((prev) => ({ ...prev, [view.department]: 'factors' }));
+            setDirectoryFiltersByDept((prev) => ({
+              ...prev,
+              [view.department]: {
+                ...prev[view.department],
+                hasNotesOnly: !prev[view.department].hasNotesOnly,
+              },
+            }));
+          } else {
+            setAllFactorsFilter({ ...defaultFactorFilterState('factor_num_desc'), hasNotesOnly: true });
+            navigateTo({ kind: 'factors' });
+          }
+        }}
+        onFilterDuplicates={() => {
+          setDetailModal(null);
+          if (view.kind === 'factors') {
+            setAllFactorsFilter((prev) => ({ ...prev, duplicatesOnly: !prev.duplicatesOnly }));
+          } else {
+            setAllFactorsFilter({ ...defaultFactorFilterState('factor_num_desc'), duplicatesOnly: true });
+            navigateTo({ kind: 'factors' });
+          }
         }}
         onFilterByStatus={(status) => {
           setDetailModal(null);
@@ -1558,6 +2013,9 @@ export default function App() {
           open={factorModal.open}
           department={factorModalCompany.department}
           companyName={factorModalCompany.name}
+          companyId={factorModalCompany.id}
+          companies={snapshot.companies}
+          allFactors={computedFactors}
           editingFactor={factorModal.editing}
           serialNumber={
             factorModal.editing ? factorModal.editing.serialNumber : getNextSerialNumber(snapshot.factors)
@@ -1568,6 +2026,7 @@ export default function App() {
           onOpenSettings={() => {
             setFactorModal((prev) => ({ ...prev, open: false }));
             setDetailModal(null);
+            setSettingsInitialTab('ai');
             setSettingsOpen(true);
           }}
           onSave={handleSaveFactor}
@@ -1589,12 +2048,14 @@ export default function App() {
 
       <SettingsModal
         open={settingsOpen}
+        initialTab={settingsInitialTab}
         storageMode={storageMode}
         cloudAvailable={cloudAvailable}
         cloudUser={cloudUser}
         pendingSyncCount={pendingSyncCount}
         syncing={syncing}
         snapshot={snapshot}
+        deletedItems={deletedItems}
         hasSampleData={hasSampleData}
         hasAnyData={hasAnyData}
         backupVersion={backupVersion}
@@ -1613,6 +2074,10 @@ export default function App() {
         onImportBundle={handleImportBundle}
         onCreateBackup={handleCreateBackup}
         onRestoreBackup={handleRestoreBackup}
+        onRestoreDeleted={handleRestoreDeleted}
+        onPermanentDelete={handlePermanentDelete}
+        onEmptyTrash={handleEmptyTrash}
+        onConvertCurrency={handleConvertCurrency}
       />
 
       <ConfirmModal
@@ -1635,13 +2100,13 @@ export default function App() {
         message={
           confirmState?.kind === 'delete_company'
             ? tr(
-                `این عملیات «${confirmState.company.name}» را به‌همراه همه ${formatNumber(confirmState.company.factorCount)} فاکتور مرتبط، پرداخت‌ها و عکس‌های رسید به‌طور دائمی حذف می‌کند.`,
-                `This permanently deletes "${confirmState.company.name}" along with all ${formatNumber(confirmState.company.factorCount)} linked factors, payments, and receipt photos.`
+                `«${confirmState.company.name}» به‌همراه ${formatNumber(confirmState.company.factorCount)} فاکتور و پرداخت‌ها به بخش «حذف‌شده‌های اخیر» منتقل می‌شود و هر زمان می‌توانید آن را بازیابی کنید.`,
+                `"${confirmState.company.name}" along with ${formatNumber(confirmState.company.factorCount)} linked factors and payments will be moved to Recently Deleted where you can restore it anytime.`
               )
             : confirmState?.kind === 'delete_factor'
               ? tr(
-                  `این فاکتور، ${formatNumber(confirmState.factor.payments.length)} پرداخت ثبت‌شده آن و هر عکس رسید پیوست‌شده به‌طور دائمی حذف می‌شود.`,
-                  `This permanently deletes the factor, its ${formatNumber(confirmState.factor.payments.length)} recorded payments, and any attached receipt photo.`
+                  `این فاکتور و ${formatNumber(confirmState.factor.payments.length)} پرداخت ثبت‌شده آن به «حذف‌شده‌های اخیر» منتقل می‌شوند و قابل بازیابی هستند.`,
+                  `This factor and its ${formatNumber(confirmState.factor.payments.length)} payment(s) will be moved to Recently Deleted and can be restored anytime.`
                 )
               : confirmState?.kind === 'reset_store'
                 ? tr(
@@ -1650,8 +2115,8 @@ export default function App() {
                   )
                 : confirmState?.kind === 'delete_payment'
                   ? tr(
-                      'این پرداخت حذف می‌شود و باقیمانده فاکتور بلافاصله دوباره محاسبه می‌شود.',
-                      'This payment will be deleted and the factor balance will recalculate immediately.'
+                      'این پرداخت به «حذف‌شده‌های اخیر» منتقل می‌شود و باقیمانده فاکتور بلافاصله دوباره محاسبه می‌شود.',
+                      'This payment will be moved to Recently Deleted and the factor balance will recalculate immediately.'
                     )
                   : ''
         }
@@ -1663,6 +2128,15 @@ export default function App() {
         busy={confirmBusy}
         onCancel={() => setConfirmState(null)}
         onConfirm={() => void handleConfirmDelete()}
+      />
+
+      {/* Bottom-Right Floating Suggestion Box */}
+      <SuggestionBox
+        suggestions={suggestions}
+        storageMode={storageMode}
+        onAdd={handleAddSuggestion}
+        onToggleDone={handleToggleSuggestionDone}
+        onDelete={handleDeleteSuggestion}
       />
 
       {/* Lightweight Toast */}
@@ -1680,5 +2154,6 @@ export default function App() {
       )}
     </div>
     </CompanyColorProvider>
+    </CurrencyProvider>
   );
 }

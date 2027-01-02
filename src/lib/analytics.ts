@@ -22,6 +22,7 @@ import {
   todayISO,
 } from './format';
 import { computeFactors, getFactorBalances } from './compute';
+import { compareFactorNumbers } from './factorFilters';
 import {
   getDepartmentMeta,
   getLang,
@@ -135,7 +136,7 @@ export function defaultAnalyticsUiState(): AnalyticsUiState {
     customRange: defaultCustomRange(),
     selectedKeys: [],
     factorSort: 'amount_desc',
-    drilldownSort: 'date_desc',
+    drilldownSort: 'factor_num_desc',
   };
 }
 
@@ -649,8 +650,13 @@ export interface FactorStatRow {
 export function sortFactorRows(rows: FactorStatRow[], mode: FactorSortMode): FactorStatRow[] {
   const copy = [...rows];
   const locale = getLang() === 'en' ? 'en' : 'fa';
+  const statusRank: Record<FactorStatus, number> = { unpaid: 0, partial: 1, settled: 2 };
   copy.sort((a, b) => {
     switch (mode) {
+      case 'factor_num_desc':
+        return compareFactorNumbers(a.factorNumber, b.factorNumber, 'desc', a.serialNumber, b.serialNumber);
+      case 'factor_num_asc':
+        return compareFactorNumbers(a.factorNumber, b.factorNumber, 'asc', a.serialNumber, b.serialNumber);
       case 'date_desc':
         return b.date.localeCompare(a.date) || b.serialNumber - a.serialNumber;
       case 'date_asc':
@@ -661,15 +667,30 @@ export function sortFactorRows(rows: FactorStatRow[], mode: FactorSortMode): Fac
         return a.totalAmount - b.totalAmount || b.date.localeCompare(a.date);
       case 'remaining_desc':
         return b.remainingAmount - a.remainingAmount || b.date.localeCompare(a.date);
+      case 'remaining_asc':
+        return a.remainingAmount - b.remainingAmount || b.date.localeCompare(a.date);
       case 'paid_desc':
         return b.paidAmount - a.paidAmount || b.date.localeCompare(a.date);
+      case 'paid_asc':
+        return a.paidAmount - b.paidAmount || b.date.localeCompare(a.date);
       case 'serial_desc':
         return b.serialNumber - a.serialNumber;
+      case 'serial_asc':
+        return a.serialNumber - b.serialNumber;
       case 'company_asc':
         return (
           a.companyName.localeCompare(b.companyName, locale) ||
           b.date.localeCompare(a.date)
         );
+      case 'company_desc':
+        return (
+          b.companyName.localeCompare(a.companyName, locale) ||
+          b.date.localeCompare(a.date)
+        );
+      case 'status_asc':
+        return statusRank[a.status] - statusRank[b.status] || b.remainingAmount - a.remainingAmount;
+      case 'direction_asc':
+        return a.direction.localeCompare(b.direction) || b.remainingAmount - a.remainingAmount;
     }
   });
   return copy;

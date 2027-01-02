@@ -1,20 +1,25 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Package, Pencil, StickyNote, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package, Pencil, Wallet } from 'lucide-react';
 import {
+  type DepartmentId,
   type FactorBalanceState,
   type FactorSortMode,
   type FactorStatus,
 } from '../types';
 import { getFactorBalanceState } from '../lib/compute';
+import { useCurrency } from '../lib/currency';
 import { sortFactorRows, type FactorStatRow } from '../lib/analytics';
-import { formatDateGregorian, formatDateJalali, formatNumber, formatToman } from '../lib/format';
-import { getDepartmentMeta, useLang } from '../lib/i18n';
+import { formatDateGregorian, formatDateJalali, formatNumber } from '../lib/format';
+import { useLang } from '../lib/i18n';
 import { Money } from './Money';
 import { FactorSortControl } from './charts';
 import {
   CompanyTagButton,
+  DepartmentTagButton,
   FilterableBalancePill,
   FilterableStatusPill,
+  HasNoteBadge,
+  NOTED_CARD_CLASS,
 } from './FactorFilterBar';
 
 interface MonthFactorListProps {
@@ -41,6 +46,7 @@ interface MonthFactorListProps {
   onClickStatus?: (status: FactorStatus) => void;
   onClickBalanceState?: (state: FactorBalanceState) => void;
   onClickCompany?: (companyId: string) => void;
+  onClickDepartment?: (dept: DepartmentId) => void;
 }
 
 /**
@@ -63,9 +69,11 @@ export function MonthFactorList({
   onClickStatus,
   onClickBalanceState,
   onClickCompany,
+  onClickDepartment,
 }: MonthFactorListProps) {
-  const { lang, isFa, tr } = useLang();
-  const [localSortMode, setLocalSortMode] = useState<FactorSortMode>('date_desc');
+  const { isFa, tr } = useLang();
+  const { formatPrimary } = useCurrency();
+  const [localSortMode, setLocalSortMode] = useState<FactorSortMode>('factor_num_desc');
   const activeSortMode = sortMode ?? localSortMode;
   const setActiveSortMode = onSortModeChange ?? setLocalSortMode;
   const sortedRows = useMemo(() => sortFactorRows(rows, activeSortMode), [rows, activeSortMode]);
@@ -93,6 +101,7 @@ export function MonthFactorList({
         {sortedRows.map((factor) => {
           const balanceState = getFactorBalanceState(factor) as FactorBalanceState;
           const interactive = Boolean(onSelectFactor);
+          const hasNotes = Boolean(factor.notes.trim());
 
           return (
             <div
@@ -110,7 +119,11 @@ export function MonthFactorList({
                     }
                   : undefined
               }
-              className={`group flex w-full items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-start transition-colors dark:border-slate-800 dark:bg-slate-900 ${
+              className={`group flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-start transition-colors ${
+                hasNotes
+                  ? NOTED_CARD_CLASS
+                  : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+              } ${
                 interactive
                   ? 'cursor-pointer hover:border-teal-300 hover:bg-slate-50 dark:hover:border-teal-700 dark:hover:bg-slate-800/70'
                   : ''
@@ -120,17 +133,15 @@ export function MonthFactorList({
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                     <span
-                      className={`text-sm font-bold text-slate-900 dark:text-slate-100 ${
+                      className={`text-sm font-extrabold text-slate-900 tabular-nums dark:text-slate-50 ${
                         interactive ? 'group-hover:text-teal-700 dark:group-hover:text-teal-400' : ''
                       }`}
                     >
+                      {factor.factorNumber || `#${formatNumber(factor.serialNumber)}`}
+                    </span>
+                    <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-500 tabular-nums dark:bg-slate-800 dark:text-slate-400">
                       #{formatNumber(factor.serialNumber)}
                     </span>
-                    {factor.factorNumber && (
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        {factor.factorNumber}
-                      </span>
-                    )}
                     {showCompany && (
                       <CompanyTagButton
                         companyId={factor.companyId}
@@ -141,15 +152,10 @@ export function MonthFactorList({
                       />
                     )}
                     {showDepartment && (
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                          factor.department === 'medicine'
-                            ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                            : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                        }`}
-                      >
-                        {getDepartmentMeta(factor.department, lang).shortName}
-                      </span>
+                      <DepartmentTagButton
+                        department={factor.department}
+                        onClick={onClickDepartment}
+                      />
                     )}
                   </div>
                   <div className="shrink-0">
@@ -166,9 +172,9 @@ export function MonthFactorList({
                     <span className="truncate">{factor.items}</span>
                   </p>
                 )}
-                {factor.notes && (
-                  <p className="mt-0.5 line-clamp-1 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    <StickyNote className="h-3 w-3 shrink-0 text-amber-500 dark:text-amber-400" />
+                {hasNotes && (
+                  <p className="mt-0.5 line-clamp-1 flex items-center gap-1 text-[11px] font-medium text-red-700 dark:text-red-300">
+                    <HasNoteBadge notePreview={factor.notes} />
                     <span className="truncate">{factor.notes}</span>
                   </p>
                 )}
@@ -196,14 +202,14 @@ export function MonthFactorList({
                     <span>
                       {tr('پرداخت‌شده:', 'Paid:')}{' '}
                       <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                        {formatToman(factor.paidAmount)}
+                        {formatPrimary(factor.paidAmount)}
                       </span>
                     </span>
                     {factor.remainingAmount > 0.005 && (
                       <span>
                         {tr('باقیمانده:', 'Remaining:')}{' '}
                         <span className="font-semibold text-red-700 dark:text-red-400">
-                          {formatToman(factor.remainingAmount)}
+                          {formatPrimary(factor.remainingAmount)}
                         </span>
                       </span>
                     )}
@@ -211,7 +217,7 @@ export function MonthFactorList({
                       <span>
                         {tr('اضافه‌پرداخت:', 'Overpaid:')}{' '}
                         <span className="font-semibold text-indigo-700 dark:text-indigo-400">
-                          {formatToman(factor.overpaidAmount)}
+                          {formatPrimary(factor.overpaidAmount)}
                         </span>
                       </span>
                     )}

@@ -8,8 +8,11 @@ import {
   type Payment,
   type PaymentMethod,
 } from '../types';
-import { formatNumber, formatRial, formatToman, roundCurrency, todayISO } from '../lib/format';
+import { useCurrency } from '../lib/currency';
+import { formatNumber, roundCurrency, todayISO } from '../lib/format';
 import { getDepartmentMeta, getPaymentMethodLabel, useLang } from '../lib/i18n';
+import { handleRapidFormKeyDown } from '../lib/keyboardNav';
+import { AmountInput } from './AmountInput';
 import { JalaliDateInput } from './JalaliDateInput';
 import { ModalShell } from './ModalShell';
 
@@ -45,6 +48,7 @@ export function AddSettlementModal({
   onSavePayment,
 }: AddSettlementModalProps) {
   const { lang, tr } = useLang();
+  const { formatPrimary } = useCurrency();
   const [deptFilter, setDeptFilter] = useState<DepartmentId | 'all'>('all');
   const [companyId, setCompanyId] = useState('');
   const [factorId, setFactorId] = useState('');
@@ -159,8 +163,8 @@ export function AddSettlementModal({
     if (!Number.isFinite(numeric) || numeric <= 0) {
       setError(
         tr(
-          `مبلغ معتبری بزرگ‌تر از ${formatToman(0)} وارد کنید.`,
-          `Enter a valid amount greater than ${formatToman(0)}.`
+          `مبلغ معتبری بزرگ‌تر از ${formatPrimary(0)} وارد کنید.`,
+          `Enter a valid amount greater than ${formatPrimary(0)}.`
         )
       );
       return;
@@ -192,7 +196,6 @@ export function AddSettlementModal({
   };
 
   const serialLabel = editingPayment?.serialNumber ?? nextSerialNumber;
-  const amountNumber = Number(amount);
 
   return (
     <ModalShell
@@ -222,7 +225,11 @@ export function AddSettlementModal({
         </div>
       }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="max-h-[82vh] space-y-4 overflow-y-auto p-5">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        onKeyDown={handleRapidFormKeyDown}
+        className="max-h-[82vh] space-y-4 overflow-y-auto p-5"
+      >
         {!editingPayment && (
           <>
             {factors.length === 0 ? (
@@ -307,10 +314,9 @@ export function AddSettlementModal({
                       )}
                       {availableFactors.map((f) => (
                         <option key={f.id} value={f.id}>
-                          #{formatNumber(f.serialNumber)}
-                          {f.factorNumber ? ` (${f.factorNumber})` : ''} ·{' '}
+                          {f.factorNumber ? `${f.factorNumber} (#${formatNumber(f.serialNumber)})` : `#${formatNumber(f.serialNumber)}`} ·{' '}
                           {f.remainingAmount > 0.005
-                            ? `${tr('مانده:', 'Rem:')} ${formatToman(f.remainingAmount)}`
+                            ? `${tr('مانده:', 'Rem:')} ${formatPrimary(f.remainingAmount)}`
                             : tr('تسویه‌شده', 'Settled')}
                         </option>
                       ))}
@@ -326,9 +332,9 @@ export function AddSettlementModal({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800/50">
             <div className="space-y-0.5">
               <div className="font-semibold text-slate-800 dark:text-slate-100">
-                {tr('کل:', 'Total:')} {formatToman(selectedFactor.totalAmount)} ·{' '}
+                {tr('کل:', 'Total:')} {formatPrimary(selectedFactor.totalAmount)} ·{' '}
                 <span className="text-emerald-700 dark:text-emerald-400">
-                  {tr('پرداختی:', 'Paid:')} {formatToman(selectedFactor.paidAmount)}
+                  {tr('پرداختی:', 'Paid:')} {formatPrimary(selectedFactor.paidAmount)}
                 </span>
               </div>
               <div
@@ -338,7 +344,7 @@ export function AddSettlementModal({
                     : 'font-bold text-emerald-700 dark:text-emerald-400'
                 }
               >
-                {tr('باقیمانده:', 'Remaining:')} {formatToman(selectedFactor.remainingAmount)}
+                {tr('باقیمانده:', 'Remaining:')} {formatPrimary(selectedFactor.remainingAmount)}
               </div>
             </div>
             {selectedFactor.remainingAmount > 0.005 && !editingPayment && (
@@ -376,28 +382,14 @@ export function AddSettlementModal({
               htmlFor="add-settle-amount"
               className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
             >
-              {tr('مبلغ پرداخت (تومان)', 'Amount (Toman)')} *
+              {tr('مبلغ پرداخت', 'Amount')} *
             </label>
-            <input
+            <AmountInput
               id="add-settle-amount"
-              type="number"
-              step="1"
-              min="1"
               required
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={
-                selectedFactor && selectedFactor.remainingAmount > 0
-                  ? formatNumber(Math.round(selectedFactor.remainingAmount))
-                  : '0'
-              }
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              onChange={setAmount}
             />
-            {Number.isFinite(amountNumber) && amountNumber > 0 && (
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(amountNumber)}
-              </p>
-            )}
           </div>
 
           <div>

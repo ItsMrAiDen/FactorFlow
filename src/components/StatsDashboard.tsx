@@ -19,7 +19,6 @@ import {
   Pill,
   ReceiptText,
   Sparkles,
-  StickyNote,
   TrendingDown,
   TrendingUp,
   Trophy,
@@ -70,9 +69,12 @@ import { Money } from './Money';
 import { MonthFactorList } from './MonthFactorList';
 import {
   CompanyTagButton,
+  DepartmentTagButton,
   FactorFilterBar,
   FilterableBalancePill,
   FilterableStatusPill,
+  HasNoteBadge,
+  NOTED_CARD_CLASS,
 } from './FactorFilterBar';
 import {
   FactorSortControl,
@@ -974,24 +976,44 @@ export function StatsDashboard({
             >
               {scope === 'all' && (
                 <>
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {stats.departmentBreakdown.map((dept) => {
                       const DeptIcon = dept.department === 'medicine' ? Pill : Sparkles;
+                      const isMedDept = dept.department === 'medicine';
                       return (
-                        <div key={dept.department}>
+                        <button
+                          key={dept.department}
+                          type="button"
+                          onClick={() => {
+                            onScopeChange(dept.department);
+                            setActiveUi({ ...activeUi, selectedKeys: [] });
+                          }}
+                          title={tr(
+                            `کلیک برای فیلتر آمار فقط برای بخش ${dept.shortName}`,
+                            `Click to filter analytics to ${dept.shortName}`
+                          )}
+                          className={`group block w-full cursor-pointer rounded-xl border p-2.5 text-start transition-colors ${
+                            isMedDept
+                              ? 'border-transparent hover:border-teal-300 hover:bg-teal-50/50 dark:hover:border-teal-700 dark:hover:bg-teal-950/35'
+                              : 'border-transparent hover:border-rose-300 hover:bg-rose-50/50 dark:hover:border-rose-700 dark:hover:bg-rose-950/35'
+                          }`}
+                        >
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                               <span
-                                className={`flex h-6 w-6 items-center justify-center rounded-md text-white ${
-                                  dept.department === 'medicine' ? 'bg-teal-700' : 'bg-rose-600'
+                                className={`flex h-6 w-6 items-center justify-center rounded-md text-white transition-transform group-hover:scale-105 ${
+                                  isMedDept ? 'bg-teal-700' : 'bg-rose-600'
                                 }`}
                               >
                                 <DeptIcon className="h-3.5 w-3.5" />
                               </span>
-                              {dept.shortName}
+                              <span className={isMedDept ? 'group-hover:text-teal-700 dark:group-hover:text-teal-300' : 'group-hover:text-rose-700 dark:group-hover:text-rose-300'}>
+                                {dept.shortName}
+                              </span>
                             </span>
-                            <span className="text-xs font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                            <span className="flex items-center gap-1 text-xs font-bold text-slate-900 tabular-nums dark:text-slate-100">
                               {formatPercentWhole(dept.sharePct)}
+                              <RowChevron className="h-3.5 w-3.5 text-slate-400 opacity-60 transition-opacity group-hover:opacity-100" />
                             </span>
                           </div>
                           <div className="mt-1.5">
@@ -1000,7 +1022,7 @@ export function StatsDashboard({
                           <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                             <div
                               className={`h-full rounded-full ${
-                                dept.department === 'medicine' ? 'bg-teal-600' : 'bg-rose-500'
+                                isMedDept ? 'bg-teal-600' : 'bg-rose-500'
                               }`}
                               style={{ width: barWidth(dept.sharePct, 2) }}
                             />
@@ -1016,7 +1038,7 @@ export function StatsDashboard({
                               {formatPercentWhole(dept.paidPct)} {tr('پرداخت‌شده', 'paid')}
                             </span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -1263,7 +1285,9 @@ export function StatsDashboard({
               ) : (
                 <>
                   <div className="-mx-1 space-y-1">
-                    {visibleFactors.map((factor, index) => (
+                    {visibleFactors.map((factor, index) => {
+                      const hasNotes = Boolean(factor.notes.trim());
+                      return (
                       <div
                         key={factor.id}
                         role="button"
@@ -1275,19 +1299,21 @@ export function StatsDashboard({
                             onSelectFactor(factor.id);
                           }
                         }}
-                        className="group flex w-full cursor-pointer items-start gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-start transition-colors hover:border-teal-300 hover:bg-slate-50 dark:hover:border-teal-800 dark:hover:bg-slate-800/60"
+                        className={`group flex w-full cursor-pointer items-start gap-3 rounded-xl border px-2.5 py-2.5 text-start transition-colors ${
+                          hasNotes
+                            ? NOTED_CARD_CLASS
+                            : 'border-transparent hover:border-teal-300 hover:bg-slate-50 dark:hover:border-teal-800 dark:hover:bg-slate-800/60'
+                        }`}
                       >
                         <RankBadge rank={index + 1} />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
+                              <span className="text-sm font-extrabold text-slate-900 tabular-nums group-hover:text-teal-700 dark:text-slate-50 dark:group-hover:text-teal-400">
+                                {factor.factorNumber || `#${formatNumber(factor.serialNumber)}`}
+                              </span>
+                              <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-500 tabular-nums dark:bg-slate-800 dark:text-slate-400">
                                 #{formatNumber(factor.serialNumber)}
-                                {factor.factorNumber && (
-                                  <span className="ms-1 text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                                    {factor.factorNumber}
-                                  </span>
-                                )}
                               </span>
                               <CompanyTagButton
                                 companyId={factor.companyId}
@@ -1311,24 +1337,30 @@ export function StatsDashboard({
                               <span className="truncate">{factor.items}</span>
                             </p>
                           )}
-                          {factor.notes && (
-                            <p className="mt-0.5 line-clamp-1 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                              <StickyNote className="h-3 w-3 shrink-0 text-amber-500 dark:text-amber-400" />
+                          {hasNotes && (
+                            <p className="mt-0.5 line-clamp-1 flex items-center gap-1 text-[11px] font-medium text-red-700 dark:text-red-300">
+                              <HasNoteBadge
+                                active={activeFilter.hasNotesOnly}
+                                onClick={() =>
+                                  setActiveFilter({
+                                    ...activeFilter,
+                                    hasNotesOnly: !activeFilter.hasNotesOnly,
+                                  })
+                                }
+                              />
                               <span className="truncate">{factor.notes}</span>
                             </p>
                           )}
 
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                             {scope === 'all' && (
-                              <span
-                                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                                  factor.department === 'medicine'
-                                    ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                                    : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                                }`}
-                              >
-                                {getDepartmentMeta(factor.department, lang).shortName}
-                              </span>
+                              <DepartmentTagButton
+                                department={factor.department}
+                                onClick={(dept) => {
+                                  onScopeChange(dept);
+                                  setActiveUi({ ...activeUi, selectedKeys: [] });
+                                }}
+                              />
                             )}
                             <span>{formatDateJalali(factor.date)}</span>
                             <span className="text-slate-300 dark:text-slate-600">·</span>
@@ -1406,7 +1438,8 @@ export function StatsDashboard({
                         </div>
                         <RowChevron className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-teal-600 dark:text-slate-600 dark:group-hover:text-teal-400" />
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   {sortedTopFactors.length > 5 && (
                     <ShowMoreButton

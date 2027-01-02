@@ -6,31 +6,33 @@ import {
   CalendarDays,
   Image as ImageIcon,
   Pencil,
-  Pill,
   Receipt,
-  Sparkles,
 } from 'lucide-react';
 import {
   type Company,
+  type DepartmentId,
   type FactorBalanceState,
   type FactorComputed,
   type FactorStatus,
   type Payment,
   type PaymentMethod,
 } from '../types';
+import { useCurrency } from '../lib/currency';
 import {
   formatDateGregorian,
   formatDateJalali,
   formatNumber,
   formatPercentWhole,
-  formatToman,
 } from '../lib/format';
 import { getDepartmentMeta, useLang } from '../lib/i18n';
 import { EditableFactorTextCards } from './EditableFactorTextCards';
 import {
   CompanyTagButton,
+  DepartmentTagButton,
+  DuplicateBadge,
   FilterableBalancePill,
   FilterableStatusPill,
+  HasNoteBadge,
 } from './FactorFilterBar';
 import { ModalShell } from './ModalShell';
 import { Money } from './Money';
@@ -39,6 +41,7 @@ import { SettlementsPanel } from './SettlementsPanel';
 interface FactorDetailModalProps {
   factor: FactorComputed | null;
   company: Company | null;
+  isDuplicate?: boolean;
   highlightedPaymentId?: string;
   childModalOpen?: boolean;
   onClose: () => void;
@@ -47,11 +50,15 @@ interface FactorDetailModalProps {
     factor: FactorComputed,
     patch: { items: string; notes: string }
   ) => Promise<void>;
+  onChangeDepartment?: (factor: FactorComputed, newDept: DepartmentId) => Promise<void>;
   onViewReceipt: (factor: FactorComputed) => void;
   onOpenCompanyLedger: (factor: FactorComputed, section?: 'details' | 'settlements') => void;
+  onFilterByDepartment?: (dept: DepartmentId) => void;
   onFilterByStatus?: (status: FactorStatus) => void;
   onFilterByBalanceState?: (state: FactorBalanceState) => void;
   onFilterByCompany?: (companyId: string) => void;
+  onFilterHasNotes?: () => void;
+  onFilterDuplicates?: () => void;
   onSavePayment: (
     factor: FactorComputed,
     data: {
@@ -69,21 +76,28 @@ interface FactorDetailModalProps {
 export function FactorDetailModal({
   factor,
   company,
+  isDuplicate = false,
   highlightedPaymentId,
   childModalOpen = false,
   onClose,
   onEditFactor,
   onSaveFactorText,
+  onChangeDepartment,
   onViewReceipt,
   onOpenCompanyLedger,
+  onFilterByDepartment,
   onFilterByStatus,
   onFilterByBalanceState,
   onFilterByCompany,
+  onFilterHasNotes,
+  onFilterDuplicates,
   onSavePayment,
   onDeletePayment,
 }: FactorDetailModalProps) {
   const { lang, isFa, tr } = useLang();
+  const { formatPrimary } = useCurrency();
   const [editingText, setEditingText] = useState(false);
+  const [movingDept, setMovingDept] = useState(false);
 
   useEffect(() => {
     if (!factor) setEditingText(false);
@@ -93,7 +107,8 @@ export function FactorDetailModal({
 
   const isMed = factor.department === 'medicine';
   const meta = getDepartmentMeta(factor.department, lang);
-  const DeptIcon = isMed ? Pill : Sparkles;
+  const otherDept: DepartmentId = isMed ? 'cosmetics' : 'medicine';
+  const hasNotes = Boolean(factor.notes.trim());
   const ForwardArrow = isFa ? ArrowLeft : ArrowRight;
   const paidPct =
     factor.totalAmount > 0
@@ -104,22 +119,19 @@ export function FactorDetailModal({
     <ModalShell
       open={Boolean(factor)}
       titleId="factor-detail-modal-title"
-      title={tr(
-        `جزئیات فاکتور #${formatNumber(factor.serialNumber)}`,
-        `Factor #${formatNumber(factor.serialNumber)} Details`
-      )}
-      subtitle={
-        company
-          ? `${company.name} · ${meta.name}${factor.factorNumber ? ` · ${factor.factorNumber}` : ''}`
-          : meta.name
+      title={
+        factor.factorNumber
+          ? tr(`فاکتور شماره ${factor.factorNumber}`, `Invoice ${factor.factorNumber}`)
+          : tr(`جزئیات فاکتور #${formatNumber(factor.serialNumber)}`, `Factor #${formatNumber(factor.serialNumber)} Details`)
       }
+      subtitle={`${company ? `${company.name} · ` : ''}${meta.name} · ${tr('ترتیب ثبت:', 'Entry')} #${formatNumber(factor.serialNumber)}`}
       maxWidthClass="max-w-3xl"
-      disableEscape={editingText || childModalOpen}
+      disableEscape={editingText || childModalOpen || movingDept}
       onClose={onClose}
       icon={
         <div
           className={`flex h-10 w-10 items-center justify-center rounded-xl text-white ${
-            isMed ? 'bg-teal-700 dark:bg-teal-600' : 'bg-rose-600'
+            hasNotes ? 'bg-red-600' : isMed ? 'bg-teal-700 dark:bg-teal-600' : 'bg-rose-600'
           }`}
         >
           <Receipt className="h-5 w-5" />
@@ -128,18 +140,43 @@ export function FactorDetailModal({
     >
       <div className="max-h-[82vh] space-y-4 overflow-y-auto p-4 sm:p-5">
         {/* Top Metadata & Quick Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+            hasNotes
+              ? 'border-red-300 bg-red-50/70 dark:border-red-800/80 dark:bg-red-950/30'
+              : 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/50'
+          }`}
+        >
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
-                isMed
-                  ? 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                  : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-              }`}
-            >
-              <DeptIcon className="h-3 w-3" />
-              {meta.shortName}
-            </span>
+            <DepartmentTagButton
+              department={factor.department}
+              onClick={onFilterByDepartment}
+            />
+
+            {onChangeDepartment && (
+              <button
+                type="button"
+                disabled={movingDept}
+                onClick={async () => {
+                  setMovingDept(true);
+                  try {
+                    await onChangeDepartment(factor, otherDept);
+                  } finally {
+                    setMovingDept(false);
+                  }
+                }}
+                title={tr(
+                  `انتقال این فاکتور به بخش ${getDepartmentMeta(otherDept, lang).shortName}`,
+                  `Move this factor to ${getDepartmentMeta(otherDept, lang).shortName}`
+                )}
+                className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-teal-500 hover:text-teal-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-teal-400"
+              >
+                {tr(
+                  `⇄ انتقال به ${getDepartmentMeta(otherDept, lang).shortName}`,
+                  `⇄ Move to ${getDepartmentMeta(otherDept, lang).shortName}`
+                )}
+              </button>
+            )}
 
             {company && (
               <CompanyTagButton
@@ -153,6 +190,12 @@ export function FactorDetailModal({
             <FilterableStatusPill status={factor.status} onClick={onFilterByStatus} />
 
             <FilterableBalancePill factor={factor} onClick={onFilterByBalanceState} />
+
+            {hasNotes && (
+              <HasNoteBadge notePreview={factor.notes} onClick={onFilterHasNotes} />
+            )}
+
+            {isDuplicate && <DuplicateBadge onClick={onFilterDuplicates} />}
 
             <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
               <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
@@ -231,7 +274,7 @@ export function FactorDetailModal({
                 />
                 {factor.overpaidAmount > 0.005 && (
                   <div className="mt-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                    {tr('اضافه‌پرداخت:', 'Overpaid:')} {formatToman(factor.overpaidAmount)}
+                    {tr('اضافه‌پرداخت:', 'Overpaid:')} {formatPrimary(factor.overpaidAmount)}
                   </div>
                 )}
               </div>

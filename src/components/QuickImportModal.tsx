@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Camera,
   CheckCircle2,
   FileText,
@@ -17,21 +18,26 @@ import {
   type AiFactorExtraction,
   type Company,
   type DepartmentId,
+  type FactorComputed,
   type FactorDirection,
   type QuickImportDraft,
   type QuickImportMode,
   type QuickImportResult,
   type ReceiptImage,
 } from '../types';
+import { useCurrency } from '../lib/currency';
+import { findSimilarFactors } from '../lib/duplicates';
 import {
   formatBytes,
+  formatDateJalali,
   formatDateShort,
   formatMoney,
   formatNumber,
-  formatRial,
   normalizeDigits,
   todayISO,
 } from '../lib/format';
+import { handleRapidFormKeyDown } from '../lib/keyboardNav';
+import { AmountInput } from './AmountInput';
 import { JalaliDateInput } from './JalaliDateInput';
 import { cleanCompanyName, findMatchingCompany, localExtractFactorText } from '../lib/aiImport';
 import {
@@ -55,6 +61,7 @@ interface QuickImportModalProps {
   initialMode: QuickImportMode;
   initialDepartment: DepartmentId;
   companies: Company[];
+  allFactors?: FactorComputed[];
   nextSerialNumber: number;
   onClose: () => void;
   onImport: (draft: QuickImportDraft, receipt: ReceiptImage | null) => Promise<QuickImportResult>;
@@ -83,12 +90,14 @@ export function QuickImportModal({
   initialMode,
   initialDepartment,
   companies,
+  allFactors = [],
   nextSerialNumber,
   onClose,
   onImport,
   onViewCompany,
 }: QuickImportModalProps) {
   const { lang, tr } = useLang();
+  const { formatPrimary } = useCurrency();
   const uploadRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -538,7 +547,26 @@ export function QuickImportModal({
   ) : null;
 
   const parsedAmount = draft ? parseAmountInput(draft.totalAmount) : NaN;
-  const hasParsedAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const companyNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of companies) map.set(c.id, c.name);
+    return map;
+  }, [companies]);
+  const similarMatches = useMemo(
+    () =>
+      draft
+        ? findSimilarFactors(
+            {
+              factorNumber: draft.factorNumber,
+              date: draft.date,
+              totalAmount: Number.isFinite(parsedAmount) ? parsedAmount : 0,
+              companyId: matchedCompany?.id,
+            },
+            allFactors
+          )
+        : [],
+    [draft, parsedAmount, matchedCompany, allFactors]
+  );
 
   return (
     <div
@@ -837,7 +865,11 @@ export function QuickImportModal({
 
         {/* REVIEW STAGE */}
         {stage === 'review' && draft && (
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
+          <form
+            onSubmit={(e) => void handleSubmit(e)}
+            onKeyDown={handleRapidFormKeyDown}
+            className="space-y-4 p-5"
+          >
             <div
               className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs leading-5 ${
                 usedAi
@@ -971,10 +1003,11 @@ export function QuickImportModal({
                 <input
                   id="qi-factor-number"
                   type="text"
+                  dir="ltr"
                   value={draft.factorNumber}
                   onChange={(e) => updateDraft({ factorNumber: e.target.value })}
-                  placeholder={tr('مثلاً: INV-2041', 'e.g. INV-2041')}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
+                  placeholder={tr('مثلاً: 80710', 'e.g. 80710')}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-start text-sm font-bold text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
                 />
               </div>
             </div>
@@ -985,22 +1018,14 @@ export function QuickImportModal({
                   htmlFor="qi-amount"
                   className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
-                  {tr('مبلغ کل (تومان)', 'Total Amount (Toman)')} <span className="text-red-500 dark:text-red-400">*</span>
+                  {tr('مبلغ کل فاکتور', 'Total Amount')} <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
-                <input
+                <AmountInput
                   id="qi-amount"
-                  type="text"
-                  inputMode="decimal"
+                  required
                   value={draft.totalAmount}
-                  onChange={(e) => updateDraft({ totalAmount: e.target.value })}
-                  placeholder={tr('مثلاً: 1250000', 'e.g. 1250000')}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 tabular-nums focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-500"
+                  onChange={(val) => updateDraft({ totalAmount: val })}
                 />
-                {hasParsedAmount && (
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    {tr('معادل ریالی:', 'Rial equiv:')} {formatRial(Math.round(parsedAmount))}
-                  </p>
-                )}
               </div>
 
               <div>
@@ -1021,6 +1046,38 @@ export function QuickImportModal({
                 </select>
               </div>
             </div>
+
+            {similarMatches.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="font-bold">
+                      {tr(
+                        `هشدار فاکتور مشابه / تکراری (${formatNumber(similarMatches.length)} مورد)`,
+                        `Similar / Duplicate Factor Warning (${similarMatches.length})`
+                      )}
+                    </p>
+                    <ul className="space-y-0.5 text-[11px] leading-5">
+                      {similarMatches.slice(0, 3).map((m) => (
+                        <li key={m.factor.id} className="truncate">
+                          <strong className="tabular-nums">
+                            {m.factor.factorNumber || `#${formatNumber(m.factor.serialNumber)}`}
+                          </strong>
+                          {companyNameById.get(m.factor.companyId)
+                            ? ` · ${companyNameById.get(m.factor.companyId)}`
+                            : ''}
+                          {` · ${formatDateJalali(m.factor.date)} · ${formatPrimary(m.factor.totalAmount)}`}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div>
               <label htmlFor="qi-items" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">

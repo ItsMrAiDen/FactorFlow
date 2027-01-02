@@ -250,6 +250,7 @@ interface FactorSortControlProps {
 export function FactorSortControl({ value, onChange }: FactorSortControlProps) {
   const { tr } = useLang();
   const options: Array<{ mode: FactorSortMode; label: string }> = [
+    { mode: 'factor_num_desc', label: tr('شماره فاکتور', 'Invoice #') },
     { mode: 'amount_desc', label: tr('مبلغ', 'Amount') },
     { mode: 'amount_asc', label: tr('کمترین مبلغ', 'Lowest') },
     { mode: 'date_desc', label: tr('جدیدترین', 'Newest') },
